@@ -1,39 +1,56 @@
 import Link from 'next/link';
 import { buildDashboard, generateDemoData } from '@emberly/core';
 import { IconArrow, Logo } from '@/components/icons';
-import { HeroChannel } from '@/components/landing/HeroChannel';
-import { NudgeChat } from '@/components/landing/NudgeChat';
-import { Reveal } from '@/components/landing/Reveal';
+import { HeroPlayground } from '@/components/landing/HeroPlayground';
+import { ScrollMedals } from '@/components/landing/ScrollMedals';
+import { ScrollSteps } from '@/components/landing/ScrollSteps';
 import { ScrollYear } from '@/components/landing/ScrollYear';
-import { TiltCard } from '@/components/landing/TiltCard';
 import { ThemeToggle } from '@/components/ThemeToggle';
 
 // A fixed date keeps the landing page fully static.
 const SAMPLE_NOW = '2026-10-29T16:00:00Z';
+
+type Cell = { level: number; hidden: boolean };
 
 function sample() {
   const demo = generateDemoData(SAMPLE_NOW, 'UTC');
   const m = buildDashboard({ posts: demo.posts, channels: [demo.channel], schedule: demo.schedule, now: SAMPLE_NOW });
   const weeks = m.grid.weeks;
 
-  // Hero: the last 13 weeks, plus an empty column that fills as posts arrive.
-  const hero = [...weeks.slice(-14, -1).flatMap((w) => w.map((c) => (c.state === 'future' ? 0 : c.level))), ...Array<number>(7).fill(0)];
+  const toCells = (w: (typeof weeks)[number]): Cell[] => w.map((c) => ({ level: c.level, hidden: c.state === 'future' || c.state === 'untracked' }));
 
   // Scroll story: every day in order, with a running total and its month.
   let total = 0;
   const cells = weeks.flat();
-  const levels = cells.map((c) => (c.state === 'future' ? -1 : c.level));
-  const cumulative = cells.map((c) => (total += c.count));
-  const months = cells.map((c) => new Date(`${c.date}T12:00:00Z`).toLocaleDateString('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' }));
-  return { hero, levels, cumulative, months, cols: weeks.length };
+  const year = {
+    levels: cells.map((c) => (c.state === 'future' ? -1 : c.level)),
+    cumulative: cells.map((c) => (total += c.count)),
+    months: cells.map((c) => new Date(`${c.date}T12:00:00Z`).toLocaleDateString('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' })),
+    cols: weeks.length,
+  };
+
+  // Hero: the 12 full weeks before this one; the playground fills this week.
+  const history = weeks.slice(-13, -1).flatMap((w) => w.map((c) => (c.state === 'future' || c.state === 'untracked' ? 0 : c.level)));
+
+  return { year, recent: weeks.slice(-20).map(toCells), history };
+}
+
+function Grid({ weeks }: { weeks: Cell[][] }) {
+  return (
+    <div className="yg" style={{ ['--cols' as string]: weeks.length }} aria-hidden>
+      <div className="yg-cells">
+        {weeks.flat().map((c, i) => (
+          <span key={i} className={`yg-cell lv${c.level}${c.hidden ? ' is-off' : ''}`} />
+        ))}
+      </div>
+    </div>
+  );
 }
 
 export default function Landing() {
   const s = sample();
   return (
     <div className="lp">
-      <div className="lp-glow" aria-hidden />
-
       <header className="lp-nav container">
         <Link href="/" className="brand" aria-label="Tally home">
           <Logo /> Tally
@@ -50,76 +67,114 @@ export default function Landing() {
       </header>
 
       <main id="main">
-        <section className="hero container">
-          <div className="hero-copy">
-            <h1 className="hero-title">
-              <span style={{ ['--d' as string]: 0 }}>Every post</span> <span style={{ ['--d' as string]: 1 }}>becomes</span>{' '}
-              <em style={{ ['--d' as string]: 2 }}>a square.</em>
+        <section className="container lp-hero">
+          <div className="lp-hero-copy">
+            <h1>
+              Every post
+              <br />
+              gets a{' '}
+              <span className="lp-nowrap">
+                square<span className="lp-dot" aria-hidden />
+              </span>
             </h1>
-            <p className="hero-sub">Tally turns your Telegram channel into a living year.</p>
-            <div className="hero-ctas">
+            <p className="lp-lede">Tally tracks your Telegram channel and turns each post into a square on a calendar. Fill a week, keep a streak, see your whole year.</p>
+            <div className="lp-ctas">
               <Link href="/sign-up" className="btn btn-accent btn-lg">
                 Start free <IconArrow size={16} />
               </Link>
               <Link href="/demo" className="btn btn-ghost btn-lg">
-                See a demo
+                Try the demo
               </Link>
             </div>
           </div>
-          <div className="hero-visual">
-            <HeroChannel levels={s.hero} />
+          <HeroPlayground history={s.history} />
+        </section>
+
+        <ScrollYear {...s.year} />
+
+        <ScrollSteps recent={s.history} />
+
+        <section className="container lp-section lp-features">
+          <article>
+            <h2>Reminders that stay out of the way</h2>
+            <p>If you’re behind on your weekly goal, the bot sends you a message. One a day at most, and never during your quiet hours.</p>
+            <div className="lp-chat" aria-label="Example reminder">
+              <div className="lp-profile-head lp-chat-head">
+                <span className="lp-profile-avatar">T</span>
+                <span>
+                  <strong>Tally</strong>
+                  <span className="faint small">bot</span>
+                </span>
+              </div>
+              <p className="lp-bubble">You’re one post away from this week’s goal.</p>
+              <p className="lp-bubble is-you">Thanks, posting tonight.</p>
+            </div>
+          </article>
+          <article>
+            <h2>A page you can share</h2>
+            <p>Everyone gets a public profile with their calendar and channels. Follow other creators and keep an eye on the channels you like.</p>
+            <div className="lp-profile" aria-label="Example profile">
+              <div className="lp-profile-head">
+                <span className="lp-profile-avatar">F</span>
+                <span>
+                  <strong>Field Notes</strong>
+                  <span className="faint small">Last 20 weeks</span>
+                </span>
+              </div>
+              <Grid weeks={s.recent} />
+            </div>
+          </article>
+        </section>
+
+        <ScrollMedals />
+
+        <section className="container lp-section">
+          <h2>More in Tally</h2>
+          <div className="lp-more">
+            <article>
+              <div className="lp-more-art lp-more-break" aria-hidden>
+                {[3, 2, 0, 0, 0, 2, 4].map((lv, i) => (
+                  <span key={i} className={`yg-cell lv${lv}${i >= 2 && i <= 4 ? ' is-break' : ''}`} />
+                ))}
+              </div>
+              <h3>Breaks</h3>
+              <p>Going on holiday? Plan a break and those days never count against your streak.</p>
+            </article>
+            <article>
+              <div className="lp-more-art" aria-hidden>
+                <span className="lp-chip">★ Star</span>
+                <span className="lp-chip is-on">Following</span>
+              </div>
+              <h3>Explore</h3>
+              <p>Find other Telegram creators, follow them and star the channels you like.</p>
+            </article>
+            <article>
+              <div className="lp-more-art" aria-hidden>
+                <span className="lp-file mono">result.json</span>
+              </div>
+              <h3>Bring your history</h3>
+              <p>Import a Telegram Desktop export to fill in the posts from before the bot joined.</p>
+            </article>
           </div>
         </section>
 
-        <ScrollYear levels={s.levels} cumulative={s.cumulative} months={s.months} cols={s.cols} />
-
-        <section className="container lp-split">
-          <Reveal className="lp-copy">
-            <h2>
-              A nudge, <em>only when you need it.</em>
-            </h2>
-            <p>One message a day at most. Never in quiet hours.</p>
-          </Reveal>
-          <NudgeChat />
+        <section className="container lp-section">
+          <div className="lp-note">
+            <h2>What Tally can and can’t see</h2>
+            <p>
+              Telegram gives bots new posts and reaction totals. It doesn’t give them views, forwards or posts from before the bot joined. Tally shows those as unavailable instead of guessing. If you want your history, you can import a Telegram
+              Desktop export.
+            </p>
+          </div>
         </section>
 
-        <section className="container lp-split is-flipped">
-          <Reveal className="lp-copy">
-            <h2>
-              Your year, <em>on your page.</em>
-            </h2>
-            <p>Share it. Follow other creators. Star the channels you love.</p>
-          </Reveal>
-          <Reveal className="lp-card-wrap">
-            <TiltCard className="lp-profile">
-              <div className="lpp-top">
-                <span className="lpp-avatar">M</span>
-                <span>
-                  <strong>Maya Okafor</strong>
-                  <span>Creator since March 2023</span>
-                </span>
-                <span className="lpp-follow">Follow</span>
-              </div>
-              <div className="lpp-grid" aria-hidden>
-                {s.hero.slice(0, 91).map((lv, i) => (
-                  <span key={i} className={`hc-cell lv${lv}`} />
-                ))}
-              </div>
-              <div className="lpp-channels">
-                <span>Field Notes</span>
-                <span>Studio Diary</span>
-                <span>Weekend Walks</span>
-              </div>
-            </TiltCard>
-          </Reveal>
-        </section>
-
-        <Reveal as="section" className="container lp-end">
-          <h2>Start your year.</h2>
+        <section className="container lp-section lp-end">
+          <h2>Start tracking your channel</h2>
+          <p>It’s free. You’ll need a Telegram channel you manage.</p>
           <Link href="/sign-up" className="btn btn-accent btn-lg">
-            Create your account <IconArrow size={16} />
+            Create an account <IconArrow size={16} />
           </Link>
-        </Reveal>
+        </section>
       </main>
 
       <footer className="lp-foot container">

@@ -1,7 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
-import { useReducedMotion } from './Reveal';
+import { useScrollProgress } from './motion';
 
 /**
  * "A year, as you scroll": a tall section with a sticky stage. Scrolling
@@ -12,33 +11,7 @@ import { useReducedMotion } from './Reveal';
 const CAPTIONS = ['A quiet start.', 'Finding a rhythm.', 'Showing up, week after week.', 'A year you can see.'];
 
 export function ScrollYear({ levels, cumulative, months, cols }: { levels: number[]; cumulative: number[]; months: string[]; cols: number }) {
-  const ref = useRef<HTMLElement>(null);
-  const [progress, setP] = useState(0);
-  const reduced = useReducedMotion();
-  const p = reduced ? 1 : progress;
-
-  useEffect(() => {
-    const el = ref.current;
-    if (!el || reduced) return;
-    let raf = 0;
-    const update = () => {
-      raf = 0;
-      const r = el.getBoundingClientRect();
-      const total = r.height - window.innerHeight;
-      setP(Math.min(1, Math.max(0, total > 0 ? -r.top / total : 1)));
-    };
-    const onScroll = () => {
-      if (!raf) raf = requestAnimationFrame(update);
-    };
-    update();
-    window.addEventListener('scroll', onScroll, { passive: true });
-    window.addEventListener('resize', onScroll);
-    return () => {
-      window.removeEventListener('scroll', onScroll);
-      window.removeEventListener('resize', onScroll);
-      cancelAnimationFrame(raf);
-    };
-  }, [reduced]);
+  const [ref, p] = useScrollProgress<HTMLElement>();
 
   const n = levels.length;
   const shown = Math.min(n, Math.floor(p * 1.08 * n));
