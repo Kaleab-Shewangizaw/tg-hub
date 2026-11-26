@@ -17,7 +17,7 @@ const res = await fetch(`https://api.telegram.org/bot${token}/setWebhook`, {
     url: `${appUrl}/api/telegram/webhook`,
     secret_token: secret,
     // message_reaction_count is not delivered unless listed explicitly.
-    allowed_updates: ['message', 'channel_post', 'edited_channel_post', 'message_reaction_count', 'my_chat_member'],
+    allowed_updates: ['message', 'channel_post', 'edited_channel_post', 'message_reaction_count', 'my_chat_member', 'callback_query'],
   }),
 });
 console.log(await res.json());

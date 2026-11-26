@@ -8,13 +8,16 @@ import {
   simulateReactionCount,
   simulatedChannel,
   simulateStartCommand,
+  inlineKeyboard,
+  TelegramApiError,
+  type TgCallbackQuery,
   type TgUpdate,
 } from '@emberly/telegram';
 import { randomToken, sha256 } from './auth';
 import { telegramMode } from './botSettings';
 import { applyInboundEvents, type IngestResult } from './ingest';
 import { checkMedalsSafely } from './notify';
-import { botReply } from './botCommands';
+import { botReply, handleBotCallback, type BotMessage } from './botCommands';
 import { telegramBotUsername, telegramProvider } from './platforms';
 import * as repo from './repo';
 
@@ -26,11 +29,15 @@ const LINK_TOKEN_MINUTES = 30;
 export async function handleTelegramUpdate(update: TgUpdate, source: 'live' | 'simulated' = 'live'): Promise<IngestResult | null> {
   if (typeof update?.update_id !== 'number') return null;
   if (source === 'live' && !repo.markUpdateProcessed('telegram', String(update.update_id))) return null;
+  if (update.callback_query) {
+    if (source === 'live') await answerButton(update.callback_query);
+    return null;
+  }
   const events = parseUpdate(update);
   const result = applyInboundEvents('telegram', events, source);
   const provider = telegramProvider();
   for (const reply of result.replies) {
-    if (source === 'live' && provider) await provider.sendReminder!({ recipientExternalUserId: reply.externalUserId, text: reply.text });
+    if (source === 'live' && provider) await provider.sendReminder!({ recipientExternalUserId: reply.externalUserId, ...reply.message });
   }
   // New posts and reaction counts can earn medals: tell the channel owners.
   const touched = events.flatMap((e) =>
@@ -39,8 +46,36 @@ export async function handleTelegramUpdate(update: TgUpdate, source: 'live' | 's
   if (touched.length) await checkMedalsSafely(repo.ownersOfChannels('telegram', [...new Set(touched)]));
   // Direct messages to the bot (/start, /status, /help, anything else).
   const answer = botReply(update);
-  if (answer && source === 'live' && provider) await provider.sendReminder!({ recipientExternalUserId: String(answer.chatId), text: answer.text });
+  if (answer && source === 'live' && provider) {
+    const { chatId, ...message } = answer;
+    await provider.sendReminder!({ recipientExternalUserId: String(chatId), ...message });
+  }
   return result;
+}
+
+/** A press on one of the bot's inline buttons: act, then confirm with a toast and/or update the message. */
+async function answerButton(cq: TgCallbackQuery) {
+  const provider = telegramProvider();
+  if (!provider) return;
+  const outcome = handleBotCallback(cq);
+  const chatId = cq.message?.chat.id;
+  const messageId = cq.message?.message_id;
+  const ignoreUnchanged = (e: unknown) => {
+    // Pressing Refresh when nothing changed is fine; anything else is worth a log line.
+    if (!(e instanceof TelegramApiError && /not modified/i.test(e.description))) console.error('[bot] could not update message', e);
+  };
+
+  await provider.client.call('answerCallbackQuery', { callback_query_id: cq.id, ...(outcome.toast ? { text: outcome.toast } : {}) }).catch((e) => console.error('[bot] answerCallbackQuery failed', e));
+  if (chatId != null && messageId != null && outcome.edit) {
+    await provider.client.call('editMessageText', { chat_id: chatId, message_id: messageId, ...telegramBody(outcome.edit) }).catch(ignoreUnchanged);
+  } else if (chatId != null && messageId != null && outcome.editButtons) {
+    await provider.client.call('editMessageReplyMarkup', { chat_id: chatId, message_id: messageId, reply_markup: inlineKeyboard(outcome.editButtons) ?? { inline_keyboard: [] } }).catch(ignoreUnchanged);
+  }
+  if (outcome.send) await provider.sendReminder!({ recipientExternalUserId: String(cq.from.id), ...outcome.send });
+}
+
+function telegramBody(m: BotMessage) {
+  return { text: m.text, parse_mode: 'HTML', reply_markup: inlineKeyboard(m.buttons) ?? { inline_keyboard: [] }, link_preview_options: { is_disabled: true } };
 }
 
 export interface LinkStart {

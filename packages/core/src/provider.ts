@@ -63,6 +63,18 @@ export interface ChannelVerification {
   checks: { label: string; passed: boolean; help?: string }[];
 }
 
+/** A button under a bot message: opens a link, or sends `data` back to the bot when pressed. */
+export type MessageButton = { text: string; url: string } | { text: string; data: string };
+
+export interface OutgoingMessage {
+  recipientExternalUserId: string;
+  text: string;
+  /** `text` uses the platform's HTML subset (Telegram: b, i, a, code). */
+  html?: boolean;
+  /** Rows of buttons. */
+  buttons?: MessageButton[][];
+}
+
 export interface DeliveryResult {
   ok: boolean;
   /** True when retrying could succeed (rate limit, network); false for permanent failures. */
@@ -88,5 +100,5 @@ export interface PlatformProvider {
   syncPosts?(input: { channelExternalId: string; since: string | null }): Promise<NormalizedPost[]>;
 
   /** Send a reminder to the creator's linked account on this platform. */
-  sendReminder?(input: { recipientExternalUserId: string; text: string }): Promise<DeliveryResult>;
+  sendReminder?(input: OutgoingMessage): Promise<DeliveryResult>;
 }

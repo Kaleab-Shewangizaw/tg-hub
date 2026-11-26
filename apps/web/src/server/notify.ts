@@ -1,7 +1,7 @@
 import 'server-only';
 import { evaluateMedals, type MedalAward } from '@emberly/core';
+import { medalMessage } from './botCommands';
 import { telegramMode } from './botSettings';
-import { config } from './config';
 import { telegramProvider } from './platforms';
 import * as repo from './repo';
 
@@ -14,11 +14,6 @@ import * as repo from './repo';
  * imported) we record what they already have without messaging, so nobody
  * gets a burst of messages for medals earned in the past.
  */
-
-export function medalMessage(m: MedalAward): string {
-  const title = `${m.mark.length <= 2 ? `${m.mark} ` : ''}New medal: ${m.name}${m.tier > 1 ? ` ×${m.tier}` : ''}`;
-  return [`🏅 ${title}`, m.because, `\nSee your medals: ${config.appUrl.replace(/\/$/, '')}/app/medals`].filter(Boolean).join('\n');
-}
 
 export async function checkMedals(userId: string, opts: { silent?: boolean } = {}): Promise<{ announced: string[] }> {
   const user = repo.getUser(userId);
@@ -40,7 +35,7 @@ export async function checkMedals(userId: string, opts: { silent?: boolean } = {
   const provider = telegramProvider();
   if (!provider?.sendReminder) return { announced: [] };
   for (const m of fresh) {
-    const r = await provider.sendReminder({ recipientExternalUserId: user.telegramUserId, text: medalMessage(m) });
+    const r = await provider.sendReminder({ recipientExternalUserId: user.telegramUserId, ...medalMessage(m) });
     if (!r.ok) console.error('[medals] could not message', userId, r.error);
   }
   return { announced: fresh.map((m) => m.id) };

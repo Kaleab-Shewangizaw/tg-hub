@@ -1,4 +1,4 @@
-import type { ChannelVerification, PlatformProvider, ProviderCapabilities } from '@emberly/core';
+import type { ChannelVerification, MessageButton, PlatformProvider, ProviderCapabilities } from '@emberly/core';
 import { createTelegramClient, TelegramApiError, type TelegramClient } from './client';
 import { channelRef, parseUpdate } from './parse';
 import type { TgChatFullInfo, TgChatMember, TgUpdate, TgUser } from './types';
@@ -25,6 +25,12 @@ export const TELEGRAM_CAPABILITIES: ProviderCapabilities = {
     reposts: { supported: false, reason: 'The Telegram Bot API does not expose repost counts.' },
   },
 };
+
+/** Bot API `reply_markup` for rows of buttons (callback data is capped at 64 bytes by Telegram). */
+export function inlineKeyboard(buttons: MessageButton[][] | undefined) {
+  if (!buttons?.length) return undefined;
+  return { inline_keyboard: buttons.map((row) => row.map((b) => ('url' in b ? { text: b.text, url: b.url } : { text: b.text, callback_data: b.data }))) };
+}
 
 export interface TelegramProviderOptions {
   token: string;
@@ -115,9 +121,15 @@ export function createTelegramProvider(opts: TelegramProviderOptions): PlatformP
       };
     },
 
-    async sendReminder({ recipientExternalUserId, text }) {
+    async sendReminder({ recipientExternalUserId, text, html, buttons }) {
       try {
-        await client.call('sendMessage', { chat_id: Number(recipientExternalUserId), text, link_preview_options: { is_disabled: true } });
+        await client.call('sendMessage', {
+          chat_id: Number(recipientExternalUserId),
+          text,
+          ...(html ? { parse_mode: 'HTML' } : {}),
+          ...(buttons?.length ? { reply_markup: inlineKeyboard(buttons) } : {}),
+          link_preview_options: { is_disabled: true },
+        });
         return { ok: true, retryable: false };
       } catch (e) {
         if (e instanceof TelegramApiError) {

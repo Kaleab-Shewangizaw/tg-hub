@@ -1,5 +1,6 @@
 import 'server-only';
 import { countPostsByDay, decideReminder, localDate, trackingStartFor, type ReminderSkipReason } from '@emberly/core';
+import { reminderMessage } from './botCommands';
 import { telegramMode } from './botSettings';
 import { telegramProvider } from './platforms';
 import * as repo from './repo';
@@ -68,7 +69,8 @@ export async function runReminderJob(now = new Date(), onlyUserId?: string): Pro
       summary.noRecipient += 1;
       continue;
     }
-    const result = await provider.sendReminder!({ recipientExternalUserId: user.telegramUserId, text: decision.message });
+    const channelTitle = channels.length === 1 ? channels[0]!.title : null;
+    const result = await provider.sendReminder!({ recipientExternalUserId: user.telegramUserId, ...reminderMessage(user, decision.progress, channelTitle) });
     if (result.ok) {
       repo.finishReminder(decision.key, 'sent');
       summary.sent += 1;

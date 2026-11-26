@@ -1,6 +1,7 @@
 import 'server-only';
 import type { DataSource, InboundEvent, PlatformId } from '@emberly/core';
 import { sha256 } from './auth';
+import { linkedMessage, linkExpiredMessage, type BotMessage } from './botCommands';
 import { transaction } from './db';
 import * as repo from './repo';
 
@@ -15,7 +16,7 @@ export interface IngestResult {
   postsUpdated: number;
   metricsApplied: number;
   /** Direct messages to send back on the platform (e.g. "account linked"). */
-  replies: { externalUserId: string; text: string }[];
+  replies: { externalUserId: string; message: BotMessage }[];
   linkedUserIds: string[];
 }
 
@@ -66,24 +67,13 @@ export function applyInboundEvents(platform: PlatformId, events: InboundEvent[],
         case 'account_link_requested': {
           const userId = repo.consumeLinkToken(sha256(e.linkToken), platform);
           if (!userId) {
-            result.replies.push({
-              externalUserId: e.externalUserId,
-              text: 'That link has expired or was already used. Open Tally → Channels and tap “Link Telegram” to get a fresh one.',
-            });
+            result.replies.push({ externalUserId: e.externalUserId, message: linkExpiredMessage() });
             break;
           }
           repo.setTelegramAccount(userId, e.externalUserId, e.displayName);
           const claimed = repo.claimChannelsAddedBy(platform, e.externalUserId, userId);
           result.linkedUserIds.push(userId);
-          result.replies.push({
-            externalUserId: e.externalUserId,
-            text:
-              'You’re linked to Tally. 🌱\n\n' +
-              (claimed > 0
-                ? `We found ${claimed === 1 ? 'a channel' : `${claimed} channels`} you added the bot to, and tracking is on.`
-                : 'Next, add this bot to your channel as an administrator. It doesn’t need permission to post, edit or delete anything.') +
-              '\n\nGentle reminders, if you turn them on, will arrive in this chat.',
-          });
+          result.replies.push({ externalUserId: e.externalUserId, message: linkedMessage(claimed) });
           break;
         }
       }

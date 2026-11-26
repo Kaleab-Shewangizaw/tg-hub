@@ -37,6 +37,8 @@ export interface TgMessage {
   document?: unknown;
   poll?: { question: string };
   sticker?: unknown;
+  /** Inline buttons on a message the bot sent. */
+  reply_markup?: { inline_keyboard?: { text: string; url?: string; callback_data?: string }[][] };
 }
 
 export type TgReactionType =
@@ -71,6 +73,15 @@ export interface TgChatMemberUpdated {
   new_chat_member: TgChatMember;
 }
 
+/** Sent when someone presses an inline button with callback data. */
+export interface TgCallbackQuery {
+  id: string;
+  from: TgUser;
+  /** The message the button was on (absent if too old). */
+  message?: TgMessage;
+  data?: string;
+}
+
 export interface TgUpdate {
   update_id: number;
   message?: TgMessage;
@@ -78,6 +89,7 @@ export interface TgUpdate {
   edited_channel_post?: TgMessage;
   message_reaction_count?: TgMessageReactionCountUpdated;
   my_chat_member?: TgChatMemberUpdated;
+  callback_query?: TgCallbackQuery;
 }
 
 export interface TgChatFullInfo extends TgChat {
@@ -88,4 +100,4 @@ export interface TgChatFullInfo extends TgChat {
  * Update types to request. `message_reaction_count` is excluded by default
  * and must be listed explicitly, per the Bot API docs.
  */
-export const ALLOWED_UPDATES = ['message', 'channel_post', 'edited_channel_post', 'message_reaction_count', 'my_chat_member'] as const;
+export const ALLOWED_UPDATES = ['message', 'channel_post', 'edited_channel_post', 'message_reaction_count', 'my_chat_member', 'callback_query'] as const;

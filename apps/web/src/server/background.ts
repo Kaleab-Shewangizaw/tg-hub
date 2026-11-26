@@ -1,5 +1,5 @@
 import 'server-only';
-import type { TgUpdate } from '@emberly/telegram';
+import { ALLOWED_UPDATES, type TgUpdate } from '@emberly/telegram';
 import { botSettings, KEYS, telegramMode } from './botSettings';
 import { runReminderJob } from './reminders';
 import * as repo from './repo';
@@ -15,7 +15,7 @@ import { handleTelegramUpdate } from './telegram';
  */
 
 const REMINDER_EVERY_MS = 5 * 60_000;
-const ALLOWED = ['message', 'channel_post', 'edited_channel_post', 'message_reaction_count', 'my_chat_member'];
+const ALLOWED = [...ALLOWED_UPDATES];
 const g = globalThis as unknown as { __tallyBackground?: boolean };
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 

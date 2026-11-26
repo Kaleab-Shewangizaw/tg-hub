@@ -8,6 +8,7 @@ import { botSettings, KEYS, type Delivery } from '@/server/botSettings';
 import { config } from '@/server/config';
 import { runReminderJob } from '@/server/reminders';
 import * as repo from '@/server/repo';
+import { ALLOWED_UPDATES } from '@emberly/telegram';
 
 /** Admin → Bot. Every action re-checks admin rights and is written to the audit log. */
 
@@ -17,7 +18,6 @@ export interface BotActionState {
   error: string | null;
 }
 
-const ALLOWED_UPDATES = ['message', 'channel_post', 'edited_channel_post', 'message_reaction_count', 'my_chat_member'];
 
 async function tg<T = unknown>(token: string, method: string, body: object = {}): Promise<{ ok: boolean; result?: T; description?: string }> {
   try {

@@ -25,7 +25,7 @@ for (;;) {
   const r = await api('getUpdates', {
     offset,
     timeout: 30,
-    allowed_updates: ['message', 'channel_post', 'edited_channel_post', 'message_reaction_count', 'my_chat_member'],
+    allowed_updates: ['message', 'channel_post', 'edited_channel_post', 'message_reaction_count', 'my_chat_member', 'callback_query'],
   });
   if (!r.ok) {
     console.error('getUpdates failed:', r.description);

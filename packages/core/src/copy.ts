@@ -63,7 +63,7 @@ export function streakMessage(s: StreakSummary): string {
 export function reminderText(input: { channelTitle: string | null; progress: GoalProgress }): string {
   const { progress: p } = input;
   const where = input.channelTitle ? ` on ${input.channelTitle}` : '';
-  const closing = 'If today is a rest day, that’s okay too. You can pause reminders anytime in Emberly.';
+  const closing = 'If today is a rest day, that’s okay too. You can turn reminders off anytime.';
   if (p.unit === 'week') {
     const left = p.daysLeft === 1 ? 'today' : `in the next ${p.daysLeft} days`;
     return `A gentle nudge: you’re ${n(p.remaining, 'post')} away from your weekly goal${where}, with time ${left}. ${closing}`;
