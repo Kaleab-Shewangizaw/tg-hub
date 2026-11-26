@@ -17,6 +17,9 @@ export const config = {
     botToken: env('TELEGRAM_BOT_TOKEN'),
     botUsername: env('TELEGRAM_BOT_USERNAME')?.replace(/^@/, '') ?? null,
     webhookSecret: env('TELEGRAM_WEBHOOK_SECRET'),
+    /** MTProto app credentials from my.telegram.org, for fetching channel history. */
+    apiId: env('TELEGRAM_API_ID'),
+    apiHash: env('TELEGRAM_API_HASH'),
   },
   cronSecret: env('CRON_SECRET'),
   /** Comma-separated emails that always have admin access (bootstrap). */

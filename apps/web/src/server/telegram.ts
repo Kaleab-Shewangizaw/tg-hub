@@ -16,6 +16,7 @@ import {
 import { randomToken, sha256 } from './auth';
 import { telegramMode } from './botSettings';
 import { applyInboundEvents, type IngestResult } from './ingest';
+import { historyStatus, startHistoryFetch } from './history';
 import { checkMedalsSafely } from './notify';
 import { botReply, handleBotCallback, type BotMessage } from './botCommands';
 import { telegramBotUsername, telegramProvider } from './platforms';
@@ -44,6 +45,12 @@ export async function handleTelegramUpdate(update: TgUpdate, source: 'live' | 's
     e.type === 'post_published' || e.type === 'post_edited' ? [e.channel.externalId] : e.type === 'metrics_updated' ? [e.channelExternalId] : [],
   );
   if (touched.length) await checkMedalsSafely(repo.ownersOfChannels('telegram', [...new Set(touched)]));
+  // A channel that just became tracked (bot added by a linked account, or claimed on linking): fetch its past posts.
+  if (source === 'live') {
+    const added = events.flatMap((e) => (e.type === 'channel_access_changed' && e.status === 'active' ? [repo.findChannel('telegram', e.channel.externalId)] : []));
+    const claimed = result.linkedUserIds.flatMap((id) => repo.listChannels(id));
+    for (const c of [...added, ...claimed]) if (c?.userId && c.status === 'active') fetchHistoryOnce(c.id);
+  }
   // Direct messages to the bot (/start, /status, /help, anything else).
   const answer = botReply(update);
   if (answer && source === 'live' && provider) {
@@ -78,6 +85,11 @@ function telegramBody(m: BotMessage) {
   return { text: m.text, parse_mode: 'HTML', reply_markup: inlineKeyboard(m.buttons) ?? { inline_keyboard: [] }, link_preview_options: { is_disabled: true } };
 }
 
+/** Fetch a channel's past posts the first time it's tracked (later runs are manual, from the Channels page). */
+function fetchHistoryOnce(channelId: string) {
+  if (!historyStatus(channelId)) startHistoryFetch(channelId);
+}
+
 export interface LinkStart {
   /** Live mode: the t.me deep link to open. */
   url: string | null;
@@ -106,7 +118,8 @@ export async function verifyTelegramChannel(user: repo.UserRecord, channelRef: s
       return { ok: false, status: 'pending', checks: [...result.checks, { label: 'Channel is not connected to another Tally account', passed: false, help: 'Ask the person who connected it to disconnect it first.' }] };
     }
     if (result.ok) {
-      repo.upsertChannel({ platform: 'telegram', ...result.channel, status: 'active', statusDetail: null, source: 'live', userId: user.id });
+      const saved = repo.upsertChannel({ platform: 'telegram', ...result.channel, status: 'active', statusDetail: null, source: 'live', userId: user.id });
+      fetchHistoryOnce(saved.id);
     }
   }
   return result;

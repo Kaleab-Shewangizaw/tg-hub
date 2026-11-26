@@ -6,6 +6,7 @@ import { requireAdmin } from '@/server/auth';
 import { BOT_COMMANDS, BOT_DESCRIPTION, BOT_SHORT_DESCRIPTION } from '@/server/botCommands';
 import { botSettings, KEYS, type Delivery } from '@/server/botSettings';
 import { config } from '@/server/config';
+import { checkMtprotoCredentials } from '@/server/history';
 import { runReminderJob } from '@/server/reminders';
 import * as repo from '@/server/repo';
 import { ALLOWED_UPDATES } from '@emberly/telegram';
@@ -119,4 +120,33 @@ export async function webhookInfo(): Promise<{ url: string; pending: number; las
   if (!s.botToken) return null;
   const r = await tg<{ url: string; pending_update_count: number; last_error_message?: string }>(s.botToken, 'getWebhookInfo');
   return r.ok && r.result ? { url: r.result.url, pending: r.result.pending_update_count, lastError: r.result.last_error_message ?? null } : null;
+}
+
+/** MTProto app credentials, used only to fetch channel history from before the bot joined. */
+export async function saveApiCredentialsAction(_prev: BotActionState, fd: FormData): Promise<BotActionState> {
+  const admin = await requireAdmin();
+  const s = botSettings();
+  if (s.fromEnv.api) return { ok: false, message: null, error: 'Set by TELEGRAM_API_ID and TELEGRAM_API_HASH on the server. Change them there.' };
+  if (!s.botToken) return { ok: false, message: null, error: 'Connect a bot first.' };
+  const apiId = String(fd.get('apiId') ?? '').trim();
+  const apiHash = String(fd.get('apiHash') ?? '').trim();
+  if (!/^\d{3,12}$/.test(apiId)) return { ok: false, message: null, error: 'The api_id is a number, like 1234567.' };
+  if (!/^[0-9a-f]{32}$/i.test(apiHash)) return { ok: false, message: null, error: 'The api_hash is 32 letters and digits (0–9, a–f).' };
+  const check = await checkMtprotoCredentials(apiId, apiHash);
+  if (!check.ok) return { ok: false, message: null, error: check.error };
+  repo.setAppSetting(KEYS.apiId, apiId);
+  repo.setAppSetting(KEYS.apiHash, apiHash);
+  log(admin, 'Saved MTProto credentials', `api_id ${apiId}`);
+  refresh();
+  return { ok: true, message: 'Saved. The bot can now fetch channel history.', error: null };
+}
+
+export async function clearApiCredentialsAction() {
+  const admin = await requireAdmin();
+  if (botSettings().fromEnv.api) return;
+  repo.setAppSetting(KEYS.apiId, null);
+  repo.setAppSetting(KEYS.apiHash, null);
+  repo.setAppSetting(KEYS.mtprotoSession, null);
+  log(admin, 'Removed MTProto credentials');
+  refresh();
 }

@@ -1,0 +1,230 @@
+import 'server-only';
+import { parseTelegramExport } from '@emberly/telegram';
+// Import from the package root only: Next.js loads `telegram` as an external
+// package, and Node can't resolve its subpaths (no "exports" map).
+import { Api, helpers, Logger, sessions, TelegramClient } from 'telegram';
+import type { LogLevel } from 'telegram/extensions/Logger';
+import { botSettings, KEYS } from './botSettings';
+import { sha256 } from './auth';
+import { checkMedals } from './notify';
+import * as repo from './repo';
+
+/**
+ * Channel history from before the bot joined.
+ *
+ * The Bot API has no history method, but over MTProto a bot that is a member
+ * of a channel may fetch its messages by id (`channels.getMessages`). We walk
+ * ids 1, 2, 3… in batches of 100 until we are past the newest post we know
+ * of and Telegram keeps answering "no such message". The messages are mapped
+ * onto the Telegram Desktop export format and go through the same parser as
+ * a manual import, so posts look identical whichever way they arrived.
+ *
+ * Needs an api_id and api_hash (my.telegram.org). They identify the app, not
+ * a person; the bot still signs in with its own token.
+ */
+
+const BATCH = 100;
+/** Stop after this many batches in a row with no messages, once past the newest known post. */
+const EMPTY_BATCHES_TO_STOP = 3;
+const MAX_ID = 2_000_000;
+const PAUSE_MS = 300;
+
+export interface HistoryStatus {
+  state: 'running' | 'done' | 'error';
+  /** Posts found so far (running) or in total (done). */
+  found: number;
+  /** Of those, posts Tally didn't have yet. */
+  added: number;
+  /** Highest message id checked. */
+  scannedTo: number;
+  at: string;
+  error?: string;
+}
+
+const statusKey = (channelId: string) => `history.${channelId}`;
+const g = globalThis as unknown as { __tallyHistoryRuns?: Set<string> };
+const running = (g.__tallyHistoryRuns ??= new Set());
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+export function historyStatus(channelId: string): HistoryStatus | null {
+  const raw = repo.getAppSetting(statusKey(channelId));
+  if (!raw) return null;
+  try {
+    const s = JSON.parse(raw) as HistoryStatus;
+    // A run that was interrupted by a restart is no longer running.
+    if (s.state === 'running' && !running.has(channelId)) return { ...s, state: 'error', error: 'Interrupted. Fetch again to finish.' };
+    return s;
+  } catch {
+    return null;
+  }
+}
+
+function setStatus(channelId: string, s: Omit<HistoryStatus, 'at'>) {
+  repo.setAppSetting(statusKey(channelId), JSON.stringify({ ...s, at: new Date().toISOString() }));
+}
+
+/** Whether automatic history is set up, and if not, what's missing. */
+export function historyAvailability(): { ok: true } | { ok: false; reason: string } {
+  const s = botSettings();
+  if (!s.botToken) return { ok: false, reason: 'No bot is connected.' };
+  if (!s.apiId || !s.apiHash) return { ok: false, reason: 'Add an api_id and api_hash in Admin → Bot to fetch channel history.' };
+  return { ok: true };
+}
+
+/** Start fetching a channel's history in the background. */
+export function startHistoryFetch(channelId: string): 'started' | 'running' | 'unavailable' {
+  if (!historyAvailability().ok) return 'unavailable';
+  if (running.has(channelId)) return 'running';
+  running.add(channelId);
+  setStatus(channelId, { state: 'running', found: 0, added: 0, scannedTo: 0 });
+  void fetchHistory(channelId)
+    .catch((e) => {
+      console.error('[history] failed', channelId, e);
+      const prev = historyStatus(channelId);
+      setStatus(channelId, { state: 'error', found: prev?.found ?? 0, added: prev?.added ?? 0, scannedTo: prev?.scannedTo ?? 0, error: friendlyError(e) });
+    })
+    .finally(() => running.delete(channelId));
+  return 'started';
+}
+
+function friendlyError(e: unknown): string {
+  const text = e instanceof Error ? e.message : String(e);
+  if (/API_ID_INVALID|API_ID_PUBLISHED_FLOOD/i.test(text)) return 'Telegram rejected the api_id / api_hash. Check them in Admin → Bot.';
+  if (/ACCESS_TOKEN_INVALID|ACCESS_TOKEN_EXPIRED/i.test(text)) return 'Telegram rejected the bot token.';
+  if (/CHANNEL_PRIVATE|CHANNEL_INVALID|CHAT_ADMIN_REQUIRED/i.test(text)) return 'The bot can’t see this channel. Make sure it’s still an admin.';
+  if (/FLOOD_WAIT/i.test(text)) return 'Telegram asked us to slow down. Try again in a few minutes.';
+  return `Could not reach Telegram over MTProto (${text.slice(0, 120)}). Try again later.`;
+}
+
+/** One MTProto session per bot token, kept so we don't log in on every run (Telegram limits bot logins). */
+async function connect(creds?: { apiId: string; apiHash: string }): Promise<TelegramClient> {
+  const s = { ...botSettings(), ...creds };
+  const tokenId = sha256(s.botToken!).slice(0, 16);
+  let saved: { tokenId: string; session: string } | null = null;
+  try {
+    saved = JSON.parse(repo.getAppSetting(KEYS.mtprotoSession) ?? 'null');
+  } catch {
+    saved = null;
+  }
+  const session = new sessions.StringSession(saved?.tokenId === tokenId ? saved.session : '');
+  const client = new TelegramClient(session, Number(s.apiId), s.apiHash!, { connectionRetries: 3, floodSleepThreshold: 120, baseLogger: new Logger('error' as LogLevel) });
+  await client.start({ botAuthToken: s.botToken! });
+  repo.setAppSetting(KEYS.mtprotoSession, JSON.stringify({ tokenId, session: client.session.save() as unknown as string }));
+  return client;
+}
+
+async function fetchHistory(channelId: string) {
+  const channel = repo.getChannel(channelId);
+  if (!channel || channel.platform !== 'telegram') throw new Error('Channel not found');
+  const bareId = channel.externalId.replace(/^-100/, '');
+
+  const client = await connect();
+  try {
+    // Bots may refer to a channel they're in with access_hash 0 to get the real one.
+    const found = await client.invoke(new Api.channels.GetChannels({ id: [new Api.InputChannel({ channelId: helpers.returnBigInt(bareId), accessHash: helpers.returnBigInt(0) })] }));
+    const chat = found.chats.find((c): c is Api.Channel => c instanceof Api.Channel);
+    if (!chat) throw new Error('CHANNEL_INVALID');
+    const input = new Api.InputChannel({ channelId: chat.id, accessHash: chat.accessHash ?? helpers.returnBigInt(0) });
+
+    const newestKnown = repo.maxExternalPostId(channel.id);
+    const { messages: exported, scannedTo } = await scanMessages(
+      async (from, count) => {
+        const ids = Array.from({ length: count }, (_, i) => new Api.InputMessageID({ id: from + i }));
+        const res = await client.invoke(new Api.channels.GetMessages({ channel: input, id: ids }));
+        return 'messages' in res ? res.messages : [];
+      },
+      newestKnown,
+      (found, to) => setStatus(channelId, { state: 'running', found, added: 0, scannedTo: to }),
+    );
+
+    const parsed = parseTelegramExport({ name: channel.title, type: 'private_channel', id: Number(bareId), messages: exported });
+    let added = 0;
+    for (const post of parsed.posts) {
+      const url = channel.handle ? `https://t.me/${channel.handle}/${post.externalId}` : null;
+      if (repo.upsertPost(channel.id, { ...post, url }, 'import')) added += 1;
+    }
+    setStatus(channelId, { state: 'done', found: parsed.posts.length, added, scannedTo });
+
+    // Medals earned in the past are recorded quietly: no burst of messages for old posts.
+    if (channel.userId) await checkMedals(channel.userId, { silent: true });
+  } finally {
+    await client.disconnect().catch(() => {});
+  }
+}
+
+/** Sign the bot in over MTProto with these credentials, to check them before saving. */
+export async function checkMtprotoCredentials(apiId: string, apiHash: string): Promise<{ ok: true } | { ok: false; error: string }> {
+  try {
+    const client = await connect({ apiId, apiHash });
+    await client.disconnect().catch(() => {});
+    return { ok: true };
+  } catch (e) {
+    console.error('[history] MTProto sign-in failed', e);
+    return { ok: false, error: friendlyError(e) };
+  }
+}
+
+/**
+ * Walk message ids 1, 2, 3… in batches. Stop once past the newest post we
+ * already know of and several batches in a row come back with nothing.
+ */
+export async function scanMessages(
+  getBatch: (from: number, count: number) => Promise<Api.TypeMessage[]>,
+  newestKnown: number,
+  onProgress: (found: number, scannedTo: number) => void = () => {},
+  pauseMs = PAUSE_MS,
+): Promise<{ messages: ExportMessage[]; scannedTo: number }> {
+  const messages: ExportMessage[] = [];
+  let emptyRun = 0;
+  let scannedTo = 0;
+  for (let from = 1; from <= MAX_ID; from += BATCH) {
+    const list = await getBatch(from, BATCH);
+    messages.push(...list.filter((m): m is Api.Message => m instanceof Api.Message).map(toExport));
+    scannedTo = from + BATCH - 1;
+    emptyRun = list.some((m) => !(m instanceof Api.MessageEmpty)) ? 0 : emptyRun + 1;
+    onProgress(messages.length, scannedTo);
+    if (scannedTo >= newestKnown && emptyRun >= EMPTY_BATCHES_TO_STOP) break;
+    if (pauseMs) await sleep(pauseMs);
+  }
+  return { messages, scannedTo };
+}
+
+// ─── MTProto message → Telegram Desktop export message ───────────────────────
+
+export interface ExportMessage {
+  id: number;
+  type: 'message';
+  date_unixtime: string;
+  edited_unixtime?: string;
+  text: string;
+  photo?: string;
+  media_type?: string;
+  file?: string;
+  poll?: { question: string };
+  reactions?: { type: string; emoji?: string; count: number }[];
+}
+
+export function toExport(m: Api.Message): ExportMessage {
+  const out: ExportMessage = { id: m.id, type: 'message', date_unixtime: String(m.date), text: m.message ?? '' };
+  if (m.editDate) out.edited_unixtime = String(m.editDate);
+
+  if (m.media instanceof Api.MessageMediaPhoto) out.photo = '(photo)';
+  else if (m.voice) Object.assign(out, { media_type: 'voice_message', file: '(voice)' });
+  else if (m.videoNote) Object.assign(out, { media_type: 'video_message', file: '(video)' });
+  else if (m.gif) Object.assign(out, { media_type: 'animation', file: '(animation)' });
+  else if (m.video) Object.assign(out, { media_type: 'video_file', file: '(video)' });
+  else if (m.audio) Object.assign(out, { media_type: 'audio_file', file: '(audio)' });
+  else if (m.sticker) Object.assign(out, { media_type: 'sticker', file: '(sticker)' });
+  else if (m.poll) {
+    const q = m.poll.poll.question as unknown;
+    out.poll = { question: typeof q === 'string' ? q : ((q as { text?: string })?.text ?? '') };
+  } else if (m.document) out.file = '(file)';
+
+  const results = m.reactions?.results;
+  if (results?.length) {
+    out.reactions = results.map((r) =>
+      r.reaction instanceof Api.ReactionEmoji ? { type: 'emoji', emoji: r.reaction.emoticon, count: r.count } : r.reaction instanceof Api.ReactionCustomEmoji ? { type: 'custom_emoji', count: r.count } : { type: 'paid', count: r.count },
+    );
+  }
+  return out;
+}

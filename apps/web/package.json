@@ -15,12 +15,13 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@emberly/core": "workspace:*",
+    "@emberly/telegram": "workspace:*",
     "next": "16.4.6",
     "react": "19.3.0",
     "react-dom": "19.3.0",
-    "@emberly/core": "workspace:*",
-    "@emberly/telegram": "workspace:*",
-    "server-only": "^0.0.1"
+    "server-only": "^0.0.1",
+    "telegram": "2.26.22"
   },
   "devDependencies": {
     "@types/node": "^24",

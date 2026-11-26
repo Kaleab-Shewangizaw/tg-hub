@@ -3172,3 +3172,53 @@ a.cc-title:hover {
   --c: 9px;
   --g: 2px;
 }
+
+/* Inline links in running text */
+.text-link {
+  color: var(--accent-ink);
+  font-weight: 550;
+}
+.text-link:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* Channel card: past posts */
+.ch-history {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  font-size: 13.5px;
+}
+.ch-history-text {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.ch-history-text strong {
+  font-weight: 600;
+}
+.ch-history-text span {
+  color: var(--ink-3);
+}
+.ch-history.is-error .ch-history-text span {
+  color: var(--amber);
+}
+.ch-history-spin {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-right: 6px;
+  border-radius: 2px;
+  background: var(--accent);
+  animation: ch-spin 1s cubic-bezier(0.5, 0, 0.5, 1) infinite;
+}
+@keyframes ch-spin {
+  to {
+    transform: rotate(180deg);
+  }
+}

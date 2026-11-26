@@ -14,10 +14,13 @@ export interface BotSettings {
   botToken: string | null;
   botUsername: string | null;
   webhookSecret: string | null;
+  /** MTProto app credentials (my.telegram.org), used only to fetch channel history. */
+  apiId: string | null;
+  apiHash: string | null;
   /** How updates reach us: long-polling from this server, or Telegram calling our webhook. */
   delivery: Delivery;
   /** Which values are pinned by environment variables (read-only in the admin panel). */
-  fromEnv: { botToken: boolean; webhookSecret: boolean };
+  fromEnv: { botToken: boolean; webhookSecret: boolean; api: boolean };
 }
 
 export const KEYS = {
@@ -25,6 +28,9 @@ export const KEYS = {
   username: 'telegram.botUsername',
   secret: 'telegram.webhookSecret',
   delivery: 'telegram.delivery',
+  apiId: 'telegram.apiId',
+  apiHash: 'telegram.apiHash',
+  mtprotoSession: 'runtime.mtprotoSession',
   lastPoll: 'runtime.lastPollAt',
   lastPollError: 'runtime.lastPollError',
   lastReminderRun: 'runtime.lastReminderRun',
@@ -38,9 +44,11 @@ export function botSettings(): BotSettings {
     botToken,
     botUsername: config.telegram.botUsername ?? fromDbUsername,
     webhookSecret: config.telegram.webhookSecret ?? repo.getAppSetting(KEYS.secret),
+    apiId: config.telegram.apiId ?? repo.getAppSetting(KEYS.apiId),
+    apiHash: config.telegram.apiHash ?? repo.getAppSetting(KEYS.apiHash),
     // Without a public https URL, Telegram can't reach a webhook, so polling is the default.
     delivery: delivery === 'webhook' || delivery === 'polling' ? delivery : config.appUrl.startsWith('https://') && config.telegram.webhookSecret ? 'webhook' : 'polling',
-    fromEnv: { botToken: !!config.telegram.botToken, webhookSecret: !!config.telegram.webhookSecret },
+    fromEnv: { botToken: !!config.telegram.botToken, webhookSecret: !!config.telegram.webhookSecret, api: !!(config.telegram.apiId && config.telegram.apiHash) },
   };
 }
 

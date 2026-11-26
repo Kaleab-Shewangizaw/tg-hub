@@ -1,0 +1,66 @@
+import { mkdtempSync } from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { parseTelegramExport } from '@emberly/telegram';
+import { Api, helpers } from 'telegram';
+
+const { returnBigInt } = helpers;
+
+process.env.DATA_DIR = mkdtempSync(path.join(os.tmpdir(), 'tally-history-'));
+
+const peer = new Api.PeerChannel({ channelId: returnBigInt(777) });
+const msg = (id: number, extra: Partial<ConstructorParameters<typeof Api.Message>[0]> = {}) =>
+  new Api.Message({ id, peerId: peer, date: 1_700_000_000 + id * 3600, message: `post ${id}`, post: true, ...extra });
+
+describe('history over MTProto', () => {
+  it('maps messages onto the export format, then parses them like an import', async () => {
+    const { toExport } = await import('@/server/history');
+    const photo = msg(1, { media: new Api.MessageMediaPhoto({}) });
+    const poll = msg(2, {
+      message: '',
+      media: new Api.MessageMediaPoll({
+        poll: new Api.Poll({ id: returnBigInt(1), question: new Api.TextWithEntities({ text: 'Tea or coffee?', entities: [] }), answers: [] }),
+        results: new Api.PollResults({}),
+      }),
+    });
+    const reacted = msg(3, {
+      editDate: 1_700_100_000,
+      reactions: new Api.MessageReactions({
+        results: [new Api.ReactionCount({ reaction: new Api.ReactionEmoji({ emoticon: '🔥' }), count: 12 }), new Api.ReactionCount({ reaction: new Api.ReactionPaid(), count: 2 })],
+      }),
+    });
+
+    const parsed = parseTelegramExport({ name: 'Field Notes', type: 'private_channel', id: 777, messages: [photo, poll, reacted].map(toExport) });
+    expect(parsed.channel.externalId).toBe('-100777');
+    expect(parsed.posts.map((p) => p.kind)).toEqual(['photo', 'poll', 'text']);
+    expect(parsed.posts[1]!.textPreview).toBe('Tea or coffee?');
+    expect(parsed.posts[2]!.editedAt).not.toBeNull();
+    expect(parsed.posts[2]!.metrics?.reactions?.value).toBe(14);
+  });
+
+  it('walks ids in batches and stops once past the newest known post and out of messages', async () => {
+    const { scanMessages } = await import('@/server/history');
+    // Posts 1–180 and 420–430 exist; 181–419 were deleted. The bot has already seen 430.
+    const exists = (id: number) => (id >= 1 && id <= 180) || (id >= 420 && id <= 430);
+    const calls: number[] = [];
+    const getBatch = async (from: number, count: number) => {
+      calls.push(from);
+      return Array.from({ length: count }, (_, i) => (exists(from + i) ? msg(from + i) : new Api.MessageEmpty({ id: from + i })));
+    };
+
+    const { messages, scannedTo } = await scanMessages(getBatch, 430, undefined, 0);
+    expect(messages).toHaveLength(191);
+    // The deleted stretch before 430 doesn't stop the scan; three empty batches after it do.
+    expect(calls).toEqual([1, 101, 201, 301, 401, 501, 601, 701]);
+    expect(scannedTo).toBe(800);
+  });
+
+  it('keeps going through service messages', async () => {
+    const { scanMessages } = await import('@/server/history');
+    const getBatch = async (from: number, count: number) =>
+      Array.from({ length: count }, (_, i) => (from + i === 1 ? new Api.MessageService({ id: 1, peerId: peer, date: 1, action: new Api.MessageActionChannelCreate({ title: 'x' }) }) : from + i === 150 ? msg(150) : new Api.MessageEmpty({ id: from + i })));
+    const { messages } = await scanMessages(getBatch, 0, undefined, 0);
+    expect(messages.map((m) => m.id)).toEqual([150]);
+  });
+});

@@ -1,9 +1,9 @@
 import type { Metadata } from 'next';
 import { Suspense } from 'react';
-import { removeBotAction, webhookInfo } from '@/app/actions/bot';
+import { clearApiCredentialsAction, removeBotAction, webhookInfo } from '@/app/actions/bot';
 import { ConfirmSubmit } from '@/components/admin/AdminForms';
 import { BotStatusRows } from '@/components/admin/BotStatus';
-import { DeliveryForm, RunRemindersButton, TestMessageButton, TokenForm } from '@/components/admin/BotForms';
+import { ApiCredentialsForm, DeliveryForm, RunRemindersButton, TestMessageButton, TokenForm } from '@/components/admin/BotForms';
 import { ago } from '@/components/admin/format';
 import { PanelSkeleton } from '@/components/Skeletons';
 import { requireAdmin } from '@/server/auth';
@@ -143,6 +143,37 @@ async function Bot() {
               </h2>
             </div>
             <DeliveryForm current={s.delivery} httpsReady={config.appUrl.startsWith('https://')} />
+          </section>
+        ) : null}
+
+        {connected ? (
+          <section className="panel" aria-labelledby="history-h">
+            <div className="panel-head">
+              <h2 id="history-h" className="panel-title">
+                Channel history
+              </h2>
+              <span className={`chip ${s.apiId && s.apiHash ? 'chip-mint' : 'chip-outline'}`}>{s.apiId && s.apiHash ? 'On' : 'Off'}</span>
+            </div>
+            <p className="small muted" style={{ marginBottom: 14 }}>
+              The Bot API only delivers posts made after the bot joins. With these app credentials, the bot also reads a channel’s earlier posts (over MTProto) as soon as the channel is connected. Create them at{' '}
+              <a href="https://my.telegram.org/apps" target="_blank" rel="noreferrer" className="text-link">
+                my.telegram.org
+              </a>{' '}
+              → API development tools.
+            </p>
+            {s.fromEnv.api ? (
+              <p className="small muted">Set by TELEGRAM_API_ID and TELEGRAM_API_HASH in the server environment.</p>
+            ) : (
+              <ApiCredentialsForm saved={!!(s.apiId && s.apiHash)} />
+            )}
+            {s.apiId && s.apiHash && !s.fromEnv.api ? (
+              <form action={clearApiCredentialsAction} className="adm-remove-bot">
+                <ConfirmSubmit message="Remove the api_id and api_hash? Channels already fetched keep their posts." className="btn btn-sm btn-ghost btn-warn">
+                  Remove credentials
+                </ConfirmSubmit>
+              </form>
+            ) : null}
+            <p className="faint small">These identify this Tally server as an app, not a person. The bot still signs in with its own token, so nobody’s Telegram account is used.</p>
           </section>
         ) : null}
       </div>

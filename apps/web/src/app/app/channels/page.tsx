@@ -2,11 +2,13 @@ import type { Metadata } from 'next';
 import { Suspense } from 'react';
 import { simulateAddChannelAction, simulatePostAction, simulateReactionsAction, unlinkTelegramAction } from '@/app/actions/channels';
 import { ImportForm, LinkTelegram, RemoveChannelButton, VerifyChannelForm } from '@/components/ChannelForms';
+import { ChannelHistory } from '@/components/ChannelHistory';
 import { ChannelStatusChip, SourceChip } from '@/components/ChannelStatus';
 import { IconCheck, IconHeart, IconX } from '@/components/icons';
 import { PanelSkeleton } from '@/components/Skeletons';
-import { requireUser } from '@/server/auth';
+import { isAdmin, requireUser } from '@/server/auth';
 import { telegramMode } from '@/server/botSettings';
+import { historyAvailability, historyStatus } from '@/server/history';
 import { telegramBotUsername } from '@/server/platforms';
 import * as repo from '@/server/repo';
 
@@ -37,6 +39,8 @@ async function Channels() {
   const linked = !!user.telegramUserId;
   const connected = channels.some((c) => c.status === 'active');
   const step = !linked ? 1 : !connected ? 2 : 3;
+  const history = historyAvailability();
+  const historyUnavailable = history.ok ? null : isAdmin(user) ? history.reason : 'Fetching past posts isn’t set up on this server yet. You can still import an export.';
 
   const setup = (
     <ol className="steps-v">
@@ -147,6 +151,7 @@ async function Channels() {
                   <dd>{new Date(c.connectedAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}</dd>
                 </div>
               </dl>
+              {mode === 'live' && c.status === 'active' && c.source !== 'simulated' ? <ChannelHistory channelId={c.id} status={historyStatus(c.id)} unavailable={historyUnavailable} /> : null}
               {mode === 'development' && c.source === 'simulated' ? (
                 <div className="sim">
                   <p className="sim-title">Simulator</p>
@@ -197,7 +202,7 @@ async function Channels() {
               Import past posts
             </h2>
             <p className="muted small" style={{ margin: '4px 0 14px' }}>
-              The bot only sees posts made after it joins. Once your channel is verified, add older ones from an export of its history.
+              When it’s set up on this server, Tally fetches each channel’s earlier posts by itself (see the channel above). You can also add them from an export of the channel’s history.
             </p>
             <details className="small" style={{ marginBottom: 14 }}>
               <summary className="btn-text small">How do I export?</summary>

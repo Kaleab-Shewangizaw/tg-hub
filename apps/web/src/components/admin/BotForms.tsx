@@ -2,7 +2,7 @@
 
 import { useActionState } from 'react';
 import { useFormStatus } from 'react-dom';
-import { runRemindersAction, saveBotTokenAction, sendTestAction, setDeliveryAction, type BotActionState } from '@/app/actions/bot';
+import { runRemindersAction, saveApiCredentialsAction, saveBotTokenAction, sendTestAction, setDeliveryAction, type BotActionState } from '@/app/actions/bot';
 
 const initial: BotActionState = { ok: false, message: null, error: null };
 
@@ -50,6 +50,26 @@ export function TokenForm({ connected, locked }: { connected: boolean; locked: b
             required
           />
           <Submit pending="Checking…">{connected ? 'Replace' : 'Connect'}</Submit>
+        </div>
+      </div>
+      <Result state={state} />
+    </form>
+  );
+}
+
+export function ApiCredentialsForm({ saved }: { saved: boolean }) {
+  const [state, action] = useActionState(saveApiCredentialsAction, initial);
+  return (
+    <form action={action} className="adm-form">
+      <div className="field">
+        <label htmlFor="api-id">api_id</label>
+        <input id="api-id" name="apiId" inputMode="numeric" className="input mono" placeholder="1234567" autoComplete="off" spellCheck={false} required />
+      </div>
+      <div className="field">
+        <label htmlFor="api-hash">api_hash</label>
+        <div className="row-form">
+          <input id="api-hash" name="apiHash" type="password" className="input mono" placeholder="32 characters" autoComplete="off" spellCheck={false} required />
+          <Submit pending="Checking…">{saved ? 'Replace' : 'Save'}</Submit>
         </div>
       </div>
       <Result state={state} />
