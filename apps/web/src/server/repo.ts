@@ -851,6 +851,12 @@ export function claimMedalNotice(userId: string, medalId: string, tier: number):
   return Number(r.changes) === 1;
 }
 
+/** How many creators have earned each medal (any tier), from the announcements we've recorded. */
+export function medalNoticeCounts(): Map<string, number> {
+  const rows = getDb().prepare("SELECT medal_id, COUNT(DISTINCT user_id) AS n FROM medal_notices WHERE tier >= 1 GROUP BY medal_id").all() as Row[];
+  return new Map(rows.map((r) => [String(r.medal_id), Number(r.n)]));
+}
+
 export function setNotifyMedals(userId: string, on: boolean) {
   getDb().prepare('UPDATE users SET notify_medals = ? WHERE id = ?').run(on ? 1 : 0, userId);
 }
