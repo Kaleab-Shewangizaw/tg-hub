@@ -27,7 +27,20 @@ export function metalFor(tier: number): Metal {
 /** Text marks look engraved; emoji marks sit on the face in colour. */
 const isText = (mark: string) => /^[0-9★+K]+$/.test(mark);
 
-export function MedalArt({ mark, tier = 1, size = 64, showTier = true }: { mark: string; tier?: number; size?: number; showTier?: boolean }) {
+export function MedalArt({
+  mark,
+  image = null,
+  tier = 1,
+  size = 64,
+  showTier = true,
+}: {
+  mark: string;
+  /** Custom face image (set in Admin → Medals). The metal rim still shows the tier. */
+  image?: string | null;
+  tier?: number;
+  size?: number;
+  showTier?: boolean;
+}) {
   const uid = useId().replace(/[^a-zA-Z0-9_-]/g, '');
   const metal = metalFor(tier);
   const m = METALS[metal];
@@ -63,6 +76,9 @@ export function MedalArt({ mark, tier = 1, size = 64, showTier = true }: { mark:
           <clipPath id={`${uid}-disc`}>
             <circle cx={cx} cy={cy} r={R} />
           </clipPath>
+          <clipPath id={`${uid}-face-clip`}>
+            <circle cx={cx} cy={cy} r={R - 9} />
+          </clipPath>
         </defs>
 
         {/* Thickness: the coin's edge showing below its face. */}
@@ -83,7 +99,9 @@ export function MedalArt({ mark, tier = 1, size = 64, showTier = true }: { mark:
         <circle cx={cx} cy={cy} r={R - 9} fill={ref('face')} />
         <circle cx={cx} cy={cy} r={R - 13} fill="none" stroke={m.deep} strokeOpacity="0.18" strokeWidth="0.8" strokeDasharray="1.5 2.5" />
 
-        {text ? (
+        {image ? (
+          <image href={image} x={cx - (R - 9)} y={cy - (R - 9)} width={(R - 9) * 2} height={(R - 9) * 2} preserveAspectRatio="xMidYMid slice" clipPath={ref('face-clip')} />
+        ) : text ? (
           <g textAnchor="middle" style={{ fontFamily: 'var(--font-sans), system-ui, sans-serif', fontWeight: 800, fontSize: mark.length > 2 ? 24 : 30, letterSpacing: '-0.04em' }}>
             <text x={cx + 0.8} y={cy + 10.8} fill={m.hi} opacity="0.85">
               {mark}

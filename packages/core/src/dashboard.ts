@@ -1,7 +1,7 @@
 import { describeCadence, progressDetail, progressHeadline, streakMessage } from './copy';
 import { localDate, zonedParts, type Instant } from './dates';
 import { buildActivityGrid, type ActivityGrid } from './grid';
-import { evaluateMedals, type MedalAward } from './medals';
+import { evaluateMedals, postMedalRules, type MedalAward, type MedalSettings, type PostMedalRule } from './medals';
 import {
   computeStreaks,
   countPostsByDay,
@@ -54,6 +54,8 @@ export interface DashboardModel {
   /** Weekly cadences: goal status per week, keyed by week start date. */
   weekGoals: Record<ISODate, { status: PeriodStatus; posted: number; target: number }> | null;
   medals: MedalAward[];
+  /** Single-post medals (reactions, views, forwards), for a post's progress in the post dialog. */
+  postMedals: PostMedalRule[];
   /** Posts per local day within the grid range, for the day detail panel. */
   dayPosts: Record<ISODate, DayPost[]>;
   recentPosts: Post[];
@@ -70,6 +72,8 @@ export function buildDashboard(input: {
   stars?: string[];
   /** Calendar year for the grid; omitted or current year → rolling last 53 weeks. */
   year?: number | null;
+  /** Admin overrides for medals. */
+  medalSettings?: MedalSettings;
 }): DashboardModel {
   const { posts, schedule } = input;
   const tz = schedule.timeZone;
@@ -126,7 +130,8 @@ export function buildDashboard(input: {
       schedule.cadence.kind === 'weekly'
         ? Object.fromEntries(periods.map((p) => [p.start, { status: p.status, posted: p.posted, target: p.target }]))
         : null,
-    medals: evaluateMedals({ posts, timeZone: tz, stars: input.stars }),
+    medals: evaluateMedals({ posts, timeZone: tz, stars: input.stars, settings: input.medalSettings }),
+    postMedals: postMedalRules(input.medalSettings),
     dayPosts,
     recentPosts: [...posts].sort((a, b) => b.publishedAt.localeCompare(a.publishedAt)).slice(0, input.recentLimit ?? 12),
     totals: {

@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useId, useRef, useState } from 'react';
-import { CROWD_PLEASER_TIERS, formatLongDate, type DataSource, type MetricValue, type PostKind, type ReactionCount } from '@emberly/core';
+import { formatLongDate, type DataSource, type MetricValue, type PostKind, type PostMedalRule, type ReactionCount } from '@emberly/core';
 import { IconEye, IconForward, IconTelegram, IconX } from './icons';
 import { ago, kindLabel } from './postFormat';
 
@@ -34,19 +34,19 @@ const SOURCE_LABEL: Partial<Record<DataSource, string>> = {
  * went out, and its reactions broken down by emoji. "Open in Telegram" lives
  * inside the dialog instead of being the row's only action.
  */
-export function PostButton({ post, className, children }: { post: PostDetails; className: string; children: React.ReactNode }) {
+export function PostButton({ post, medals = [], className, children }: { post: PostDetails; medals?: PostMedalRule[]; className: string; children: React.ReactNode }) {
   const [open, setOpen] = useState(false);
   return (
     <>
       <button type="button" className={className} onClick={() => setOpen(true)} aria-haspopup="dialog">
         {children}
       </button>
-      {open ? <PostDialog post={post} onClose={() => setOpen(false)} /> : null}
+      {open ? <PostDialog post={post} medals={medals} onClose={() => setOpen(false)} /> : null}
     </>
   );
 }
 
-function PostDialog({ post, onClose }: { post: PostDetails; onClose: () => void }) {
+function PostDialog({ post, medals, onClose }: { post: PostDetails; medals: PostMedalRule[]; onClose: () => void }) {
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
   // The moment the dialog opened, for "updated 5m ago" and "still fresh" checks.
@@ -118,6 +118,8 @@ function PostDialog({ post, onClose }: { post: PostDetails; onClose: () => void 
           </section>
         ) : null}
 
+        <MedalProgress post={post} medals={medals} />
+
         <footer className="pd-foot">
           {post.url ? (
             <a className="btn btn-accent" href={post.url} target="_blank" rel="noreferrer">
@@ -148,15 +150,6 @@ function Reactions({ post, now }: { post: PostDetails; now: number }) {
   }
 
   const top = post.breakdown[0]?.count ?? total;
-  const tier = CROWD_PLEASER_TIERS.filter((t) => total >= t).length;
-  const next = CROWD_PLEASER_TIERS[tier];
-  const medal =
-    next == null
-      ? 'Crowd Pleaser ×4 earned. That’s the top tier.'
-      : tier === 0
-        ? `${next - total} more for Crowd Pleaser`
-        : `Crowd Pleaser${tier > 1 ? ` ×${tier}` : ''} earned · ${next - total} more for ×${tier + 1}`;
-
   return (
     <section className="pd-reacts" aria-label="Reactions">
       <div className="pd-total">
@@ -189,10 +182,40 @@ function Reactions({ post, now }: { post: PostDetails; now: number }) {
         </ul>
       ) : null}
 
-      <p className="pd-meta faint small">
-        {medal}
-        {post.reactionsAt ? <> · updated {ago(post.reactionsAt, now)}</> : null}
-      </p>
+      {post.reactionsAt ? <p className="pd-meta faint small">Updated {ago(post.reactionsAt, now)}</p> : null}
+    </section>
+  );
+}
+
+/** How far this post is toward each single-post medal (Crowd Pleaser, Spotlight, Word of Mouth). */
+function MedalProgress({ post, medals }: { post: PostDetails; medals: PostMedalRule[] }) {
+  const value = (m: PostMedalRule) => (m.metric === 'reactions' ? post.reactions : m.metric === 'views' ? post.views?.value : post.forwards?.value) ?? null;
+  const rows = medals.filter((m) => (value(m) ?? 0) > 0);
+  if (rows.length === 0) return null;
+  return (
+    <section className="pd-medals" aria-label="Medal progress">
+      <h3 className="pd-label">Medals</h3>
+      <ul>
+        {rows.map((m) => {
+          const v = value(m)!;
+          const tier = m.tiers.filter((t) => v >= t).length;
+          const next = m.tiers[tier];
+          const prev = tier > 0 ? m.tiers[tier - 1]! : 0;
+          const pct = next == null ? 100 : Math.round(((v - prev) / (next - prev)) * 100);
+          return (
+            <li key={m.id}>
+              <span className="pd-medal-name">
+                {m.name}
+                {tier > 0 ? <span className="chip chip-mint">{tier > 1 ? `×${tier}` : 'Earned'}</span> : null}
+              </span>
+              <span className="faint small">{next == null ? 'Top tier reached' : `${(next - v).toLocaleString('en-US')} more ${m.metric} for ${tier > 0 ? `×${tier + 1}` : 'the medal'}`}</span>
+              <span className="pd-medal-meter" aria-hidden>
+                <span style={{ width: `${Math.max(2, pct)}%` }} />
+              </span>
+            </li>
+          );
+        })}
+      </ul>
     </section>
   );
 }

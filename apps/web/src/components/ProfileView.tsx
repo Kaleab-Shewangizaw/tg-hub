@@ -146,7 +146,7 @@ export function ProfileView({ p, signedIn }: { p: PublicProfile; signedIn: boole
             <span className="panel-sub">Tracking since {formatShortDate(d.trackingStart)}</span>
           </div>
           <div className="ag-with-years">
-            <ActivityGrid key={d.grid.range.start} grid={d.grid} dayPosts={d.dayPosts} weekGoals={d.weekGoals} today={d.today} />
+            <ActivityGrid key={d.grid.range.start} grid={d.grid} dayPosts={d.dayPosts} weekGoals={d.weekGoals} today={d.today} postMedals={d.postMedals} />
             <YearList years={d.years} active={d.grid.year} href={`/u/${p.handle}`} />
           </div>
         </section>
@@ -161,7 +161,7 @@ export function ProfileView({ p, signedIn }: { p: PublicProfile; signedIn: boole
           <ul className="coin-row">
             {earned.map((m) => (
               <li key={m.id} title={`${m.name}${m.tier > 1 ? ` ×${m.tier}` : ''}: ${m.because ?? m.rule}`}>
-                <MedalArt mark={m.mark} tier={m.tier} size={64} />
+                <MedalArt mark={m.mark} image={m.image} tier={m.tier} size={64} />
                 <span className="medal-cap">{m.name}</span>
               </li>
             ))}

@@ -8,6 +8,8 @@ import {
   currentProgress,
   decideReminder,
   evaluateMedals,
+  resolveMedals,
+  validTiers,
   evaluatePeriods,
   generateDemoData,
   localDate,
@@ -192,6 +194,36 @@ describe('medals', () => {
     const stars = Array.from({ length: 12 }, (_, i) => `2026-02-${String(i + 1).padStart(2, '0')}T10:00:00Z`);
     const s = evaluateMedals({ posts: [], timeZone: 'UTC', stars }).find((m) => m.id === 'starstruck')!;
     expect(s).toMatchObject({ earned: true, tier: 1, value: 12, earnedOn: '2026-02-10' });
+  });
+});
+
+describe('view and forward medals, and admin overrides', () => {
+  const withMetrics = (day: string, id: string, views: number, forwards: number) =>
+    post(`${day}T12:00:00Z`, { id, metrics: { views: { value: views, observedAt: 'x' }, forwards: { value: forwards, observedAt: 'x' } } });
+  const posts = [withMetrics('2026-03-01', 'a', 1200, 8), withMetrics('2026-03-02', 'b', 6000, 55), withMetrics('2026-03-03', 'c', 4000, 60)];
+
+  it('awards Spotlight and Word of Mouth for the best single post, and totals for all posts', () => {
+    const byId = Object.fromEntries(evaluateMedals({ posts, timeZone: 'UTC' }).map((m) => [m.id, m]));
+    expect(byId.spotlight).toMatchObject({ earned: true, tier: 2, value: 6000, evidence: { postIds: ['b'] } });
+    expect(byId['word-of-mouth']).toMatchObject({ earned: true, tier: 2, value: 60, evidence: { postIds: ['c'] } });
+    expect(byId['big-audience']).toMatchObject({ earned: true, tier: 1, value: 11200, earnedOn: '2026-03-03' });
+    expect(byId['passed-along']).toMatchObject({ earned: true, tier: 1, value: 123 });
+  });
+
+  it('applies admin overrides: tiers, names, images and disabled medals', () => {
+    const settings = {
+      spotlight: { tiers: [10_000], name: 'Headliner', image: '/media/x.png' },
+      'word-of-mouth': { enabled: false },
+      'crowd-pleaser': { tiers: [5, 3] }, // invalid (not increasing): ignored
+    };
+    const medals = evaluateMedals({ posts, timeZone: 'UTC', settings });
+    const byId = Object.fromEntries(medals.map((m) => [m.id, m]));
+    expect(byId.spotlight).toMatchObject({ name: 'Headliner', image: '/media/x.png', earned: false, tierCount: 1, rule: 'One post reached 10,000 views.' });
+    expect(byId['word-of-mouth']).toBeUndefined();
+    expect(byId['crowd-pleaser']!.tierCount).toBe(4);
+    expect(resolveMedals(settings).find((m) => m.id === 'crowd-pleaser')!.tiers).toEqual([100, 200, 500, 1000]);
+    expect(validTiers([1, 2, 3, 4, 5])).toBe(false);
+    expect(validTiers([0])).toBe(false);
   });
 });
 

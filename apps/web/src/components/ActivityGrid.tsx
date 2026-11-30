@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { formatLongDate, WEEKDAY_SHORT, type ActivityGrid as Grid, type DayPost, type GridCell, type PeriodStatus } from '@emberly/core';
+import { formatLongDate, WEEKDAY_SHORT, type ActivityGrid as Grid, type DayPost, type GridCell, type PeriodStatus, type PostMedalRule } from '@emberly/core';
 import { IconHeart } from './icons';
 import { PostButton } from './PostDialog';
 import { kindLabel } from './postFormat';
@@ -20,6 +20,8 @@ interface Props {
   dayPosts: Record<string, DayPost[]>;
   weekGoals: Record<string, { status: PeriodStatus; posted: number; target: number }> | null;
   today: string;
+  /** Single-post medals, to show a post's progress in its dialog. */
+  postMedals?: PostMedalRule[];
 }
 
 const dayName = (iso: string, opts: Intl.DateTimeFormatOptions) => new Date(`${iso}T12:00:00Z`).toLocaleDateString('en-US', { timeZone: 'UTC', ...opts });
@@ -46,7 +48,7 @@ function initialPosition(grid: Grid, today: string): { r: number; c: number } {
   return { r: 0, c: cols - 1 };
 }
 
-export function ActivityGrid({ grid, dayPosts, weekGoals, today }: Props) {
+export function ActivityGrid({ grid, dayPosts, weekGoals, today, postMedals = [] }: Props) {
   const cols = grid.weeks.length;
   const initial = initialPosition(grid, today);
 
@@ -185,12 +187,12 @@ export function ActivityGrid({ grid, dayPosts, weekGoals, today }: Props) {
         </div>
       </div>
 
-      <DayDetail cell={selected} posts={dayPosts[selected.date] ?? []} />
+      <DayDetail cell={selected} posts={dayPosts[selected.date] ?? []} medals={postMedals} />
     </div>
   );
 }
 
-function DayDetail({ cell, posts }: { cell: GridCell; posts: DayPost[] }) {
+function DayDetail({ cell, posts, medals }: { cell: GridCell; posts: DayPost[]; medals: PostMedalRule[] }) {
   const title = dayName(cell.date, { weekday: 'long', month: 'long', day: 'numeric' });
   const empty =
     cell.state === 'untracked'
@@ -237,6 +239,7 @@ function DayDetail({ cell, posts }: { cell: GridCell; posts: DayPost[] }) {
               <li key={p.id}>
                 <PostButton
                   className="day-post"
+                  medals={medals}
                   post={{
                     kind: p.kind,
                     preview: p.preview,

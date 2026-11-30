@@ -8,7 +8,7 @@ function Earned({ m }: { m: MedalAward }) {
   return (
     <li className="medal-card">
       <div className="medal-stage">
-        <MedalArt mark={m.mark} tier={m.tier} size={104} />
+        <MedalArt mark={m.mark} image={m.image} tier={m.tier} size={104} />
       </div>
       <div className="medal-card-body">
         <div className="medal-card-title">
@@ -51,7 +51,7 @@ export function MedalCards({ medals }: { medals: MedalAward[] }) {
       ) : (
         <div className="panel empty-medals">
           <p>No medals yet.</p>
-          <p className="faint small">They appear here once you earn them, starting with 100 reactions on a single post.</p>
+          <p className="faint small">They appear here once you reach a medal’s first tier. Progress on each one is below.</p>
         </div>
       )}
 

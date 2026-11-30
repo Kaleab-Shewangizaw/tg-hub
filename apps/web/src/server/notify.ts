@@ -3,6 +3,7 @@ import { evaluateMedals, type MedalAward } from '@emberly/core';
 import { medalMessage } from './botCommands';
 import { telegramMode } from './botSettings';
 import { telegramProvider } from './platforms';
+import { medalSettings } from './medals';
 import * as repo from './repo';
 
 /**
@@ -18,7 +19,7 @@ import * as repo from './repo';
 export async function checkMedals(userId: string, opts: { silent?: boolean } = {}): Promise<{ announced: string[] }> {
   const user = repo.getUser(userId);
   if (!user) return { announced: [] };
-  const medals = evaluateMedals({ posts: repo.listPostsForUser(userId), timeZone: user.settings.timeZone, stars: repo.starTimesForOwner(userId) }).filter((m) => m.earned);
+  const medals = evaluateMedals({ posts: repo.listPostsForUser(userId), timeZone: user.settings.timeZone, stars: repo.starTimesForOwner(userId), settings: medalSettings() }).filter((m) => m.earned);
   const silent = opts.silent || !repo.hasMedalNotices(userId);
 
   const fresh: MedalAward[] = [];
