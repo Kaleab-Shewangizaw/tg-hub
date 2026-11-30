@@ -105,6 +105,8 @@ export function buildDashboard(input: {
       source: p.source,
     });
   }
+  // Each day's posts read top to bottom in the order they went out.
+  for (const list of Object.values(dayPosts)) list.sort((a, b) => a.publishedAt.localeCompare(b.publishedAt));
 
   const withReactions = posts.filter((p) => p.metrics.reactions);
   return {
