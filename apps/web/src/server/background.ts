@@ -1,6 +1,7 @@
 import 'server-only';
 import { ALLOWED_UPDATES, type TgUpdate } from '@emberly/telegram';
 import { botSettings, KEYS, telegramMode } from './botSettings';
+import { runCleanupIfDue } from './cleanup';
 import { runReminderJob } from './reminders';
 import * as repo from './repo';
 import { handleTelegramUpdate } from './telegram';
@@ -8,6 +9,7 @@ import { handleTelegramUpdate } from './telegram';
 /**
  * Work that runs inside the server process, started from instrumentation.ts:
  *  - Reminder job every 5 minutes (also safe alongside an external cron).
+ *  - Daily cleanup of expired sessions, tokens and counters.
  *  - When delivery is "polling", a long-poll loop that reads updates from
  *    Telegram (no public URL needed). Settings are re-read every round, so
  *    switching bot or delivery in Admin → Bot takes effect without a restart.
@@ -37,6 +39,11 @@ async function reminderLoop() {
       }
     } catch (e) {
       console.error('[tally] reminder job failed', e);
+    }
+    try {
+      runCleanupIfDue();
+    } catch (e) {
+      console.error('[tally] cleanup failed', e);
     }
     await sleep(REMINDER_EVERY_MS);
   }

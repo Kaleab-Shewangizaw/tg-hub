@@ -34,6 +34,7 @@ export const KEYS = {
   lastPoll: 'runtime.lastPollAt',
   lastPollError: 'runtime.lastPollError',
   lastReminderRun: 'runtime.lastReminderRun',
+  lastCleanup: 'runtime.lastCleanup',
 } as const;
 
 export function botSettings(): BotSettings {

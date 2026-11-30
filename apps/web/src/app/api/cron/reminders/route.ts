@@ -1,5 +1,6 @@
 import { timingSafeEqual } from 'node:crypto';
 import { config } from '@/server/config';
+import { runCleanupIfDue } from '@/server/cleanup';
 import { runReminderJob } from '@/server/reminders';
 
 /**
@@ -20,7 +21,9 @@ async function handle(request: Request) {
   if (!config.cronSecret) return Response.json({ error: 'CRON_SECRET is not set.' }, { status: 503 });
   if (!authorized(request)) return Response.json({ error: 'Forbidden' }, { status: 403 });
   const summary = await runReminderJob(new Date());
-  return Response.json(summary);
+  // With TALLY_BACKGROUND=off this endpoint is the only scheduler, so it also does the daily cleanup.
+  const cleanup = runCleanupIfDue();
+  return Response.json({ ...summary, ...(cleanup ? { cleanup } : {}) });
 }
 
 export const GET = handle;

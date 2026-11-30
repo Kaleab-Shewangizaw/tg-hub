@@ -932,3 +932,29 @@ export function peekRateLimit(key: string, windowMs: number, now = Date.now()): 
   const r = getDb().prepare('SELECT count FROM rate_limits WHERE key = ?').get(`${key}@${start}`) as Row | undefined;
   return r ? Number(r.count) : 0;
 }
+
+// ─── Housekeeping ────────────────────────────────────────────────────────────
+
+const DAY_MS = 86_400_000;
+
+/**
+ * Delete rows nothing needs any more. Each table keeps enough history for its
+ * job: Telegram retries an update for about a day, reminder keys only matter
+ * for the day they're for, parked metrics are for posts that never arrived.
+ * Admin log, medal notices and posts are kept.
+ */
+export function purgeExpired(now = new Date()): Record<string, number> {
+  const db = getDb();
+  const iso = now.toISOString();
+  const ago = (days: number) => new Date(now.getTime() - days * DAY_MS).toISOString();
+  const run = (sql: string, ...args: string[]) => Number(db.prepare(sql).run(...args).changes);
+  return transaction(() => ({
+    sessions: run('DELETE FROM sessions WHERE expires_at < ?', iso),
+    linkTokens: run('DELETE FROM link_tokens WHERE expires_at < ?', ago(1)),
+    rateLimits: run('DELETE FROM rate_limits WHERE expires_at < ?', iso),
+    processedUpdates: run('DELETE FROM processed_updates WHERE received_at < ?', ago(7)),
+    pendingMetrics: run('DELETE FROM pending_metrics WHERE received_at < ?', ago(30)),
+    reminderLog: run('DELETE FROM reminder_log WHERE updated_at < ?', ago(90)),
+    devOutbox: run('DELETE FROM dev_outbox WHERE created_at < ?', ago(30)),
+  }));
+}
