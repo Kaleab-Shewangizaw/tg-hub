@@ -1,9 +1,7 @@
 'use server';
 
-import { checkMedals } from '@/server/notify';
 import { refresh } from 'next/cache';
 import type { ChannelVerification } from '@emberly/core';
-import { ExportFormatError } from '@emberly/telegram';
 import { requireUser } from '@/server/auth';
 import { HISTORY_DAILY_PER_USER, startHistoryFetch, type StartResult } from '@/server/history';
 import { runReminderJob } from '@/server/reminders';
@@ -33,32 +31,6 @@ export async function verifyChannelAction(_prev: VerifyState, fd: FormData): Pro
     return { result, error: null };
   } catch {
     return { result: null, error: 'We couldn’t reach Telegram just now. Please try again in a minute.' };
-  }
-}
-
-export type ImportState = { message: string | null; error: string | null };
-
-export async function importExportAction(_prev: ImportState, fd: FormData): Promise<ImportState> {
-  const user = await requireUser();
-  const file = fd.get('export');
-  if (!(file instanceof File) || file.size === 0) return { message: null, error: 'Choose the result.json file from your Telegram export.' };
-  let json: unknown;
-  try {
-    json = JSON.parse(await file.text());
-  } catch {
-    return { message: null, error: 'That file isn’t valid JSON. In Telegram Desktop, choose “Machine-readable JSON” as the format.' };
-  }
-  try {
-    const r = tg.importTelegramExport(user, json);
-    // Medals already earned in imported history are recorded without messaging.
-    await checkMedals(user.id, { silent: true }).catch(() => {});
-    refresh();
-    return {
-      message: `Imported ${r.added} post${r.added === 1 ? '' : 's'} into ${r.channelTitle}${r.updated ? ` (${r.updated} already recorded)` : ''}.`,
-      error: null,
-    };
-  } catch (e) {
-    return { message: null, error: e instanceof ExportFormatError || e instanceof Error ? e.message : 'Import failed.' };
   }
 }
 

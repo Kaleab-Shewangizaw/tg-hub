@@ -1,15 +1,8 @@
 'use client';
 
+import { useRouter } from 'next/navigation';
 import { useActionState, useState, useTransition } from 'react';
-import {
-  importExportAction,
-  removeChannelAction,
-  simulateLinkAction,
-  startLinkAction,
-  verifyChannelAction,
-  type ImportState,
-  type VerifyState,
-} from '@/app/actions/channels';
+import { removeChannelAction, simulateLinkAction, startLinkAction, verifyChannelAction, type VerifyState } from '@/app/actions/channels';
 import { IconCheck, IconCircle, IconTelegram, IconUpload } from './icons';
 
 export function LinkTelegram({ mode, linked }: { mode: 'live' | 'development'; linked: boolean }) {
@@ -102,13 +95,40 @@ export function VerifyChannelForm() {
   );
 }
 
+const MAX_EXPORT_MB = 20;
+
+/** Telegram Desktop export upload. Sent to /api/import/telegram, the one endpoint that accepts large files. */
 export function ImportForm() {
-  const [state, action, pending] = useActionState<ImportState, FormData>(importExportAction, { message: null, error: null });
-  const [name, setName] = useState<string | null>(null);
+  const router = useRouter();
+  const [state, setState] = useState<{ message: string | null; error: string | null }>({ message: null, error: null });
+  const [pending, setPending] = useState(false);
+  const [file, setFile] = useState<File | null>(null);
+  const name = file?.name ?? null;
+
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!file) return;
+    if (file.size > MAX_EXPORT_MB * 1024 * 1024) {
+      setState({ message: null, error: `That file is larger than ${MAX_EXPORT_MB} MB. Export without media (JSON only).` });
+      return;
+    }
+    setPending(true);
+    try {
+      const res = await fetch('/api/import/telegram', { method: 'POST', body: file, headers: { 'Content-Type': 'application/json' } });
+      const body = (await res.json().catch(() => ({}))) as { message?: string; error?: string };
+      setState({ message: body.message ?? null, error: body.error ?? (res.ok ? null : 'Import failed. Please try again.') });
+      if (res.ok) router.refresh();
+    } catch {
+      setState({ message: null, error: 'Couldn’t reach the server. Check your connection and try again.' });
+    } finally {
+      setPending(false);
+    }
+  };
+
   return (
-    <form action={action} className="stack" style={{ gap: 10 }}>
+    <form onSubmit={submit} className="stack" style={{ gap: 10 }}>
       <label className={`dropzone ${name ? 'has-file' : ''}`}>
-        <input name="export" type="file" accept="application/json,.json" className="sr-only" onChange={(e) => setName(e.target.files?.[0]?.name ?? null)} />
+        <input name="export" type="file" accept="application/json,.json" className="sr-only" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
         <IconUpload size={18} />
         <span>{name ?? 'Choose result.json'}</span>
       </label>

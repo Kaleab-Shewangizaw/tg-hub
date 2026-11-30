@@ -8,8 +8,9 @@ const nextConfig: NextConfig = {
   // GramJS (MTProto, for channel history) uses Node APIs and dynamic requires; load it as-is.
   serverExternalPackages: ['telegram'],
   experimental: {
-    // Telegram Desktop exports (JSON, without media) can be several MB.
-    serverActions: { bodySizeLimit: '20mb' },
+    // Room for a medal save with four 1 MB coin images. Telegram exports (up
+    // to 20 MB) go to /api/import/telegram, which enforces its own limit.
+    serverActions: { bodySizeLimit: '5mb' },
   },
 };
 
