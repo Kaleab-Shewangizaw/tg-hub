@@ -1,5 +1,5 @@
 import 'server-only';
-import { MEDAL_IDS, validTiers, type MedalId, type MedalOverride, type MedalSettings } from '@emberly/core';
+import { MAX_TIERS, MEDAL_IDS, validLabels, validMark, validTiers, type FaceOverride, type MedalId, type MedalOverride, type MedalSettings } from '@emberly/core';
 import * as repo from './repo';
 
 /**
@@ -26,6 +26,8 @@ export function medalSettings(): MedalSettings {
         ...(typeof o.name === 'string' ? { name: o.name } : {}),
         ...(validTiers(o.tiers) ? { tiers: o.tiers } : {}),
         ...(typeof o.enabled === 'boolean' ? { enabled: o.enabled } : {}),
+        ...(validLabels(o.labels) ? { labels: o.labels } : {}),
+        ...(Array.isArray(o.faces) ? { faces: cleanFaces(o.faces) } : {}),
         ...(typeof o.image === 'string' ? { image: o.image } : {}),
       };
     }
@@ -33,6 +35,23 @@ export function medalSettings(): MedalSettings {
   } catch {
     return {};
   }
+}
+
+const isMedia = (v: unknown): v is string => typeof v === 'string' && /^\/media\/medals\/[a-f0-9]{32}\.(png|jpg|gif|webp)$/.test(v);
+
+/** Keep only well-formed tier faces: an uploaded image, or a short emoji/text mark. */
+export function cleanFaces(faces: unknown[]): (FaceOverride | null)[] {
+  return faces.slice(0, MAX_TIERS).map((f) => {
+    const o = f as FaceOverride | null;
+    if (o && isMedia(o.image)) return { image: o.image };
+    if (o && validMark(o.emoji)) return { emoji: o.emoji.trim() };
+    return null;
+  });
+}
+
+/** Every uploaded image a medal's overrides point at (to delete on replace or reset). */
+export function medalImages(o: MedalOverride | undefined): string[] {
+  return [o?.image, ...(o?.faces ?? []).map((f) => f?.image)].filter((x): x is string => !!x);
 }
 
 /** Merge `patch` into one medal's overrides; `null` values remove that override. */

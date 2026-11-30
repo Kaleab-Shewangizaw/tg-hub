@@ -3519,65 +3519,125 @@ a.cc-title:hover {
 .adm-medals {
   display: grid;
   gap: 16px;
-  align-items: start;
-}
-@media (min-width: 900px) {
-  .adm-medals {
-    grid-template-columns: 1fr 1fr;
-  }
+  max-width: 920px;
 }
 .adm-medal {
   display: grid;
-  gap: 16px;
+  gap: 18px;
 }
-.adm-medal.is-off .adm-medal-coin {
+.adm-medal.is-off .adm-tier-coin {
   filter: grayscale(1);
   opacity: 0.55;
 }
 .adm-medal-head {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
+  display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: 14px;
-}
-.adm-medal-coin {
-  display: grid;
-  padding: 0;
-  border: 0;
-  background: none;
-  cursor: pointer;
-  border-radius: 50%;
-}
-.adm-medal-coin:focus-visible {
-  outline: none;
-  box-shadow: var(--ring);
 }
 .adm-medal-title {
   display: grid;
   gap: 2px;
   min-width: 0;
 }
+.adm-reacts,
 .adm-tiers {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 8px;
   margin: 0;
   padding: 0;
   border: 0;
   min-width: 0;
 }
+.adm-reacts {
+  display: grid;
+  gap: 12px;
+}
+.adm-reacts legend,
 .adm-tiers legend {
   font-size: 13px;
   font-weight: 550;
-  margin-bottom: 6px;
+  margin-bottom: 8px;
   padding: 0;
 }
+.adm-palette {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.adm-react {
+  display: inline-grid;
+  place-items: center;
+  min-width: 34px;
+  height: 34px;
+  padding: 0 6px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--line);
+  font-size: 18px;
+  cursor: pointer;
+  opacity: 0.45;
+  filter: grayscale(0.7);
+  transition:
+    opacity 0.12s,
+    filter 0.12s,
+    border-color 0.12s,
+    background 0.12s;
+}
+.adm-react.is-word {
+  font-size: 12.5px;
+  font-weight: 550;
+}
+.adm-react:hover {
+  opacity: 0.8;
+  filter: none;
+}
+.adm-react.is-on {
+  opacity: 1;
+  filter: none;
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+.adm-react:focus-within {
+  box-shadow: var(--ring);
+}
+.adm-tiers {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+@media (min-width: 720px) {
+  .adm-tiers {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
 .adm-tier {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+  padding: 14px 12px 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--line);
+  background: var(--surface-2);
+  min-width: 0;
+}
+.adm-tier.is-unused .adm-tier-coin {
+  opacity: 0.3;
+  filter: grayscale(1);
+}
+.adm-tier-coin {
+  display: grid;
+  place-items: center;
+  padding-bottom: 4px;
+}
+.adm-tier-field {
   display: grid;
   gap: 4px;
 }
 .adm-tier .input {
   min-width: 0;
+  width: 100%;
+}
+.adm-face-emoji {
+  font-size: 18px;
+  text-align: center;
 }
 .adm-tiers-hint {
   grid-column: 1 / -1;

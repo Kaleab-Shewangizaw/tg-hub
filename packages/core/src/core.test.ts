@@ -227,6 +227,36 @@ describe('view and forward medals, and admin overrides', () => {
   });
 });
 
+describe('medal faces and reaction lists', () => {
+  const reacted = (id: string, breakdown: { label: string; count: number }[]) =>
+    post('2026-04-01T12:00:00Z', { id, metrics: { reactions: { value: breakdown.reduce((n, b) => n + b.count, 0), breakdown, observedAt: 'x' } } });
+
+  it('counts Telegram\'s 😁 "haha" for Comedian, and admins can change the list', () => {
+    const posts = [reacted('a', [{ label: '😁', count: 80 }, { label: '😂', count: 30 }, { label: '🙈', count: 50 }])];
+    const laugh = (settings = {}) => evaluateMedals({ posts, timeZone: 'UTC', settings }).find((m) => m.id === 'laugh')!;
+    expect(laugh()).toMatchObject({ earned: true, value: 110 });
+    expect(laugh({ laugh: { labels: ['🙈'] } })).toMatchObject({ earned: false, value: 50 });
+    expect(laugh({ laugh: { labels: ['😂', '😂️'] } }).value).toBe(110); // duplicate list ignored → defaults
+  });
+
+  it('uses each tier\'s face, falling back to the tier below', () => {
+    const faces = (o: object) => resolveMedals({ 'crowd-pleaser': o }).find((m) => m.id === 'crowd-pleaser')!.faces;
+    expect(faces({}).map((f) => f.mark)).toEqual(['100', '200', '500', '1K']);
+    expect(faces({ faces: [null, { emoji: '🎯' }] }).map((f) => f.mark)).toEqual(['100', '🎯', '🎯', '🎯']);
+    expect(faces({ faces: [{ image: '/media/medals/a.png' }, null, { emoji: '👑' }] })).toEqual([
+      { mark: '100', image: '/media/medals/a.png' },
+      { mark: '100', image: '/media/medals/a.png' },
+      { mark: '👑', image: null },
+      { mark: '👑', image: null },
+    ]);
+    expect(faces({ faces: [{ emoji: 'way too long' }] })[0]!.mark).toBe('100');
+
+    const posts = [reacted('a', [{ label: '🔥', count: 520 }])];
+    const cp = evaluateMedals({ posts, timeZone: 'UTC', settings: { 'crowd-pleaser': { faces: [null, null, { emoji: '🥉' }] } } }).find((m) => m.id === 'crowd-pleaser')!;
+    expect(cp).toMatchObject({ tier: 3, mark: '🥉', image: null });
+  });
+});
+
 describe('reminders', () => {
   const settings: ReminderSettings = { enabled: true, time: '18:00', days: [0, 1, 2, 3, 4, 5, 6], quietHours: null };
   const base = {

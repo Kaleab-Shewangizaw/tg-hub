@@ -10,8 +10,9 @@ import type { ISODate, Post } from './types';
  * reported by the platform, stars given on Tally), so the same data always
  * yields the same medals. Every award carries a date and a plain-language reason.
  *
- * The defaults below can be overridden per medal (name, tiers, on/off, image)
- * from the admin panel; pass those overrides as `MedalSettings`.
+ * The defaults below can be overridden per medal from the admin panel (name,
+ * tiers, on/off, the reactions a reaction medal counts, and the coin face for
+ * each tier as an emoji or an image); pass those overrides as `MedalSettings`.
  */
 
 export type ReactionMedalId = 'fire' | 'heart' | 'thumbs-up' | 'laugh' | 'clap' | 'party' | 'star-struck' | 'paid-star';
@@ -31,6 +32,18 @@ export type MedalKind = 'best-post' | 'total' | 'reaction' | 'stars';
 
 export const MAX_TIERS = 4;
 
+/** A coin face: a short emoji/text mark, or an uploaded image. */
+export interface MedalFace {
+  mark: string;
+  image: string | null;
+}
+
+/** An admin-set face for one tier. Leave out (or null) to use the tier below's face. */
+export interface FaceOverride {
+  emoji?: string;
+  image?: string;
+}
+
 export interface MedalDefinition {
   id: MedalId;
   kind: MedalKind;
@@ -42,10 +55,11 @@ export interface MedalDefinition {
   rule: string;
   /** Ascending thresholds for ×1, ×2, ×3, ×4 (one to four of them). */
   tiers: number[];
-  /** What appears on the face of the coin when there's no image. */
+  /** The ×1 face (same as faces[0]), kept for simple callers. */
   mark: string;
-  /** Custom coin face (an image URL), set in the admin panel. */
   image: string | null;
+  /** The face for each tier, ×1 first: one per tier. */
+  faces: MedalFace[];
   enabled: boolean;
 }
 
@@ -54,6 +68,11 @@ export interface MedalOverride {
   name?: string;
   tiers?: number[];
   enabled?: boolean;
+  /** Reaction medals: the reaction labels to count. */
+  labels?: string[];
+  /** Faces per tier (×1…×4). A missing tier reuses the one below it. */
+  faces?: (FaceOverride | null)[];
+  /** Older single-image setting; read as the ×1 face. */
   image?: string | null;
 }
 export type MedalSettings = Partial<Record<MedalId, MedalOverride>>;
@@ -65,13 +84,14 @@ export const REACTION_TOTAL_TIERS = [100, 500, 1000, 5000];
 /** Stars given to your channels by other members. */
 export const STARSTRUCK_TIERS = [10, 50, 100, 500];
 
-type Default = Omit<MedalDefinition, 'rule' | 'image' | 'enabled'>;
+type Default = Omit<MedalDefinition, 'rule' | 'image' | 'enabled' | 'faces'>;
 
 const REACTION_MEDALS: (Default & { id: ReactionMedalId })[] = [
   { id: 'fire', name: 'On Fire', mark: '🔥', labels: ['🔥'] },
-  { id: 'heart', name: 'Beloved', mark: '❤️', labels: ['❤', '❤️', '😍', '🥰', '❤‍🔥'] },
+  { id: 'heart', name: 'Beloved', mark: '❤️', labels: ['❤️', '😍', '🥰', '❤‍🔥'] },
   { id: 'thumbs-up', name: 'Thumbs Up', mark: '👍', labels: ['👍'] },
-  { id: 'laugh', name: 'Comedian', mark: '😂', labels: ['😂', '🤣'] },
+  // 😁 is Telegram's "haha" reaction.
+  { id: 'laugh', name: 'Comedian', mark: '😂', labels: ['😂', '🤣', '😁', '😆', '😹'] },
   { id: 'clap', name: 'Applause', mark: '👏', labels: ['👏'] },
   { id: 'party', name: 'Party Starter', mark: '🎉', labels: ['🎉'] },
   { id: 'star-struck', name: 'Starry-Eyed', mark: '🤩', labels: ['🤩'] },
@@ -106,6 +126,36 @@ function tierTail(tiers: number[]): string {
   return rest.length ? ` ${rest.join(', ')}.` : '';
 }
 
+/** "😂 🤣 😁" (the first few labels), for rules and reasons. */
+function reactionList(labels: string[]): string {
+  return labels.length > 4 ? `${labels.slice(0, 4).join(' ')} …` : labels.join(' ');
+}
+
+/** Short marks only: up to 4 characters as you'd count them (emoji count as one). */
+export function validMark(mark: unknown): mark is string {
+  if (typeof mark !== 'string' || !mark.trim() || mark.length > 24) return false;
+  const seg = typeof Intl !== 'undefined' && 'Segmenter' in Intl ? [...new Intl.Segmenter('en', { granularity: 'grapheme' }).segment(mark.trim())].length : [...mark.trim()].length;
+  return seg <= 4;
+}
+
+/** Reaction labels: 1–24 of them, each 1–24 characters, no duplicates. */
+export function validLabels(labels: unknown): labels is string[] {
+  if (!Array.isArray(labels) || labels.length < 1 || labels.length > 24) return false;
+  const seen = new Set<string>();
+  for (const l of labels) {
+    if (typeof l !== 'string' || !l.trim() || l.length > 24) return false;
+    const key = normalize(l.trim());
+    if (seen.has(key)) return false;
+    seen.add(key);
+  }
+  return true;
+}
+
+/** The default face per tier: Crowd Pleaser shows the milestone (100, 200, 500, 1K); others their emoji. */
+function defaultFaces(d: Default, tiers: number[]): MedalFace[] {
+  return tiers.map((t) => ({ mark: d.id === 'crowd-pleaser' ? milestone(t) : d.mark, image: null }));
+}
+
 function ruleFor(d: Default, tiers: number[]): string {
   const first = fmt(tiers[0]!);
   switch (d.kind) {
@@ -114,7 +164,7 @@ function ruleFor(d: Default, tiers: number[]): string {
     case 'total':
       return `Your posts add up to ${first} ${UNIT[d.metric!][1]}.${tierTail(tiers)}`;
     case 'reaction':
-      return `${d.mark} reactions add up to ${first} across your posts.${tierTail(tiers)}`;
+      return `${reactionList(d.labels!)} reactions add up to ${first} across your posts.${tierTail(tiers)}`;
     case 'stars':
       return `Your channels were starred ${first} times on Tally.${tierTail(tiers)}`;
   }
@@ -136,7 +186,20 @@ export function resolveMedals(settings: MedalSettings = {}): MedalDefinition[] {
     const o = settings[d.id] ?? {};
     const tiers = validTiers(o.tiers) ? o.tiers : d.tiers;
     const name = typeof o.name === 'string' && o.name.trim() ? o.name.trim().slice(0, 40) : d.name;
-    return { ...d, name, tiers, rule: ruleFor(d, tiers), image: o.image ?? null, enabled: o.enabled !== false };
+    const labels = d.kind === 'reaction' && validLabels(o.labels) ? o.labels.map((l) => l.trim()) : d.labels;
+    const def = { ...d, labels };
+    // Each tier uses its own face if set, else the face of the tier below, else the default.
+    const set = [...(o.faces ?? [])];
+    if (!set[0] && o.image) set[0] = { image: o.image };
+    const base = defaultFaces(def, tiers);
+    const faces: MedalFace[] = [];
+    tiers.forEach((_, i) => {
+      const f = set[i];
+      const custom: MedalFace | null = f?.image ? { mark: base[i]!.mark, image: f.image } : f && validMark(f.emoji) ? { mark: f.emoji.trim(), image: null } : null;
+      const inherited = i > 0 && set.slice(0, i).some(Boolean) ? faces[i - 1]! : base[i]!;
+      faces.push(custom ?? inherited);
+    });
+    return { ...def, name, tiers, faces, mark: faces[0]!.mark, image: faces[0]!.image, rule: ruleFor(def, tiers), enabled: o.enabled !== false };
   });
 }
 
@@ -186,7 +249,7 @@ function tierOf(value: number, tiers: number[]): number {
 }
 
 /** "100", "1K", "50K", "1M": the milestone shown on Crowd Pleaser's face. */
-function milestone(n: number): string {
+export function milestone(n: number): string {
   if (n >= 1_000_000) return `${+(n / 1_000_000).toFixed(1)}M`;
   if (n >= 1000) return `${+(n / 1000).toFixed(1)}K`;
   return String(n);
@@ -209,15 +272,14 @@ export function evaluateMedals(input: {
   const award = (def: MedalDefinition, value: number, extra: Pick<MedalAward, 'earnedOn' | 'because' | 'evidence'>, unit: string): MedalAward => {
     const tier = tierOf(value, def.tiers);
     const nextTarget = def.tiers[tier];
-    // Crowd Pleaser shows the milestone it reached: 100, 200, 500, 1K.
-    const reached = def.tiers[tier - 1];
-    const mark = def.id === 'crowd-pleaser' ? milestone(reached ?? def.tiers[0]!) : def.mark;
+    // The coin shows the face of the tier reached (×1 before it's earned).
+    const face = def.faces[Math.max(tier, 1) - 1]!;
     return {
       id: def.id,
       name: def.name,
       rule: def.rule,
-      mark,
-      image: def.image,
+      mark: face.mark,
+      image: face.image,
       tier,
       tierCount: def.tiers.length,
       earned: tier > 0,
@@ -293,14 +355,14 @@ export function evaluateMedals(input: {
         lastTier = t;
       }
     }
-    const unit = labels ? `${def.mark} reactions` : UNIT[def.metric!][1];
+    const unit = labels ? `${reactionList(def.labels!)} reactions` : UNIT[def.metric!][1];
     awards.push(
       award(
         def,
         total,
         {
           earnedOn: crossing ? dayOf(crossing) : null,
-          because: crossing ? (labels ? `${fmt(total)} ${def.mark} reactions across your posts.` : `Your posts have ${fmt(total)} ${unit} in all.`) : null,
+          because: crossing ? (labels ? `${fmt(total)} ${reactionList(def.labels!)} reactions across your posts.` : `Your posts have ${fmt(total)} ${unit} in all.`) : null,
           evidence: crossing ? { postIds: [crossing.id] } : {},
         },
         unit,
