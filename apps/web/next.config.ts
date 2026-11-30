@@ -1,6 +1,33 @@
 import type { NextConfig } from 'next';
 
+const isProd = process.env.NODE_ENV === 'production';
+
+/**
+ * Security headers for every response. The CSP is deliberately narrow (no
+ * script rules, which would need per-request nonces): it stops other sites
+ * framing us (clickjacking), plugins, <base> hijacking and form posts to
+ * other origins. HSTS only in production, where we're served over HTTPS.
+ */
+const securityHeaders = [
+  { key: 'X-Frame-Options', value: 'DENY' },
+  { key: 'X-Content-Type-Options', value: 'nosniff' },
+  { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
+  { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=(), payment=(), usb=()' },
+  { key: 'Cross-Origin-Opener-Policy', value: 'same-origin' },
+  ...(isProd ? [{ key: 'Strict-Transport-Security', value: 'max-age=63072000; includeSubDomains' }] : []),
+];
+
 const nextConfig: NextConfig = {
+  async headers() {
+    return [
+      { source: '/:path*', headers: securityHeaders },
+      {
+        // Uploaded images set their own, stricter policy.
+        source: '/((?!media/).*)',
+        headers: [{ key: 'Content-Security-Policy', value: "frame-ancestors 'none'; object-src 'none'; base-uri 'self'; form-action 'self'" }],
+      },
+    ];
+  },
   cacheComponents: true,
   partialPrefetching: true,
   // Workspace packages ship TypeScript source.
