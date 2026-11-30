@@ -1,5 +1,5 @@
 import 'server-only';
-import { mkdirSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync } from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { config } from './config';
@@ -238,11 +238,28 @@ const globalForDb = globalThis as unknown as { __emberlyDb?: DatabaseSync };
 // connection across hot reloads still applies newly added migrations.
 let migrated = false;
 
+/**
+ * The database holds password hashes and, unless they come from environment
+ * variables, the bot token and MTProto session. Keep the data folder and the
+ * database files readable by this process's user only.
+ */
+function restrictPermissions(file: string) {
+  if (process.platform === 'win32') return;
+  try {
+    chmodSync(config.dataDir, 0o700);
+    for (const f of [file, `${file}-wal`, `${file}-shm`]) if (existsSync(f)) chmodSync(f, 0o600);
+  } catch (e) {
+    console.warn('[db] could not restrict file permissions', e);
+  }
+}
+
 export function getDb(): DatabaseSync {
   if (!globalForDb.__emberlyDb) {
     mkdirSync(config.dataDir, { recursive: true });
-    const db = new DatabaseSync(path.join(config.dataDir, 'emberly.db'));
+    const file = path.join(config.dataDir, 'emberly.db');
+    const db = new DatabaseSync(file);
     db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000;');
+    restrictPermissions(file);
     globalForDb.__emberlyDb = db;
   }
   if (!migrated) {
