@@ -7,6 +7,7 @@ import type { LogLevel } from 'telegram/extensions/Logger';
 import { botSettings, KEYS } from './botSettings';
 import { sha256 } from './auth';
 import { checkMedals } from './notify';
+import { consume } from './rateLimit';
 import * as repo from './repo';
 
 /**
@@ -71,10 +72,39 @@ export function historyAvailability(): { ok: true } | { ok: false; reason: strin
   return { ok: true };
 }
 
-/** Start fetching a channel's history in the background. */
-export function startHistoryFetch(channelId: string): 'started' | 'running' | 'unavailable' {
+/**
+ * Fetches are heavy (up to ~20,000 Telegram requests) and every channel shares
+ * one bot, so a channel can be re-fetched once an hour (5 minutes after a
+ * failure), each user gets 10 manual fetches a day, and at most two fetches
+ * run at once across the server.
+ */
+export const HISTORY_COOLDOWN_MS = 60 * 60_000;
+export const HISTORY_RETRY_MS = 5 * 60_000;
+export const HISTORY_DAILY_PER_USER = 10;
+export const HISTORY_MAX_CONCURRENT = 2;
+
+/** When this channel may be fetched again, or null if it may be now. */
+export function historyNextAllowedAt(status: HistoryStatus | null, now = Date.now()): string | null {
+  if (!status || status.state === 'running') return null;
+  const next = Date.parse(status.at) + (status.state === 'error' ? HISTORY_RETRY_MS : HISTORY_COOLDOWN_MS);
+  return next > now ? new Date(next).toISOString() : null;
+}
+
+export type StartResult = 'started' | 'running' | 'unavailable' | 'cooldown' | 'daily-limit' | 'busy';
+
+/**
+ * Start fetching a channel's history in the background. `requestedBy` marks a
+ * manual fetch by that user, which is subject to the cooldown and daily cap;
+ * the automatic first fetch when a channel connects is not.
+ */
+export function startHistoryFetch(channelId: string, requestedBy?: string): StartResult {
   if (!historyAvailability().ok) return 'unavailable';
   if (running.has(channelId)) return 'running';
+  if (running.size >= HISTORY_MAX_CONCURRENT) return 'busy';
+  if (requestedBy) {
+    if (historyNextAllowedAt(historyStatus(channelId))) return 'cooldown';
+    if (!consume([{ key: `history-user:${requestedBy}`, max: HISTORY_DAILY_PER_USER, windowMs: 24 * 60 * 60_000 }]).ok) return 'daily-limit';
+  }
   running.add(channelId);
   setStatus(channelId, { state: 'running', found: 0, added: 0, scannedTo: 0 });
   void fetchHistory(channelId)

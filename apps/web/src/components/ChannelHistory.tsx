@@ -1,7 +1,7 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { useEffect } from 'react';
+import { useActionState, useEffect } from 'react';
 import { useFormStatus } from 'react-dom';
 import { fetchHistoryAction } from '@/app/actions/channels';
 import type { HistoryStatus } from '@/server/history';
@@ -11,8 +11,20 @@ import type { HistoryStatus } from '@/server/history';
  * with a button to fetch again. While a fetch runs, the page refreshes every
  * couple of seconds so the count climbs.
  */
-export function ChannelHistory({ channelId, status, unavailable }: { channelId: string; status: HistoryStatus | null; unavailable: string | null }) {
+export function ChannelHistory({
+  channelId,
+  status,
+  unavailable,
+  waitMinutes,
+}: {
+  channelId: string;
+  status: HistoryStatus | null;
+  unavailable: string | null;
+  /** Minutes until the channel may be fetched again (cooldown), or null. */
+  waitMinutes: number | null;
+}) {
   const router = useRouter();
+  const [state, action] = useActionState(fetchHistoryAction, { error: null });
   const running = status?.state === 'running';
 
   useEffect(() => {
@@ -51,20 +63,25 @@ export function ChannelHistory({ channelId, status, unavailable }: { channelId: 
         <span>{detail}</span>
       </div>
       {!running && !unavailable ? (
-        <form action={fetchHistoryAction}>
+        <form action={action} className="ch-history-form">
           <input type="hidden" name="channelId" value={channelId} />
-          <FetchButton again={status?.state === 'done'} />
+          <FetchButton again={status?.state === 'done'} waitMinutes={waitMinutes} />
+          {state.error ? (
+            <span className="err small" role="alert">
+              {state.error}
+            </span>
+          ) : null}
         </form>
       ) : null}
     </div>
   );
 }
 
-function FetchButton({ again }: { again: boolean }) {
+function FetchButton({ again, waitMinutes }: { again: boolean; waitMinutes: number | null }) {
   const { pending } = useFormStatus();
   return (
-    <button className="btn btn-sm" type="submit" disabled={pending}>
-      {pending ? 'Starting…' : again ? 'Fetch again' : 'Fetch history'}
+    <button className="btn btn-sm" type="submit" disabled={pending || waitMinutes != null} title={waitMinutes != null ? 'Each channel can be fetched once an hour.' : undefined}>
+      {pending ? 'Starting…' : waitMinutes != null ? `Fetch again in ${waitMinutes} min` : again ? 'Fetch again' : 'Fetch history'}
     </button>
   );
 }

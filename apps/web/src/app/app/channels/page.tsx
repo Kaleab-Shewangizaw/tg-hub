@@ -8,7 +8,7 @@ import { IconCheck, IconHeart, IconX } from '@/components/icons';
 import { PanelSkeleton } from '@/components/Skeletons';
 import { isAdmin, requireUser } from '@/server/auth';
 import { telegramMode } from '@/server/botSettings';
-import { historyAvailability, historyStatus } from '@/server/history';
+import { historyAvailability, historyNextAllowedAt, historyStatus } from '@/server/history';
 import { telegramBotUsername } from '@/server/platforms';
 import * as repo from '@/server/repo';
 
@@ -151,7 +151,7 @@ async function Channels() {
                   <dd>{new Date(c.connectedAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}</dd>
                 </div>
               </dl>
-              {mode === 'live' && c.status === 'active' && c.source !== 'simulated' ? <ChannelHistory channelId={c.id} status={historyStatus(c.id)} unavailable={historyUnavailable} /> : null}
+              {mode === 'live' && c.status === 'active' && c.source !== 'simulated' ? <ChannelHistory channelId={c.id} status={historyStatus(c.id)} unavailable={historyUnavailable} waitMinutes={minutesUntil(historyNextAllowedAt(historyStatus(c.id)))} /> : null}
               {mode === 'development' && c.source === 'simulated' ? (
                 <div className="sim">
                   <p className="sim-title">Simulator</p>
@@ -247,4 +247,9 @@ async function Channels() {
       </div>
     </>
   );
+}
+
+/** Whole minutes until an instant (at least 1), or null when it's unset. */
+function minutesUntil(iso: string | null): number | null {
+  return iso ? Math.max(1, Math.ceil((Date.parse(iso) - Date.now()) / 60_000)) : null;
 }

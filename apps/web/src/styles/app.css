@@ -3712,3 +3712,8 @@ input[type='file'].input {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.ch-history-form {
+  display: grid;
+  justify-items: end;
+  gap: 4px;
+}

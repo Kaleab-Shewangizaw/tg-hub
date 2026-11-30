@@ -5,7 +5,7 @@ import { refresh } from 'next/cache';
 import type { ChannelVerification } from '@emberly/core';
 import { ExportFormatError } from '@emberly/telegram';
 import { requireUser } from '@/server/auth';
-import { startHistoryFetch } from '@/server/history';
+import { HISTORY_DAILY_PER_USER, startHistoryFetch, type StartResult } from '@/server/history';
 import { runReminderJob } from '@/server/reminders';
 import * as repo from '@/server/repo';
 import * as tg from '@/server/telegram';
@@ -62,13 +62,21 @@ export async function importExportAction(_prev: ImportState, fd: FormData): Prom
   }
 }
 
+const HISTORY_REFUSED: Partial<Record<StartResult, string>> = {
+  cooldown: 'This channel was fetched recently. Try again later.',
+  'daily-limit': `You’ve fetched history ${HISTORY_DAILY_PER_USER} times today. Try again tomorrow.`,
+  busy: 'Other channels are being fetched right now. Try again in a few minutes.',
+  unavailable: 'History fetching isn’t set up on this server.',
+};
+
 /** Fetch (or re-fetch) a channel's posts from before the bot joined. */
-export async function fetchHistoryAction(fd: FormData) {
+export async function fetchHistoryAction(_prev: { error: string | null }, fd: FormData): Promise<{ error: string | null }> {
   const user = await requireUser();
   const channel = repo.getChannel(String(fd.get('channelId')));
-  if (!channel || channel.userId !== user.id || channel.status !== 'active') return;
-  startHistoryFetch(channel.id);
+  if (!channel || channel.userId !== user.id || channel.status !== 'active') return { error: 'This channel isn’t active.' };
+  const result = startHistoryFetch(channel.id, user.id);
   refresh();
+  return { error: HISTORY_REFUSED[result] ?? null };
 }
 
 export async function removeChannelAction(fd: FormData) {

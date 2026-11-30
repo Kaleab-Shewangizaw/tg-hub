@@ -68,4 +68,14 @@ describe('history over MTProto', () => {
     const { messages } = await scanMessages(getBatch, 0, undefined, 0);
     expect(messages.map((m) => m.id)).toEqual([150]);
   });
+
+  it('lets a channel be fetched again an hour after a fetch, or 5 minutes after a failure', async () => {
+    const { historyNextAllowedAt } = await import('@/server/history');
+    const now = Date.parse('2026-12-01T12:00:00Z');
+    const at = (mins: number) => new Date(now - mins * 60_000).toISOString();
+    expect(historyNextAllowedAt(null, now)).toBeNull();
+    expect(historyNextAllowedAt({ state: 'done', found: 1, added: 1, scannedTo: 100, at: at(30) }, now)).toBe('2026-12-01T12:30:00.000Z');
+    expect(historyNextAllowedAt({ state: 'done', found: 1, added: 1, scannedTo: 100, at: at(61) }, now)).toBeNull();
+    expect(historyNextAllowedAt({ state: 'error', found: 0, added: 0, scannedTo: 0, at: at(2) }, now)).toBe('2026-12-01T12:03:00.000Z');
+  });
 });
