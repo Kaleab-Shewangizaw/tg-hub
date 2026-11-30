@@ -8,6 +8,10 @@ const geist = Geist({ subsets: ['latin'], variable: '--font-geist' });
 const geistMono = Geist_Mono({ subsets: ['latin'], variable: '--font-geist-mono' });
 
 export const metadata: Metadata = {
+  // Absolute URLs for link previews (og:image, og:url) are built from APP_URL.
+  metadataBase: new URL(process.env.APP_URL?.trim() || 'http://localhost:3000'),
+  openGraph: { siteName: 'Tally', type: 'website' },
+  twitter: { card: 'summary_large_image' },
   title: { default: 'Tally · Your posting rhythm, tracked', template: '%s · Tally' },
   description: 'Track your Telegram channel, keep streaks on your own schedule, and get a gentle nudge when you need one.',
 };

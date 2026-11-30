@@ -11,7 +11,16 @@ export async function generateMetadata({ params }: PageProps<'/u/[handle]'>): Pr
   const { handle } = await params;
   const u = repo.getUserByHandle(handle);
   if (!u?.profilePublic || u.suspendedAt) return { title: 'Profile' };
-  return { title: `${u.name} (@${u.handle})`, description: u.bio ?? `${u.name}'s posting activity on Tally.` };
+  const title = `${u.name} (@${u.handle})`;
+  const description = u.bio ?? `${u.name}'s posting activity, streaks and medals on Tally.`;
+  // The preview image comes from opengraph-image.tsx next to this page.
+  return {
+    title,
+    description,
+    alternates: { canonical: `/u/${u.handle}` },
+    openGraph: { type: 'profile', title, description, url: `/u/${u.handle}`, username: u.handle, siteName: 'Tally' },
+    twitter: { card: 'summary_large_image', title, description },
+  };
 }
 
 export default function ProfilePage({ params, searchParams }: PageProps<'/u/[handle]'>) {
