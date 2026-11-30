@@ -1,6 +1,8 @@
 import { formatShortDate, type Channel, type DashboardModel, type MetricKey, type Post, type ProviderCapabilities } from '@emberly/core';
-import { ActivityGrid, kindLabel } from './ActivityGrid';
+import { ActivityGrid } from './ActivityGrid';
 import { IconFlame, IconHeart, IconInfo, IconLeaf, IconPause } from './icons';
+import { PostButton } from './PostDialog';
+import { ago, kindLabel } from './postFormat';
 import { YearList } from './YearList';
 
 /**
@@ -149,17 +151,6 @@ export function UnsupportedMetricsNote({ capabilities }: { capabilities: Provide
   );
 }
 
-function ago(iso: string): string {
-  const mins = Math.round((Date.now() - Date.parse(iso)) / 60_000);
-  if (mins < 1) return 'just now';
-  if (mins < 60) return `${mins}m ago`;
-  const h = Math.round(mins / 60);
-  if (h < 24) return `${h}h ago`;
-  const d = Math.round(h / 24);
-  if (d < 7) return `${d}d ago`;
-  return formatShortDate(iso.slice(0, 10));
-}
-
 function RecentPosts({ posts, capabilities }: { posts: Post[]; capabilities: ProviderCapabilities }) {
   return (
     <section className="panel dash-wide" aria-labelledby="posts-title">
@@ -178,7 +169,6 @@ function RecentPosts({ posts, capabilities }: { posts: Post[]; capabilities: Pro
           {posts.slice(0, 6).map((p) => {
             const r = p.metrics.reactions;
             const fresh = !r && Date.now() - Date.parse(p.publishedAt) < 3_600_000;
-            const tip = r?.breakdown?.map((b) => `${b.label} ${b.count}`).join('  ');
             const body = (
               <>
                 <span className="post-text">
@@ -188,7 +178,7 @@ function RecentPosts({ posts, capabilities }: { posts: Post[]; capabilities: Pro
                     {p.source === 'import' ? ' · imported' : p.source === 'simulated' ? ' · simulated' : ''}
                   </span>
                 </span>
-                <span className={`post-react ${r ? '' : 'is-none'}`} title={tip}>
+                <span className={`post-react ${r ? '' : 'is-none'}`}>
                   {r ? (
                     <>
                       <IconHeart size={14} /> {r.value}
@@ -203,13 +193,22 @@ function RecentPosts({ posts, capabilities }: { posts: Post[]; capabilities: Pro
             );
             return (
               <li key={p.id}>
-                {p.url ? (
-                  <a className="post-row" href={p.url} target="_blank" rel="noreferrer">
-                    {body}
-                  </a>
-                ) : (
-                  <div className="post-row">{body}</div>
-                )}
+                <PostButton
+                  className="post-row"
+                  post={{
+                    kind: p.kind,
+                    preview: p.textPreview,
+                    url: p.url,
+                    source: p.source,
+                    publishedAt: p.publishedAt,
+                    edited: !!p.editedAt,
+                    reactions: r?.value ?? null,
+                    breakdown: r?.breakdown ?? [],
+                    reactionsAt: r?.observedAt ?? null,
+                  }}
+                >
+                  {body}
+                </PostButton>
               </li>
             );
           })}

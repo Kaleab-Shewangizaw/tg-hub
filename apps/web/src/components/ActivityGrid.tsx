@@ -3,6 +3,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { formatLongDate, WEEKDAY_SHORT, type ActivityGrid as Grid, type DayPost, type GridCell, type PeriodStatus } from '@emberly/core';
 import { IconHeart } from './icons';
+import { PostButton } from './PostDialog';
+import { kindLabel } from './postFormat';
 
 /**
  * Activity grid. Rows are weekdays, columns are weeks (newest right).
@@ -233,13 +235,24 @@ function DayDetail({ cell, posts }: { cell: GridCell; posts: DayPost[] }) {
             );
             return (
               <li key={p.id}>
-                {p.url ? (
-                  <a className="day-post" href={p.url} target="_blank" rel="noreferrer" title="Open in Telegram">
-                    {body}
-                  </a>
-                ) : (
-                  <div className="day-post">{body}</div>
-                )}
+                <PostButton
+                  className="day-post"
+                  post={{
+                    kind: p.kind,
+                    preview: p.preview,
+                    url: p.url,
+                    source: p.source,
+                    publishedAt: p.publishedAt,
+                    edited: p.edited,
+                    reactions: p.reactions,
+                    breakdown: p.reactionBreakdown,
+                    reactionsAt: p.reactionsAt,
+                    localDate: cell.date,
+                    localTime: p.time,
+                  }}
+                >
+                  {body}
+                </PostButton>
               </li>
             );
           })}
@@ -247,19 +260,4 @@ function DayDetail({ cell, posts }: { cell: GridCell; posts: DayPost[] }) {
       )}
     </section>
   );
-}
-
-export function kindLabel(kind: DayPost['kind']): string {
-  const labels: Record<DayPost['kind'], string> = {
-    text: 'Text post',
-    photo: 'Photo',
-    video: 'Video',
-    audio: 'Audio',
-    voice: 'Voice note',
-    document: 'File',
-    poll: 'Poll',
-    sticker: 'Sticker',
-    other: 'Post',
-  };
-  return labels[kind];
 }

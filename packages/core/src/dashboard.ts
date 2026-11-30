@@ -14,7 +14,7 @@ import {
   type StreakSummary,
 } from './periods';
 import type { ProviderCapabilities } from './provider';
-import type { Channel, ISODate, Post, Schedule } from './types';
+import type { Channel, ISODate, Post, ReactionCount, Schedule } from './types';
 import type { SettingsInput } from './validation';
 
 /**
@@ -27,8 +27,16 @@ export interface DayPost {
   time: string;
   kind: Post['kind'];
   preview: string | null;
+  /** Reaction total, or null when none have been recorded. */
   reactions: number | null;
+  /** Reaction counts per emoji, largest first (empty when unknown). */
+  reactionBreakdown: ReactionCount[];
+  /** When the platform last reported the reaction counts. */
+  reactionsAt: string | null;
   url: string | null;
+  publishedAt: string;
+  edited: boolean;
+  source: Post['source'];
 }
 
 export interface DashboardModel {
@@ -89,7 +97,12 @@ export function buildDashboard(input: {
       kind: p.kind,
       preview: p.textPreview,
       reactions: p.metrics.reactions?.value ?? null,
+      reactionBreakdown: p.metrics.reactions?.breakdown ?? [],
+      reactionsAt: p.metrics.reactions?.observedAt ?? null,
       url: p.url,
+      publishedAt: p.publishedAt,
+      edited: !!p.editedAt,
+      source: p.source,
     });
   }
 
