@@ -239,6 +239,11 @@ describe('medal faces and reaction lists', () => {
     expect(laugh({ laugh: { labels: ['😂', '😂️'] } }).value).toBe(110); // duplicate list ignored → defaults
   });
 
+  it('has a ✍️ Wordsmith medal that counts Telegram\'s ✍ reaction', () => {
+    const posts = [reacted('a', [{ label: '✍', count: 120 }])];
+    expect(evaluateMedals({ posts, timeZone: 'UTC' }).find((m) => m.id === 'writing')).toMatchObject({ name: 'Wordsmith', mark: '✍️', earned: true, value: 120 });
+  });
+
   it('uses each tier\'s face, falling back to the tier below', () => {
     const faces = (o: object) => resolveMedals({ 'crowd-pleaser': o }).find((m) => m.id === 'crowd-pleaser')!.faces;
     expect(faces({}).map((f) => f.mark)).toEqual(['100', '200', '500', '1K']);

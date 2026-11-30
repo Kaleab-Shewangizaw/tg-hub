@@ -15,7 +15,7 @@ import type { ISODate, Post } from './types';
  * each tier as an emoji or an image); pass those overrides as `MedalSettings`.
  */
 
-export type ReactionMedalId = 'fire' | 'heart' | 'thumbs-up' | 'laugh' | 'clap' | 'party' | 'star-struck' | 'paid-star';
+export type ReactionMedalId = 'fire' | 'heart' | 'thumbs-up' | 'laugh' | 'clap' | 'party' | 'star-struck' | 'writing' | 'paid-star';
 export type MedalId = 'crowd-pleaser' | 'spotlight' | 'word-of-mouth' | 'big-audience' | 'passed-along' | 'starstruck' | ReactionMedalId;
 
 /** The engagement a medal counts. */
@@ -95,6 +95,7 @@ const REACTION_MEDALS: (Default & { id: ReactionMedalId })[] = [
   { id: 'clap', name: 'Applause', mark: '👏', labels: ['👏'] },
   { id: 'party', name: 'Party Starter', mark: '🎉', labels: ['🎉'] },
   { id: 'star-struck', name: 'Starry-Eyed', mark: '🤩', labels: ['🤩'] },
+  { id: 'writing', name: 'Wordsmith', mark: '✍️', labels: ['✍️'] },
   { id: 'paid-star', name: 'Star Power', mark: '⭐', labels: ['⭐ Paid', '⭐'] },
 ].map((r) => ({ ...r, id: r.id as ReactionMedalId, kind: 'reaction' as const, tiers: REACTION_TOTAL_TIERS }));
 
