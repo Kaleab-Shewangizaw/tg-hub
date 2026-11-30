@@ -1,3 +1,4 @@
+import path from 'node:path';
 import type { NextConfig } from 'next';
 
 const isProd = process.env.NODE_ENV === 'production';
@@ -28,6 +29,10 @@ const nextConfig: NextConfig = {
       },
     ];
   },
+  // A self-contained server (.next/standalone) for the Docker image. Tracing
+  // starts at the monorepo root so the workspace packages are included.
+  output: 'standalone',
+  outputFileTracingRoot: path.join(__dirname, '../../'),
   cacheComponents: true,
   partialPrefetching: true,
   // Workspace packages ship TypeScript source.

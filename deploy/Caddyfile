@@ -1,0 +1,9 @@
+# HTTPS for Tally. Caddy gets and renews the certificate automatically.
+# DOMAIN comes from deploy/.env, e.g. tally.example.com, or 203-0-113-7.sslip.io
+# (your server's IP with dashes) if you don't have a domain yet.
+{$DOMAIN} {
+	encode zstd gzip
+	# Caddy sets X-Forwarded-For to the real client address (dropping any the
+	# client sent), which the app uses for rate limiting.
+	reverse_proxy app:3000
+}

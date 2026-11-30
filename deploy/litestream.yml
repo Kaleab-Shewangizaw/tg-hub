@@ -1,0 +1,11 @@
+# Streams every change to the SQLite database to S3-compatible storage.
+# Credentials come from deploy/.env (LITESTREAM_ACCESS_KEY_ID / _SECRET_ACCESS_KEY).
+dbs:
+  - path: /data/emberly.db
+    replicas:
+      - type: s3
+        bucket: ${LITESTREAM_BUCKET}
+        path: tally
+        endpoint: ${LITESTREAM_ENDPOINT}
+        region: auto
+        retention: 168h

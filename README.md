@@ -100,9 +100,14 @@ You need **one Telegram bot** (free), and a **public HTTPS URL** for production 
 | Telegram webhook ingestion, account linking, channel verification, reminders via bot DM | Implemented against Bot API 10.4. Exercised end-to-end with simulated updates in tests. **Not yet run against a live bot**; that needs your token. |
 | History import (Telegram Desktop JSON) | Real parser. Reactions are imported only if the export contains them. |
 | Development simulator, `/demo`, mobile demo | Simulated/sample data, always labelled. |
-| Views, forwards, comment counts | **Not collected.** The Bot API doesn't provide them. The UI explains this instead of showing zeros. |
+| Views and forwards | Read when channel history is fetched over MTProto (the Bot API has neither), refreshed by each fetch. |
+| Comment counts | **Not collected.** Telegram doesn't share them with bots. The UI explains this instead of showing zeros. |
 
 See [`docs/telegram.md`](docs/telegram.md) for the platform constraints and [`docs/adding-x.md`](docs/adding-x.md) for the X plan.
+
+## Deploying
+
+One Docker container with a persistent volume, behind Caddy for HTTPS, on any Linux server (free options: Oracle Cloud Always Free, Google Cloud `e2-micro`). Step by step, including backups: [`docs/deploy.md`](docs/deploy.md).
 
 ## Known limitations / next steps
 
