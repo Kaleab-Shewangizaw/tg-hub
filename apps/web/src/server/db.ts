@@ -213,6 +213,12 @@ const MIGRATIONS: Migration[] = [
     expires_at TEXT NOT NULL
   );
   `,
+  // 8: a README per channel (Markdown), like a GitHub repository's.
+  `
+  ALTER TABLE channels ADD COLUMN readme TEXT;
+  ALTER TABLE channels ADD COLUMN readme_updated_at TEXT;
+  ALTER TABLE channels ADD COLUMN readme_updated_by TEXT;
+  `,
 ];
 
 function migrate(db: DatabaseSync) {

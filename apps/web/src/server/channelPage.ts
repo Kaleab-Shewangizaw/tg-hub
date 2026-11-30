@@ -27,11 +27,19 @@ export interface ChannelPage {
   stars: number;
   starredByViewer: boolean;
   isOwner: boolean;
+  /** Whether the viewer may edit the README (the people who run the channel). */
+  canEdit: boolean;
+  readme: repo.ChannelReadme | null;
   /** Totals across every recorded post. */
   totals: { posts: number; reactions: number; views: number | null; forwards: number | null };
   /** Earliest post we hold, else when the channel was connected. */
   since: string;
   dashboard: DashboardModel;
+}
+
+/** The people who run a channel may edit its page: its owner. */
+export function canEditChannel(channel: Pick<repo.ChannelRecord, 'userId'>, user: Pick<repo.UserRecord, 'id' | 'suspendedAt'>): boolean {
+  return !user.suspendedAt && channel.userId === user.id;
 }
 
 const person = (u: repo.UserRecord): ChannelPerson => ({ id: u.id, name: u.name, handle: u.handle, avatarUrl: u.avatarUrl });
@@ -72,6 +80,8 @@ export function loadChannelPage(ref: string, viewer: repo.UserRecord | null, now
     stars: counts.get(channel.id) ?? 0,
     starredByViewer: mine.has(channel.id),
     isOwner,
+    canEdit: !!viewer && canEditChannel(channel, viewer),
+    readme: repo.getChannelReadme(channel.id),
     totals: { posts: posts.length, reactions: dashboard.totals.reactions, views: sum('views'), forwards: sum('forwards') },
     since: [posts[0]?.publishedAt, channel.connectedAt].filter((x): x is string => !!x).sort()[0]!,
     dashboard,

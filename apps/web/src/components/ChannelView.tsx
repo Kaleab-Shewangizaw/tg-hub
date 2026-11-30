@@ -3,6 +3,7 @@ import { formatShortDate, type ProviderCapabilities } from '@emberly/core';
 import type { ChannelPage } from '@/server/channelPage';
 import { ActivityGrid } from './ActivityGrid';
 import { Avatar } from './Avatar';
+import { ChannelReadme } from './ChannelReadme';
 import { RecentPosts } from './Dashboard';
 import { IconEye, IconForward, IconHeart, IconLock, IconStar, IconTelegram, IconUsers } from './icons';
 import { monthYear } from './ProfileView';
@@ -56,6 +57,12 @@ export function ChannelView({ c, capabilities, signedIn, path }: { c: ChannelPag
 
       <div className="repo-layout">
         <div className="repo-main">
+          <ChannelReadme
+            channelId={c.id}
+            text={c.readme?.text ?? null}
+            updated={c.readme ? { at: c.readme.updatedAt, by: c.readme.updatedBy } : null}
+            canEdit={c.canEdit}
+          />
           <section className="panel" aria-labelledby="ch-act">
             <div className="panel-head">
               <h2 id="ch-act" className="panel-title">

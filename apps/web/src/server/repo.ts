@@ -975,3 +975,26 @@ export function purgeExpired(now = new Date()): Record<string, number> {
     devOutbox: run('DELETE FROM dev_outbox WHERE created_at < ?', ago(30)),
   }));
 }
+
+// ─── Channel READMEs ─────────────────────────────────────────────────────────
+
+export interface ChannelReadme {
+  text: string;
+  updatedAt: string;
+  updatedBy: { name: string; handle: string } | null;
+}
+
+export function getChannelReadme(channelId: string): ChannelReadme | null {
+  const r = getDb()
+    .prepare('SELECT c.readme, c.readme_updated_at, u.name, u.handle FROM channels c LEFT JOIN users u ON u.id = c.readme_updated_by WHERE c.id = ?')
+    .get(channelId) as Row | undefined;
+  if (!r?.readme) return null;
+  return { text: String(r.readme), updatedAt: String(r.readme_updated_at), updatedBy: r.handle ? { name: String(r.name), handle: String(r.handle) } : null };
+}
+
+/** Empty text removes the README. */
+export function setChannelReadme(channelId: string, text: string, userId: string) {
+  getDb()
+    .prepare('UPDATE channels SET readme = ?, readme_updated_at = ?, readme_updated_by = ? WHERE id = ?')
+    .run(text || null, text ? nowIso() : null, text ? userId : null, channelId);
+}
