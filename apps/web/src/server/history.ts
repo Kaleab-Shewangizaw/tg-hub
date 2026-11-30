@@ -202,6 +202,8 @@ export interface ExportMessage {
   file?: string;
   poll?: { question: string };
   reactions?: { type: string; emoji?: string; count: number }[];
+  views?: number;
+  forwards?: number;
 }
 
 export function toExport(m: Api.Message): ExportMessage {
@@ -219,6 +221,10 @@ export function toExport(m: Api.Message): ExportMessage {
     const q = m.poll.poll.question as unknown;
     out.poll = { question: typeof q === 'string' ? q : ((q as { text?: string })?.text ?? '') };
   } else if (m.document) out.file = '(file)';
+
+  // Channel posts carry view and forward counters over MTProto (the Bot API has neither).
+  if (typeof m.views === 'number') out.views = m.views;
+  if (typeof m.forwards === 'number') out.forwards = m.forwards;
 
   const results = m.reactions?.results;
   if (results?.length) {

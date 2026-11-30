@@ -5,8 +5,8 @@ import { preview, reactionsMetric } from './parse';
  * Backfill from a Telegram Desktop export ("Export chat history" → JSON).
  *
  * The Bot API cannot read posts published before the bot joined, so this is
- * the practical way to fill in a creator's history. Reactions are included
- * only when the export file itself contains them; we never estimate.
+ * the practical way to fill in a creator's history. Reactions, views and
+ * forwards are included only when the file itself contains them; we never estimate.
  */
 
 interface ExportTextPart {
@@ -26,6 +26,9 @@ interface ExportMessage {
   mime_type?: string;
   poll?: { question?: string };
   reactions?: { type?: string; count?: number; emoji?: string }[];
+  /** Not in Telegram Desktop exports; filled in when history is fetched over MTProto. */
+  views?: number;
+  forwards?: number;
 }
 
 interface ExportFile {
@@ -68,6 +71,8 @@ function kindOf(m: ExportMessage): PostKind {
   return flattenText(m.text) ? 'text' : 'other';
 }
 
+const isCount = (n: unknown): n is number => typeof n === 'number' && Number.isFinite(n) && n >= 0;
+
 export function parseTelegramExport(json: unknown, importedAt = new Date()): ExportImportResult {
   const data = json as ExportFile;
   if (!data || typeof data !== 'object' || !Array.isArray(data.messages)) {
@@ -96,7 +101,11 @@ export function parseTelegramExport(json: unknown, importedAt = new Date()): Exp
       kind: kindOf(m),
       textPreview: preview(flattenText(m.text) || m.poll?.question),
       url: null,
-      metrics: m.reactions ? { reactions: reactionsMetric(reactions, importedAt.toISOString()) } : {},
+      metrics: {
+        ...(m.reactions ? { reactions: reactionsMetric(reactions, importedAt.toISOString()) } : {}),
+        ...(isCount(m.views) ? { views: { value: m.views, observedAt: importedAt.toISOString() } } : {}),
+        ...(isCount(m.forwards) ? { forwards: { value: m.forwards, observedAt: importedAt.toISOString() } } : {}),
+      },
     });
   }
 

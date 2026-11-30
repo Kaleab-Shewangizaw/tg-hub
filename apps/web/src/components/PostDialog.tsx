@@ -1,8 +1,8 @@
 'use client';
 
 import { useEffect, useId, useRef, useState } from 'react';
-import { CROWD_PLEASER_TIERS, formatLongDate, type DataSource, type PostKind, type ReactionCount } from '@emberly/core';
-import { IconTelegram, IconX } from './icons';
+import { CROWD_PLEASER_TIERS, formatLongDate, type DataSource, type MetricValue, type PostKind, type ReactionCount } from '@emberly/core';
+import { IconEye, IconForward, IconTelegram, IconX } from './icons';
 import { ago, kindLabel } from './postFormat';
 
 /** What the post dialog shows. Built from a dashboard Post or a DayPost. */
@@ -16,6 +16,8 @@ export interface PostDetails {
   reactions: number | null;
   breakdown: ReactionCount[];
   reactionsAt: string | null;
+  views: MetricValue | null;
+  forwards: MetricValue | null;
   /** The creator's local date and HH:MM, when known; otherwise the viewer's clock is used. */
   localDate?: string;
   localTime?: string;
@@ -95,6 +97,26 @@ function PostDialog({ post, onClose }: { post: PostDetails; onClose: () => void 
         <p className={`pd-text ${post.preview ? '' : 'is-empty'}`}>{post.preview ?? `${kind} without a caption`}</p>
 
         <Reactions post={post} now={now} />
+
+        {post.views || post.forwards ? (
+          <section className="pd-stats" aria-label="Views and forwards">
+            {post.views ? (
+              <div className="pd-stat">
+                <IconEye size={15} />
+                <span className="pd-stat-num">{post.views.value.toLocaleString('en-US')}</span>
+                <span className="faint small">views</span>
+              </div>
+            ) : null}
+            {post.forwards ? (
+              <div className="pd-stat">
+                <IconForward size={15} />
+                <span className="pd-stat-num">{post.forwards.value.toLocaleString('en-US')}</span>
+                <span className="faint small">forwards</span>
+              </div>
+            ) : null}
+            <span className="pd-stats-when faint small">as of {ago((post.views ?? post.forwards)!.observedAt, now)}</span>
+          </section>
+        ) : null}
 
         <footer className="pd-foot">
           {post.url ? (

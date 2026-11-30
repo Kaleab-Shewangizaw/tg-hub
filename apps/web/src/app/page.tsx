@@ -162,8 +162,8 @@ export default function Landing() {
           <div className="lp-note">
             <h2>What Tally can and can’t see</h2>
             <p>
-              Telegram gives bots new posts and reaction totals. It doesn’t give them views, forwards or posts from before the bot joined. Tally shows those as unavailable instead of guessing. If you want your history, you can import a Telegram
-              Desktop export.
+              Telegram gives bots new posts and reaction totals as they happen. Older posts, views and forwards come from fetching your channel’s history, so views and forwards are as fresh as the last fetch. Anything Telegram doesn’t
+              share, Tally shows as unavailable instead of guessing.
             </p>
           </div>
         </section>

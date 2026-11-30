@@ -247,6 +247,8 @@ function DayDetail({ cell, posts }: { cell: GridCell; posts: DayPost[] }) {
                     reactions: p.reactions,
                     breakdown: p.reactionBreakdown,
                     reactionsAt: p.reactionsAt,
+                    views: p.views,
+                    forwards: p.forwards,
                     localDate: cell.date,
                     localTime: p.time,
                   }}

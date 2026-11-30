@@ -26,6 +26,8 @@ describe('history over MTProto', () => {
     });
     const reacted = msg(3, {
       editDate: 1_700_100_000,
+      views: 1520,
+      forwards: 37,
       reactions: new Api.MessageReactions({
         results: [new Api.ReactionCount({ reaction: new Api.ReactionEmoji({ emoticon: '🔥' }), count: 12 }), new Api.ReactionCount({ reaction: new Api.ReactionPaid(), count: 2 })],
       }),
@@ -37,6 +39,9 @@ describe('history over MTProto', () => {
     expect(parsed.posts[1]!.textPreview).toBe('Tea or coffee?');
     expect(parsed.posts[2]!.editedAt).not.toBeNull();
     expect(parsed.posts[2]!.metrics?.reactions?.value).toBe(14);
+    expect(parsed.posts[2]!.metrics?.views?.value).toBe(1520);
+    expect(parsed.posts[2]!.metrics?.forwards?.value).toBe(37);
+    expect(parsed.posts[0]!.metrics?.views).toBeUndefined();
   });
 
   it('walks ids in batches and stops once past the newest known post and out of messages', async () => {

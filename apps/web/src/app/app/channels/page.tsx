@@ -232,8 +232,11 @@ async function Channels() {
               <li>
                 <IconCheck size={15} /> Reactions on posts
               </li>
-              <li className="off" title="The Telegram Bot API doesn’t share views, forwards or comment counts.">
-                <IconX size={15} /> Views, forwards and comments (not shared by Telegram)
+              <li title="Read when channel history is fetched; each fetch refreshes them.">
+                <IconCheck size={15} /> Views and forwards, from history fetches
+              </li>
+              <li className="off" title="Telegram doesn’t share comment counts with bots.">
+                <IconX size={15} /> Comments (not shared by Telegram)
               </li>
             </ul>
             <p className="faint small" style={{ marginTop: 14, paddingTop: 12, borderTop: '1px solid var(--line)' }}>

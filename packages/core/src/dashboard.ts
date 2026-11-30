@@ -14,7 +14,7 @@ import {
   type StreakSummary,
 } from './periods';
 import type { ProviderCapabilities } from './provider';
-import type { Channel, ISODate, Post, ReactionCount, Schedule } from './types';
+import type { Channel, ISODate, MetricValue, Post, ReactionCount, Schedule } from './types';
 import type { SettingsInput } from './validation';
 
 /**
@@ -33,6 +33,9 @@ export interface DayPost {
   reactionBreakdown: ReactionCount[];
   /** When the platform last reported the reaction counts. */
   reactionsAt: string | null;
+  /** Views and forwards, when a history fetch recorded them. */
+  views: MetricValue | null;
+  forwards: MetricValue | null;
   url: string | null;
   publishedAt: string;
   edited: boolean;
@@ -99,6 +102,8 @@ export function buildDashboard(input: {
       reactions: p.metrics.reactions?.value ?? null,
       reactionBreakdown: p.metrics.reactions?.breakdown ?? [],
       reactionsAt: p.metrics.reactions?.observedAt ?? null,
+      views: p.metrics.views ?? null,
+      forwards: p.metrics.forwards ?? null,
       url: p.url,
       publishedAt: p.publishedAt,
       edited: !!p.editedAt,

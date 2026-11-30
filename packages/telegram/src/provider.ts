@@ -18,8 +18,14 @@ export const TELEGRAM_CAPABILITIES: ProviderCapabilities = {
       supported: true,
       note: 'Anonymous reaction totals per emoji. Requires the bot to be a channel admin; Telegram may batch updates for a few minutes. Only posts made while the bot is connected receive live counts.',
     },
-    views: { supported: false, reason: 'The Telegram Bot API does not expose view counts for channel posts.' },
-    forwards: { supported: false, reason: 'The Telegram Bot API does not expose forward counts.' },
+    views: {
+      supported: true,
+      note: 'The Bot API has no view counts, so they are read when channel history is fetched (Admin → Bot → API credentials). Each fetch refreshes them; new posts show views after the next fetch.',
+    },
+    forwards: {
+      supported: true,
+      note: 'Read along with views when channel history is fetched, and refreshed by each fetch.',
+    },
     replies: { supported: false, reason: 'Comment counts are not available to bots for channel posts.' },
     likes: { supported: false, reason: 'Telegram uses reactions rather than likes.' },
     reposts: { supported: false, reason: 'The Telegram Bot API does not expose repost counts.' },

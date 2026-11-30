@@ -205,6 +205,8 @@ function RecentPosts({ posts, capabilities }: { posts: Post[]; capabilities: Pro
                     reactions: r?.value ?? null,
                     breakdown: r?.breakdown ?? [],
                     reactionsAt: r?.observedAt ?? null,
+                    views: p.metrics.views ?? null,
+                    forwards: p.metrics.forwards ?? null,
                   }}
                 >
                   {body}

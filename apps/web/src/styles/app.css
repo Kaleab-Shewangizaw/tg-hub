@@ -1923,6 +1923,31 @@ html:has(dialog.pd[open]) {
 .pd-meta {
   padding-top: 2px;
 }
+.pd-stats {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 18px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+.pd-stat {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.pd-stat svg {
+  color: var(--ink-3);
+}
+.pd-stat-num {
+  font-family: var(--font-mono);
+  font-size: 15px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.pd-stats-when {
+  margin-left: auto;
+}
 .pd-foot {
   display: flex;
   justify-content: flex-end;
