@@ -7,7 +7,6 @@ import { LogList } from '@/components/admin/LogList';
 import { Avatar } from '@/components/Avatar';
 import { PanelSkeleton } from '@/components/Skeletons';
 import { requireAdmin } from '@/server/auth';
-import { config } from '@/server/config';
 import * as repo from '@/server/repo';
 
 export const metadata: Metadata = { title: 'Overview' };
@@ -24,7 +23,7 @@ const STATUS_LABEL: Record<string, string> = { active: 'Tracking', pending: 'Pen
 
 async function Overview() {
   await requireAdmin();
-  const s = repo.adminStats(config.adminEmails);
+  const s = repo.adminStats();
   const signups = repo.adminDailySeries('signups', 30);
   const posts = repo.adminDailySeries('posts', 30);
   const newest = repo.adminListUsers({ sort: 'joined', limit: 6 }).rows;

@@ -590,15 +590,14 @@ export interface AdminStats {
 }
 
 /** `extraAdminEmails`: admins granted by configuration rather than role. */
-export function adminStats(extraAdminEmails: Iterable<string> = []): AdminStats {
-  const extra = [...extraAdminEmails];
+export function adminStats(): AdminStats {
   const d7 = daysAgoIso(7);
   const d30 = daysAgoIso(30);
   const byStatus: Record<string, number> = {};
   for (const r of getDb().prepare('SELECT status, COUNT(*) AS n FROM channels GROUP BY status').all() as Row[]) byStatus[String(r.status)] = Number(r.n);
   return {
     users: count('SELECT COUNT(*) AS n FROM users'),
-    admins: count(`SELECT COUNT(*) AS n FROM users WHERE role = 'admin' OR lower(email) IN (${extra.map(() => '?').join(',') || "''"})`, ...extra),
+    admins: count("SELECT COUNT(*) AS n FROM users WHERE role = 'admin'"),
     suspended: count('SELECT COUNT(*) AS n FROM users WHERE suspended_at IS NOT NULL'),
     newUsers7d: count('SELECT COUNT(*) AS n FROM users WHERE created_at >= ?', d7),
     newUsers30d: count('SELECT COUNT(*) AS n FROM users WHERE created_at >= ?', d30),

@@ -22,13 +22,6 @@ export const config = {
     apiHash: env('TELEGRAM_API_HASH'),
   },
   cronSecret: env('CRON_SECRET'),
-  /** Comma-separated emails that always have admin access (bootstrap). */
-  adminEmails: new Set(
-    (env('ADMIN_EMAILS') ?? '')
-      .split(',')
-      .map((e) => e.trim().toLowerCase())
-      .filter(Boolean),
-  ),
 };
 
 export type IntegrationMode = 'live' | 'development';

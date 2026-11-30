@@ -85,7 +85,7 @@ export function ProfileForm({ initial }: Props) {
               maxLength={160}
               value={bio}
               onChange={(e) => setBio(e.target.value)}
-              placeholder="Field recordings and notes from the city."
+              placeholder="Developer, creator, and open source enthusiast."
               aria-invalid={fe.bio ? true : undefined}
             />
             <span className="faint small" style={{ justifySelf: 'end' }}>

@@ -1,7 +1,6 @@
 // Make an existing account an admin (or revoke with --revoke).
 //   pnpm --filter web admin:grant you@example.com
 //   pnpm --filter web admin:grant you@example.com --revoke
-// Alternatively, list emails in ADMIN_EMAILS (comma-separated) in .env.local.
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import './_env.mjs';

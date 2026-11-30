@@ -10,7 +10,6 @@ import { LogList } from '@/components/admin/LogList';
 import { StatusBadges } from '@/components/admin/StatusBadges';
 import { Avatar } from '@/components/Avatar';
 import { PanelSkeleton } from '@/components/Skeletons';
-import { config } from '@/server/config';
 import { isAdmin, requireAdmin } from '@/server/auth';
 import * as repo from '@/server/repo';
 
@@ -31,7 +30,6 @@ async function Person({ params }: { params: Promise<{ id: string }> }) {
   if (!user) notFound();
 
   const self = user.id === me.id;
-  const viaEnv = config.adminEmails.has(user.email.toLowerCase());
   const admin = isAdmin(user);
   const channels = repo.adminListChannels({ userId: user.id });
   const sessions = repo.listUserSessions(user.id);
@@ -148,10 +146,10 @@ async function Person({ params }: { params: Promise<{ id: string }> }) {
                 <div>
                   <p className="adm-action-title">Admin rights</p>
                   <p className="small muted">
-                    {viaEnv ? 'Granted by ADMIN_EMAILS in the server environment.' : admin ? 'Can open this admin area and manage everyone.' : 'A regular account.'}
+                    {admin ? 'Can open this admin area and manage everyone.' : 'A regular account.'}
                   </p>
                 </div>
-                {self || viaEnv ? null : (
+                {self ? null : (
                   <form action={setRoleAction}>
                     <input type="hidden" name="userId" value={user.id} />
                     <input type="hidden" name="role" value={admin ? 'user' : 'admin'} />

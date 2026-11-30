@@ -4,7 +4,6 @@ import { promisify } from 'node:util';
 import { cookies } from 'next/headers';
 import { notFound, redirect } from 'next/navigation';
 import { connection } from 'next/server';
-import { config } from './config';
 import { deleteSession, findSessionUser, insertSession, type UserRecord } from './repo';
 
 /**
@@ -83,9 +82,13 @@ export async function requireUser(): Promise<UserRecord> {
   return user;
 }
 
-/** Admins are users with the admin role, plus anyone listed in ADMIN_EMAILS. */
-export function isAdmin(user: Pick<UserRecord, 'role' | 'email'> | null): boolean {
-  return !!user && (user.role === 'admin' || config.adminEmails.has(user.email.toLowerCase()));
+/**
+ * Admins are users with the stored admin role, granted from the command line
+ * (`pnpm --filter web admin:grant <email>`) or by another admin. Never by
+ * email alone: addresses aren't verified, so anyone could register one.
+ */
+export function isAdmin(user: Pick<UserRecord, 'role'> | null): boolean {
+  return user?.role === 'admin';
 }
 
 /** For admin pages and actions. Non-admins get a 404, so the area stays invisible. */
