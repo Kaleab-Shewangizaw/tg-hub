@@ -5,6 +5,7 @@ import { currentUser, isAdmin } from '@/server/auth';
 import type { UserRecord } from '@/server/repo';
 import { Avatar } from './Avatar';
 import { IconLogout, IconShield, IconSliders, IconUser, Logo } from './icons';
+import { MenuDetails } from './MenuDetails';
 import { NavLinks } from './NavLinks';
 import { ThemeToggle } from './ThemeToggle';
 
@@ -89,7 +90,7 @@ async function BottomNav() {
 
 function UserMenu({ user }: { user: UserRecord }) {
   return (
-    <details className="menu">
+    <MenuDetails className="menu">
       <summary className="avatar-summary" aria-label={`Account menu for ${user.name}`} title={user.name}>
         <Avatar name={user.name} seed={user.handle} src={user.avatarUrl} size={30} />
       </summary>
@@ -115,6 +116,6 @@ function UserMenu({ user }: { user: UserRecord }) {
           </button>
         </form>
       </div>
-    </details>
+    </MenuDetails>
   );
 }
