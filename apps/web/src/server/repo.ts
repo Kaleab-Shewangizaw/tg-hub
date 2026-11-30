@@ -910,3 +910,25 @@ export function channelPostStats(channelIds: string[]): Map<string, { posts: num
   for (const r of rows) out.set(String(r.channel_id), { posts: Number(r.n), firstPostAt: str(r.first), lastPostAt: str(r.last) });
   return out;
 }
+
+// ─── Rate limits ─────────────────────────────────────────────────────────────
+
+/**
+ * Count one hit against `key` in the current fixed window. Returns the count
+ * so far (including this hit) and when the window ends.
+ */
+export function hitRateLimit(key: string, windowMs: number, now = Date.now()): { count: number; resetAt: number } {
+  const start = Math.floor(now / windowMs) * windowMs;
+  const resetAt = start + windowMs;
+  const r = getDb()
+    .prepare('INSERT INTO rate_limits (key, count, expires_at) VALUES (?, 1, ?) ON CONFLICT (key) DO UPDATE SET count = count + 1 RETURNING count')
+    .get(`${key}@${start}`, new Date(resetAt).toISOString()) as Row;
+  return { count: Number(r.count), resetAt };
+}
+
+/** Hits so far in the current window, without counting a new one. */
+export function peekRateLimit(key: string, windowMs: number, now = Date.now()): number {
+  const start = Math.floor(now / windowMs) * windowMs;
+  const r = getDb().prepare('SELECT count FROM rate_limits WHERE key = ?').get(`${key}@${start}`) as Row | undefined;
+  return r ? Number(r.count) : 0;
+}

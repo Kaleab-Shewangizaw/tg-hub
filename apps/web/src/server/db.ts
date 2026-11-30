@@ -205,6 +205,14 @@ const MIGRATIONS: Migration[] = [
   ALTER TABLE users ADD COLUMN website TEXT;
   ALTER TABLE users ADD COLUMN socials_json TEXT NOT NULL DEFAULT '[]';
   `,
+  // 7: attempt counters for rate limiting (fixed windows; old rows are swept daily).
+  `
+  CREATE TABLE rate_limits (
+    key TEXT PRIMARY KEY,
+    count INTEGER NOT NULL,
+    expires_at TEXT NOT NULL
+  );
+  `,
 ];
 
 function migrate(db: DatabaseSync) {
