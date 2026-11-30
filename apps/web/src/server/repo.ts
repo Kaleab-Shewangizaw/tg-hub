@@ -25,6 +25,8 @@ export interface UserRecord {
   lastSeenAt: string | null;
   /** Send a Telegram message when a medal or tier is earned. */
   notifyMedals: boolean;
+  /** Uploaded profile picture (/media URL), or null for the initial. */
+  avatarUrl: string | null;
 }
 
 export type UserRole = 'user' | 'admin';
@@ -61,6 +63,7 @@ function toUser(r: Row): UserRecord {
     suspendedAt: str(r.suspended_at),
     lastSeenAt: str(r.last_seen_at),
     notifyMedals: r.notify_medals == null ? true : Number(r.notify_medals) === 1,
+    avatarUrl: str(r.avatar_url),
   };
 }
 
@@ -427,6 +430,10 @@ export function updateProfile(userId: string, input: { name: string; handle: str
   return true;
 }
 
+export function setAvatar(userId: string, url: string | null) {
+  getDb().prepare('UPDATE users SET avatar_url = ? WHERE id = ?').run(url, userId);
+}
+
 export function follow(followerId: string, followeeId: string) {
   if (followerId === followeeId) return;
   getDb().prepare('INSERT OR IGNORE INTO follows (follower_id, followee_id, created_at) VALUES (?, ?, ?)').run(followerId, followeeId, nowIso());
@@ -457,16 +464,17 @@ export interface ProfileSummary {
   name: string;
   handle: string;
   bio: string | null;
+  avatarUrl: string | null;
   followers: number;
   posts: number;
 }
 
-const SUMMARY_COLUMNS = `u.id, u.name, u.handle, u.bio,
+const SUMMARY_COLUMNS = `u.id, u.name, u.handle, u.bio, u.avatar_url,
   (SELECT COUNT(*) FROM follows f2 JOIN users fu ON fu.id = f2.follower_id WHERE f2.followee_id = u.id AND fu.profile_public = 1) AS followers,
   (SELECT COUNT(*) FROM posts p JOIN channels c ON c.id = p.channel_id WHERE c.user_id = u.id) AS posts`;
 
 function toSummary(r: Row): ProfileSummary {
-  return { id: String(r.id), name: String(r.name), handle: String(r.handle), bio: str(r.bio), followers: Number(r.followers), posts: Number(r.posts) };
+  return { id: String(r.id), name: String(r.name), handle: String(r.handle), bio: str(r.bio), avatarUrl: str(r.avatar_url), followers: Number(r.followers), posts: Number(r.posts) };
 }
 
 export function listFollowers(userId: string, limit = 100): ProfileSummary[] {
@@ -617,6 +625,7 @@ export interface AdminUserRow {
   createdAt: string;
   lastSeenAt: string | null;
   telegramName: string | null;
+  avatarUrl: string | null;
   channels: number;
   posts: number;
   followers: number;
@@ -682,6 +691,7 @@ export function adminListUsers(opts: { q?: string; filter?: AdminUserFilter; sor
         createdAt: u.createdAt,
         lastSeenAt: u.lastSeenAt,
         telegramName: u.telegramName,
+        avatarUrl: u.avatarUrl,
         channels: Number(r.channels),
         posts: Number(r.posts),
         followers: Number(r.followers),

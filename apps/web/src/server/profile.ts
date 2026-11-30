@@ -25,6 +25,7 @@ export interface PublicChannel {
 export interface PublicProfile {
   id: string;
   name: string;
+  avatarUrl: string | null;
   handle: string;
   bio: string | null;
   joinedAt: string;
@@ -76,6 +77,7 @@ export function loadPublicProfile(handle: string, viewer: repo.UserRecord | null
   return {
     id: owner.id,
     name: owner.name,
+    avatarUrl: owner.avatarUrl,
     handle: owner.handle,
     bio: owner.bio,
     joinedAt: owner.createdAt,

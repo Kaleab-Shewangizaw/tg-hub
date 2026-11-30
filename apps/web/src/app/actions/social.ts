@@ -5,6 +5,7 @@ import { requireUser } from '@/server/auth';
 import { validateHandle } from '@/server/handles';
 import { checkMedalsSafely } from '@/server/notify';
 import * as repo from '@/server/repo';
+import { deleteImage, saveImage } from '@/server/uploads';
 
 /** Follow or unfollow a public creator. Form fields: handle, intent=follow|unfollow. */
 export async function followAction(fd: FormData) {
@@ -58,6 +59,29 @@ export async function saveProfileAction(_prev: ProfileFormState, fd: FormData): 
   if (!repo.updateProfile(user.id, { name, handle, bio: bio || null, profilePublic })) {
     return { ok: false, error: null, fieldErrors: { handle: 'That handle is taken. Try another.' } };
   }
+  refresh();
+  return { ok: true, error: null };
+}
+
+export interface AvatarFormState {
+  ok: boolean;
+  error: string | null;
+}
+
+/** Settings → Public profile: upload a new profile picture (field `avatar`), or remove it (intent=remove). */
+export async function avatarAction(_prev: AvatarFormState, fd: FormData): Promise<AvatarFormState> {
+  const user = await requireUser();
+  if (fd.get('intent') === 'remove') {
+    deleteImage(user.avatarUrl);
+    repo.setAvatar(user.id, null);
+    refresh();
+    return { ok: true, error: null };
+  }
+  const file = fd.get('avatar');
+  const saved = await saveImage('avatars', file instanceof File ? file : null);
+  if (!saved.ok) return { ok: false, error: saved.error };
+  deleteImage(user.avatarUrl);
+  repo.setAvatar(user.id, saved.url);
   refresh();
   return { ok: true, error: null };
 }

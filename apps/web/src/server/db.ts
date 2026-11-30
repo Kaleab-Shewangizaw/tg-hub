@@ -198,6 +198,8 @@ const MIGRATIONS: Migration[] = [
 
   ALTER TABLE users ADD COLUMN notify_medals INTEGER NOT NULL DEFAULT 1;
   `,
+  // 5: profile pictures (a /media URL).
+  `ALTER TABLE users ADD COLUMN avatar_url TEXT;`,
 ];
 
 function migrate(db: DatabaseSync) {

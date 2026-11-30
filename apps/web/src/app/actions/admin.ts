@@ -5,6 +5,7 @@ import { redirect } from 'next/navigation';
 import { isAdmin, requireAdmin } from '@/server/auth';
 import { validateHandle } from '@/server/handles';
 import * as repo from '@/server/repo';
+import { deleteImage } from '@/server/uploads';
 
 /**
  * Admin actions. Every one re-checks admin rights on the server, refuses to
@@ -39,6 +40,16 @@ export async function setSuspendedAction(fd: FormData) {
   if (suspend && isAdmin(user)) return; // Remove admin rights first.
   repo.setUserSuspended(user.id, suspend);
   log(admin, suspend ? 'Suspended' : 'Reinstated', user);
+  refresh();
+}
+
+/** Moderation: take down someone's profile picture. */
+export async function removeAvatarAction(fd: FormData) {
+  const { admin, user } = await target(fd);
+  if (!user?.avatarUrl) return;
+  deleteImage(user.avatarUrl);
+  repo.setAvatar(user.id, null);
+  log(admin, 'Removed profile picture', user);
   refresh();
 }
 
@@ -82,6 +93,7 @@ export async function deleteUserAction(_prev: DeleteUserState, fd: FormData): Pr
   if (!user) redirect('/admin/users');
   if (user.id === admin.id) return { error: 'You can’t delete your own account here.' };
   if (field(fd, 'confirm').replace(/^@/, '').toLowerCase() !== user.handle) return { error: `Type ${user.handle} to confirm.` };
+  deleteImage(user.avatarUrl);
   repo.deleteUser(user.id);
   log(admin, 'Deleted account', user, user.email);
   redirect('/admin/users');

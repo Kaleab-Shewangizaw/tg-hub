@@ -21,7 +21,7 @@ export function ProfileView({ p, signedIn }: { p: PublicProfile; signedIn: boole
   return (
     <div className="profile">
       <aside className="profile-side" aria-label="About">
-        <Avatar name={p.name} seed={p.handle} size={112} className="profile-avatar" />
+        <Avatar name={p.name} seed={p.handle} src={p.avatarUrl} size={112} className="profile-avatar" />
         <div className="profile-names">
           <h1>{p.name}</h1>
           <p>@{p.handle}</p>

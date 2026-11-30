@@ -45,7 +45,7 @@ async function Channels({ params }: { params: Promise<{ handle: string }> }) {
   return (
     <div className="creator-channels">
       <Link href={`/u/${p.handle}`} className="follows-who">
-        <Avatar name={p.name} seed={p.handle} size={40} />
+        <Avatar name={p.name} seed={p.handle} src={p.avatarUrl} size={40} />
         <span>
           <strong>{p.name}</strong>
           <span className="faint small">@{p.handle}</span>

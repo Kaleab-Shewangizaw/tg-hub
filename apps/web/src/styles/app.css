@@ -2194,6 +2194,11 @@ html:has(dialog.pd[open]) {
   background: hsl(var(--h) 18% 20%);
   color: hsl(var(--h) 60% 82%);
 }
+.avatar-img {
+  display: block;
+  object-fit: cover;
+  background: var(--surface-2);
+}
 :root[data-theme='light'] .avatar-u {
   background: hsl(var(--h) 50% 92%);
   color: hsl(var(--h) 45% 30%);
@@ -3591,4 +3596,31 @@ input[type='file'].input {
   height: auto;
   padding: 7px 10px;
   font-size: 13px;
+}
+
+/* ─── Settings: profile picture ──────────────────────────────────────────── */
+
+.avatar-form {
+  margin-bottom: 12px;
+}
+.avatar-form-main {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-width: 0;
+}
+.avatar-form-label {
+  font-size: 14px;
+  font-weight: 550;
+}
+.avatar-form-actions {
+  display: flex;
+  gap: 8px;
+}
+.avatar-form-actions label.btn:focus-within {
+  box-shadow: var(--ring);
+}
+.avatar-form-actions .is-busy {
+  opacity: 0.6;
+  pointer-events: none;
 }

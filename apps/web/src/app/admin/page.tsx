@@ -113,7 +113,7 @@ async function Overview() {
               {newest.map((u) => (
                 <li key={u.id}>
                   <Link href={`/admin/users/${u.id}`} className="adm-list-row">
-                    <Avatar name={u.name} seed={u.handle} size={34} />
+                    <Avatar name={u.name} seed={u.handle} src={u.avatarUrl} size={34} />
                     <span className="adm-who">
                       <strong>{u.name}</strong>
                       <span className="faint small">{u.email}</span>

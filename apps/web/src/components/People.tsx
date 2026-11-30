@@ -19,7 +19,7 @@ export function PeopleList({
     <ul className="people">
       {people.map((p) => (
         <li key={p.id}>
-          <Avatar name={p.name} seed={p.handle} size={44} />
+          <Avatar name={p.name} seed={p.handle} src={p.avatarUrl} size={44} />
           <div className="people-text">
             <Link href={`/u/${p.handle}`} className="people-name">
               {p.name} <span className="faint">@{p.handle}</span>

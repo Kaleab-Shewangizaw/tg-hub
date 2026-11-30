@@ -42,7 +42,7 @@ async function Settings() {
       ) : null}
 
       <div className="settings">
-        <ProfileForm initial={{ name: user.name, handle: user.handle, bio: user.bio, profilePublic: user.profilePublic }} />
+        <ProfileForm initial={{ name: user.name, handle: user.handle, bio: user.bio, profilePublic: user.profilePublic, avatarUrl: user.avatarUrl }} />
       </div>
 
       <SettingsForm initial={user.settings} />

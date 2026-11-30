@@ -43,7 +43,7 @@ async function Creators() {
       {cards.map((c) => (
         <li key={c.id} className="xcard">
           <div className="xcard-top">
-            <Avatar name={c.name} seed={c.handle} size={44} />
+            <Avatar name={c.name} seed={c.handle} src={c.avatarUrl} size={44} />
             <div className="xcard-names">
               <Link href={`/u/${c.handle}`} className="xcard-link">
                 {c.name}

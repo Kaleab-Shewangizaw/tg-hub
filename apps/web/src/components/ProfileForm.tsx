@@ -1,11 +1,13 @@
 'use client';
 
 import Link from 'next/link';
-import { useActionState, useState } from 'react';
-import { saveProfileAction, type ProfileFormState } from '@/app/actions/social';
+import { useActionState, useRef, useState } from 'react';
+import { avatarAction, saveProfileAction, type AvatarFormState, type ProfileFormState } from '@/app/actions/social';
+import { Avatar } from './Avatar';
+import { IconCamera } from './icons';
 
 interface Props {
-  initial: { name: string; handle: string; bio: string | null; profilePublic: boolean };
+  initial: { name: string; handle: string; bio: string | null; profilePublic: boolean; avatarUrl: string | null };
 }
 
 export function ProfileForm({ initial }: Props) {
@@ -29,6 +31,7 @@ export function ProfileForm({ initial }: Props) {
           View profile
         </Link>
       </div>
+      <AvatarForm name={initial.name} handle={initial.handle} avatarUrl={initial.avatarUrl} />
       <form action={action} className="set-card">
         <div className="set-row">
           <div className="set-row-text">
@@ -111,5 +114,49 @@ export function ProfileForm({ initial }: Props) {
         </div>
       </form>
     </section>
+  );
+}
+
+/** Profile picture: picking a file uploads it straight away. */
+function AvatarForm({ name, handle, avatarUrl }: { name: string; handle: string; avatarUrl: string | null }) {
+  const [state, action, pending] = useActionState<AvatarFormState, FormData>(avatarAction, { ok: false, error: null });
+  const form = useRef<HTMLFormElement>(null);
+  return (
+    <form ref={form} action={action} className="set-card avatar-form">
+      <div className="set-row">
+        <div className="avatar-form-main">
+          <Avatar name={name} seed={handle} src={avatarUrl} size={64} />
+          <div className="set-row-text">
+            <span className="avatar-form-label">Profile picture</span>
+            <span className="hint">PNG, JPEG, WebP or GIF, up to 2 MB. Square images look best.</span>
+            {state.error ? (
+              <span className="err" role="alert">
+                {state.error}
+              </span>
+            ) : null}
+          </div>
+        </div>
+        <div className="avatar-form-actions">
+          {avatarUrl ? (
+            <button type="submit" name="intent" value="remove" className="btn btn-ghost btn-sm" disabled={pending}>
+              Remove
+            </button>
+          ) : null}
+          <label className={`btn btn-sm ${pending ? 'is-busy' : ''}`}>
+            <IconCamera size={15} /> {pending ? 'Uploading…' : avatarUrl ? 'Change' : 'Upload'}
+            <input
+              type="file"
+              name="avatar"
+              accept="image/png,image/jpeg,image/webp,image/gif"
+              className="sr-only"
+              disabled={pending}
+              onChange={(e) => {
+                if (e.target.files?.length) form.current?.requestSubmit();
+              }}
+            />
+          </label>
+        </div>
+      </div>
+    </form>
   );
 }

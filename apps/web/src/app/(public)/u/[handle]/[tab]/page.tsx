@@ -32,7 +32,7 @@ async function Follows({ params }: { params: Promise<{ handle: string; tab: stri
   return (
     <div className="narrow stack" style={{ gap: 20, width: '100%', margin: '0 auto' }}>
       <Link href={`/u/${owner.handle}`} className="follows-who">
-        <Avatar name={owner.name} seed={owner.handle} size={40} />
+        <Avatar name={owner.name} seed={owner.handle} src={owner.avatarUrl} size={40} />
         <span>
           <strong>{owner.name}</strong>
           <span className="faint small">@{owner.handle}</span>

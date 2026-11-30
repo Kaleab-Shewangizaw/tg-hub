@@ -131,7 +131,7 @@ async function Users({ searchParams }: { searchParams: Promise<Search> }) {
                   <tr key={u.id}>
                     <td>
                       <Link href={`/admin/users/${u.id}`} className="adm-person">
-                        <Avatar name={u.name} seed={u.handle} size={34} />
+                        <Avatar name={u.name} seed={u.handle} src={u.avatarUrl} size={34} />
                         <span className="adm-who">
                           <strong>
                             {u.name}

@@ -91,7 +91,7 @@ function UserMenu({ user }: { user: UserRecord }) {
   return (
     <details className="menu">
       <summary className="avatar-summary" aria-label={`Account menu for ${user.name}`} title={user.name}>
-        <Avatar name={user.name} seed={user.handle} size={30} />
+        <Avatar name={user.name} seed={user.handle} src={user.avatarUrl} size={30} />
       </summary>
       <div className="menu-pop">
         <div className="menu-who">

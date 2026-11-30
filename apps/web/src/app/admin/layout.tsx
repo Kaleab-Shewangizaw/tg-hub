@@ -34,7 +34,7 @@ async function AdminGate({ children }: { children: React.ReactNode }) {
               Back to app
             </Link>
             <ThemeToggle />
-            <Avatar name={admin.name} seed={admin.handle} size={30} />
+            <Avatar name={admin.name} seed={admin.handle} src={admin.avatarUrl} size={30} />
           </div>
         </div>
       </header>
