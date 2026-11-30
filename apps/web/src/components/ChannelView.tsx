@@ -1,0 +1,133 @@
+import Link from 'next/link';
+import { formatShortDate, type ProviderCapabilities } from '@emberly/core';
+import type { ChannelPage } from '@/server/channelPage';
+import { ActivityGrid } from './ActivityGrid';
+import { Avatar } from './Avatar';
+import { RecentPosts } from './Dashboard';
+import { IconEye, IconForward, IconHeart, IconLock, IconStar, IconTelegram, IconUsers } from './icons';
+import { monthYear } from './ProfileView';
+import { StarButton } from './SocialButtons';
+import { YearList } from './YearList';
+
+const fmt = (n: number) => n.toLocaleString('en-US');
+
+/**
+ * A channel's page, laid out like a GitHub repository: owner / name and the
+ * Star button on top, the content in the main column, and an About sidebar
+ * with the numbers and the people behind it.
+ */
+export function ChannelView({ c, capabilities, signedIn, path }: { c: ChannelPage; capabilities: ProviderCapabilities; signedIn: boolean; path: string }) {
+  const d = c.dashboard;
+  return (
+    <div className="repo">
+      <header className="repo-head">
+        <div className="repo-title">
+          <span className="repo-icon" aria-hidden>
+            <IconTelegram size={20} />
+          </span>
+          <h1>
+            <Link href={`/u/${c.owner.handle}`} className="repo-owner">
+              {c.owner.handle}
+            </Link>
+            <span className="repo-slash" aria-hidden>
+              /
+            </span>
+            <span className="repo-name">{c.title}</span>
+          </h1>
+          <span className="chip repo-vis">
+            {c.handle ? (
+              'Public'
+            ) : (
+              <>
+                <IconLock size={12} /> Private
+              </>
+            )}
+          </span>
+        </div>
+        <div className="repo-actions">
+          <StarButton channelId={c.id} starred={c.starredByViewer} count={c.stars} signedIn={signedIn} disabled={c.isOwner} />
+          {c.handle ? (
+            <a href={`https://t.me/${c.handle}`} target="_blank" rel="noopener noreferrer" className="btn btn-sm btn-accent">
+              <IconTelegram size={15} /> Open in Telegram
+            </a>
+          ) : null}
+        </div>
+      </header>
+
+      <div className="repo-layout">
+        <div className="repo-main">
+          <section className="panel" aria-labelledby="ch-act">
+            <div className="panel-head">
+              <h2 id="ch-act" className="panel-title">
+                {fmt(d.grid.totals.posts)} {d.grid.totals.posts === 1 ? 'post' : 'posts'} {d.grid.year ? `in ${d.grid.year}` : 'in the last year'}
+              </h2>
+              <span className="panel-sub">Tracking since {formatShortDate(d.trackingStart)}</span>
+            </div>
+            <div className="ag-with-years">
+              <ActivityGrid key={d.grid.range.start} grid={d.grid} dayPosts={d.dayPosts} weekGoals={null} today={d.today} postMedals={d.postMedals} />
+              <YearList years={d.years} active={d.grid.year} href={path} />
+            </div>
+          </section>
+
+          <RecentPosts posts={d.recentPosts} capabilities={capabilities} medals={d.postMedals} />
+        </div>
+
+        <aside className="repo-side" aria-label="About this channel">
+          <section className="repo-about">
+            <h2 className="repo-side-title">About</h2>
+            {c.handle ? (
+              <a href={`https://t.me/${c.handle}`} target="_blank" rel="noopener noreferrer" className="repo-link">
+                <IconTelegram size={15} /> t.me/{c.handle}
+              </a>
+            ) : (
+              <p className="faint small">A private Telegram channel.</p>
+            )}
+            <ul className="repo-facts">
+              {c.memberCount != null ? (
+                <li>
+                  <IconUsers size={15} /> <strong>{fmt(c.memberCount)}</strong> {c.memberCount === 1 ? 'subscriber' : 'subscribers'}
+                </li>
+              ) : null}
+              <li>
+                <IconStar size={15} /> <strong>{fmt(c.stars)}</strong> {c.stars === 1 ? 'star' : 'stars'}
+              </li>
+              <li>
+                <IconHeart size={15} /> <strong>{fmt(c.totals.reactions)}</strong> reactions
+              </li>
+              {c.totals.views != null ? (
+                <li>
+                  <IconEye size={15} /> <strong>{fmt(c.totals.views)}</strong> views
+                </li>
+              ) : null}
+              {c.totals.forwards != null ? (
+                <li>
+                  <IconForward size={15} /> <strong>{fmt(c.totals.forwards)}</strong> forwards
+                </li>
+              ) : null}
+            </ul>
+            <p className="faint small">
+              {fmt(c.totals.posts)} posts on record · since {monthYear(c.since)}
+            </p>
+          </section>
+
+          <section className="repo-people" aria-labelledby="ch-people">
+            <h2 id="ch-people" className="repo-side-title">
+              Run by
+            </h2>
+            <ul className="repo-people-list">
+              <li>
+                <Link href={`/u/${c.owner.handle}`} className="repo-person">
+                  <Avatar name={c.owner.name} seed={c.owner.handle} src={c.owner.avatarUrl} size={32} />
+                  <span>
+                    <strong>{c.owner.name}</strong>
+                    <span className="faint small">@{c.owner.handle}</span>
+                  </span>
+                </Link>
+              </li>
+            </ul>
+          </section>
+        </aside>
+      </div>
+    </div>
+  );
+}

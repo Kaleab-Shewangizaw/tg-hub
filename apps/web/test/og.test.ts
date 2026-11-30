@@ -25,4 +25,13 @@ describe('link preview images', () => {
     expect(plain.signature).toBe('PNG');
     expect(card.size).toBeGreaterThan(plain.size);
   }, 30_000);
+
+  it('draws a channel card', async () => {
+    const repo = await import('@/server/repo');
+    const { default: image } = await import('@/app/(public)/c/[ref]/opengraph-image');
+    const owner = repo.getUserByHandle('fieldnotes')!;
+    repo.upsertChannel({ platform: 'telegram', externalId: '-100123', title: 'Field Notes', handle: 'field_notes', status: 'active', statusDetail: null, source: 'live', userId: owner.id, memberCount: 1200 });
+    const card = await png(await image({ params: Promise.resolve({ ref: 'Field_Notes' }) }));
+    expect(card).toMatchObject({ type: 'image/png', signature: 'PNG' });
+  }, 30_000);
 });

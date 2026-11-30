@@ -1,0 +1,79 @@
+import 'server-only';
+import { buildDashboard, type DashboardModel } from '@emberly/core';
+import { medalSettings } from './medals';
+import * as repo from './repo';
+
+/**
+ * A channel's public page, like a GitHub repository page: who runs it, its
+ * activity, recent posts and totals. Same visibility rules as the owner's
+ * profile: hidden when the profile is private or suspended, except to the owner.
+ */
+
+export interface ChannelPerson {
+  id: string;
+  name: string;
+  handle: string;
+  avatarUrl: string | null;
+}
+
+export interface ChannelPage {
+  id: string;
+  title: string;
+  handle: string | null;
+  memberCount: number | null;
+  connectedAt: string;
+  status: repo.ChannelRecord['status'];
+  owner: ChannelPerson;
+  stars: number;
+  starredByViewer: boolean;
+  isOwner: boolean;
+  /** Totals across every recorded post. */
+  totals: { posts: number; reactions: number; views: number | null; forwards: number | null };
+  /** Earliest post we hold, else when the channel was connected. */
+  since: string;
+  dashboard: DashboardModel;
+}
+
+const person = (u: repo.UserRecord): ChannelPerson => ({ id: u.id, name: u.name, handle: u.handle, avatarUrl: u.avatarUrl });
+
+/** Just enough for page titles and link previews; no dates involved, so it's safe in metadata. */
+export function channelMeta(ref: string): { id: string; title: string; handle: string | null; ownerName: string; posts: number } | null {
+  const channel = repo.findChannelByRef(ref);
+  if (!channel?.userId) return null;
+  const owner = repo.getUser(channel.userId);
+  if (!owner?.profilePublic || owner.suspendedAt) return null;
+  return { id: channel.id, title: channel.title, handle: channel.handle, ownerName: owner.name, posts: repo.channelPostStats([channel.id]).get(channel.id)?.posts ?? 0 };
+}
+
+export function loadChannelPage(ref: string, viewer: repo.UserRecord | null, now = new Date(), year: number | null = null): ChannelPage | null {
+  const channel = repo.findChannelByRef(ref);
+  if (!channel?.userId) return null; // Unclaimed channels have no page.
+  const owner = repo.getUser(channel.userId);
+  if (!owner) return null;
+  const isOwner = viewer?.id === owner.id;
+  if ((!owner.profilePublic || owner.suspendedAt) && !isOwner) return null;
+
+  const posts = repo.listPostsForChannel(channel.id);
+  const dashboard = buildDashboard({ posts, channels: [channel], schedule: owner.settings, now, year, medalSettings: medalSettings() });
+  const { counts, mine } = repo.channelStars([channel.id], viewer?.id ?? null);
+  const sum = (k: 'views' | 'forwards') => {
+    const withMetric = posts.filter((p) => p.metrics[k]);
+    return withMetric.length ? withMetric.reduce((n, p) => n + p.metrics[k]!.value, 0) : null;
+  };
+
+  return {
+    id: channel.id,
+    title: channel.title,
+    handle: channel.handle,
+    memberCount: channel.memberCount,
+    connectedAt: channel.connectedAt,
+    status: channel.status,
+    owner: person(owner),
+    stars: counts.get(channel.id) ?? 0,
+    starredByViewer: mine.has(channel.id),
+    isOwner,
+    totals: { posts: posts.length, reactions: dashboard.totals.reactions, views: sum('views'), forwards: sum('forwards') },
+    since: [posts[0]?.publishedAt, channel.connectedAt].filter((x): x is string => !!x).sort()[0]!,
+    dashboard,
+  };
+}

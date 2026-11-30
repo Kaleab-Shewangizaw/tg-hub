@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { Suspense } from 'react';
 import { Avatar } from '@/components/Avatar';
+import { channelPath } from '@/components/channelPath';
 import { GridPreview } from '@/components/GridPreview';
 import { IconTelegram } from '@/components/icons';
 import { monthYear } from '@/components/ProfileView';
@@ -71,13 +72,9 @@ async function Channels({ params }: { params: Promise<{ handle: string }> }) {
                 <IconTelegram size={18} />
               </span>
               <div className="cc-names">
-                {c.handle ? (
-                  <a href={`https://t.me/${c.handle}`} target="_blank" rel="noreferrer" className="cc-title">
-                    {c.title}
-                  </a>
-                ) : (
-                  <span className="cc-title">{c.title}</span>
-                )}
+                <Link href={channelPath(c)} className="cc-title">
+                  {c.title}
+                </Link>
                 <span className="faint small">{c.handle ? `t.me/${c.handle}` : 'Private channel'}</span>
               </div>
               <StarButton channelId={c.id} starred={c.starredByViewer} count={c.stars} signedIn={!!viewer} disabled={p.isOwner} />

@@ -151,7 +151,7 @@ export function UnsupportedMetricsNote({ capabilities }: { capabilities: Provide
   );
 }
 
-function RecentPosts({ posts, capabilities, medals }: { posts: Post[]; capabilities: ProviderCapabilities; medals: PostMedalRule[] }) {
+export function RecentPosts({ posts, capabilities, medals }: { posts: Post[]; capabilities: ProviderCapabilities; medals: PostMedalRule[] }) {
   return (
     <section className="panel dash-wide" aria-labelledby="posts-title">
       <div className="panel-head">

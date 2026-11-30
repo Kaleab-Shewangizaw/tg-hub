@@ -1,0 +1,174 @@
+/* ─── Channel page (like a GitHub repository) ────────────────────────────── */
+
+.main:has(.repo),
+.shell:has(.repo) .topbar-inner {
+  max-width: 1240px;
+}
+.repo {
+  display: grid;
+  gap: 24px;
+  min-width: 0;
+}
+.repo-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px 20px;
+  padding-bottom: 18px;
+  border-bottom: 1px solid var(--line);
+}
+.repo-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.repo-icon {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: var(--radius-sm);
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+  flex: none;
+}
+.repo-title h1 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px;
+  font-size: 22px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.repo-owner {
+  color: var(--accent-ink);
+}
+.repo-owner:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.repo-slash {
+  color: var(--ink-3);
+}
+.repo-name {
+  font-weight: 650;
+}
+.repo-vis {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.repo-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.repo-layout {
+  display: grid;
+  gap: 24px;
+  align-items: start;
+  min-width: 0;
+}
+@media (min-width: 1000px) {
+  .repo-layout {
+    grid-template-columns: minmax(0, 1fr) 280px;
+    gap: 32px;
+  }
+  .repo-side {
+    position: sticky;
+    top: 88px;
+  }
+}
+.repo-main {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+.repo-side {
+  display: grid;
+  gap: 22px;
+  align-content: start;
+}
+.repo-side > section + section {
+  padding-top: 18px;
+  border-top: 1px solid var(--line);
+}
+.repo-about,
+.repo-people {
+  display: grid;
+  gap: 12px;
+}
+.repo-side-title {
+  font-size: 15px;
+  font-weight: 600;
+}
+.repo-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 550;
+  color: var(--accent-ink);
+  overflow-wrap: anywhere;
+}
+.repo-link:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.repo-facts {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+  font-size: 13.5px;
+  color: var(--ink-2);
+}
+.repo-facts li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.repo-facts svg {
+  color: var(--ink-3);
+  flex: none;
+}
+.repo-facts strong {
+  color: var(--ink);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.repo-people-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+}
+.repo-person {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.repo-person > span {
+  display: grid;
+  min-width: 0;
+  font-size: 14px;
+}
+.repo-person strong {
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.repo-person:hover strong {
+  color: var(--accent-ink);
+}

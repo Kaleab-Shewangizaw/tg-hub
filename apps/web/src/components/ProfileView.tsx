@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { formatShortDate } from '@emberly/core';
 import type { PublicProfile } from '@/server/profile';
 import { ActivityGrid } from './ActivityGrid';
+import { channelPath } from './channelPath';
 import { SocialIcon } from './SocialIcon';
 import { PLATFORM_NAME, platformOf, socialLabel } from './socials';
 import { Avatar } from './Avatar';
@@ -140,13 +141,9 @@ export function ProfileView({ p, signedIn }: { p: PublicProfile; signedIn: boole
                     <IconTelegram size={16} />
                   </span>
                   <div className="pchannel-text">
-                    {c.handle ? (
-                      <a href={`https://t.me/${c.handle}`} target="_blank" rel="noreferrer" className="pchannel-title">
-                        {c.title}
-                      </a>
-                    ) : (
-                      <span className="pchannel-title">{c.title}</span>
-                    )}
+                    <Link href={channelPath(c)} className="pchannel-title">
+                      {c.title}
+                    </Link>
                     <span className="faint small">
                       {c.handle ? `@${c.handle}` : 'Private channel'}
                       {c.memberCount != null ? ` · ${plural(c.memberCount, 'subscriber')}` : ''} · since {monthYear(c.since)}

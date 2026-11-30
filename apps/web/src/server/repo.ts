@@ -290,6 +290,23 @@ export function listPostsForUser(userId: string): Post[] {
 }
 
 /** Insert or update a post. Returns true when it was new. */
+export function listPostsForChannel(channelId: string): Post[] {
+  return (
+    getDb()
+      .prepare(`SELECT p.*, c.platform FROM posts p JOIN channels c ON c.id = p.channel_id WHERE c.id = ? ORDER BY p.published_at`)
+      .all(channelId) as Row[]
+  ).map(toPost);
+}
+
+/** A channel by its public @handle (any case) or its Tally id, as used in /c/<ref> links. */
+export function findChannelByRef(ref: string): ChannelRecord | null {
+  const clean = ref.replace(/^@/, '');
+  const r = getDb().prepare('SELECT * FROM channels WHERE id = ? OR (handle IS NOT NULL AND handle = ? COLLATE NOCASE) ORDER BY id = ? DESC LIMIT 1').get(clean, clean, clean) as
+    | Row
+    | undefined;
+  return r ? toChannel(r) : null;
+}
+
 export function upsertPost(channelId: string, post: NormalizedPost, source: DataSource): boolean {
   const db = getDb();
   const existing = db.prepare('SELECT id, metrics_json FROM posts WHERE channel_id = ? AND external_id = ?').get(channelId, post.externalId) as Row | undefined;
