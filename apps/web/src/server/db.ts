@@ -200,6 +200,11 @@ const MIGRATIONS: Migration[] = [
   `,
   // 5: profile pictures (a /media URL).
   `ALTER TABLE users ADD COLUMN avatar_url TEXT;`,
+  // 6: profile links, like GitHub: a website and up to four social accounts.
+  `
+  ALTER TABLE users ADD COLUMN website TEXT;
+  ALTER TABLE users ADD COLUMN socials_json TEXT NOT NULL DEFAULT '[]';
+  `,
 ];
 
 function migrate(db: DatabaseSync) {

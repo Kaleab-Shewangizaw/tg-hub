@@ -226,3 +226,51 @@ export const IconCamera = (p: P) => (
     <circle cx="12" cy="12.5" r="3.25" />
   </Svg>
 );
+export const IconGlobe = (p: P) => (
+  <Svg {...p}>
+    <circle cx="12" cy="12" r="8.5" />
+    <path d="M3.5 12h17M12 3.5c2.5 2.6 3.5 5.4 3.5 8.5s-1 5.9-3.5 8.5c-2.5-2.6-3.5-5.4-3.5-8.5s1-5.9 3.5-8.5Z" />
+  </Svg>
+);
+/** Simple line marks for social platforms, drawn in the same style as the other icons. */
+export const IconSocialX = (p: P) => (
+  <Svg {...p}>
+    <path d="M5 4.5h4l10 15h-4Z" />
+    <path d="M19 4.5 13.4 11M10.6 13 5 19.5" />
+  </Svg>
+);
+export const IconInstagram = (p: P) => (
+  <Svg {...p}>
+    <rect x="4" y="4" width="16" height="16" rx="4.5" />
+    <circle cx="12" cy="12" r="3.5" />
+    <path d="M16.6 7.4h.01" />
+  </Svg>
+);
+export const IconYouTube = (p: P) => (
+  <Svg {...p}>
+    <rect x="3" y="6" width="18" height="12" rx="3.5" />
+    <path d="m10.5 9.5 4 2.5-4 2.5Z" />
+  </Svg>
+);
+export const IconLinkedIn = (p: P) => (
+  <Svg {...p}>
+    <rect x="4" y="4" width="16" height="16" rx="2.5" />
+    <path d="M8.5 10.5v5M8.5 7.8v.01M12 15.5v-5M12 13c0-1.5 1-2.5 2.2-2.5s1.8.8 1.8 2.3v2.7" />
+  </Svg>
+);
+export const IconGitHub = (p: P) => (
+  <Svg {...p}>
+    <path d="M9 19c-4 1.3-4-2-5.5-2.5M14.5 21v-3.2c0-1 .1-1.4-.5-2 2.8-.3 5.5-1.4 5.5-6a4.7 4.7 0 0 0-1.3-3.2 4.3 4.3 0 0 0-.1-3.2s-1-.3-3.4 1.3a11.6 11.6 0 0 0-6 0C6.3 3.1 5.3 3.4 5.3 3.4a4.3 4.3 0 0 0-.1 3.2A4.7 4.7 0 0 0 3.9 9.8c0 4.6 2.7 5.7 5.5 6-.6.6-.6 1.2-.5 2V21" />
+  </Svg>
+);
+export const IconTikTok = (p: P) => (
+  <Svg {...p}>
+    <path d="M14 4v10.5a3.5 3.5 0 1 1-3.5-3.5" />
+    <path d="M14 4c.4 2.6 2.2 4.3 5 4.5" />
+  </Svg>
+);
+export const IconFacebook = (p: P) => (
+  <Svg {...p}>
+    <path d="M14.5 21v-7.5h2.7l.4-3.2h-3.1V8.4c0-.9.3-1.6 1.6-1.6h1.6V4a21 21 0 0 0-2.4-.1c-2.4 0-4 1.5-4 4.1v2.3H8.6v3.2h2.7V21" />
+  </Svg>
+);

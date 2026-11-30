@@ -27,6 +27,9 @@ export interface UserRecord {
   notifyMedals: boolean;
   /** Uploaded profile picture (/media URL), or null for the initial. */
   avatarUrl: string | null;
+  /** Profile links: a website and up to four social account URLs. */
+  website: string | null;
+  socials: string[];
 }
 
 export type UserRole = 'user' | 'admin';
@@ -47,6 +50,15 @@ export function defaultSettings(timeZone: string): UserSettings {
 
 // ─── Users & sessions ────────────────────────────────────────────────────────
 
+function parseList(v: unknown): string[] {
+  try {
+    const a = JSON.parse(String(v ?? '[]')) as unknown;
+    return Array.isArray(a) ? a.filter((x): x is string => typeof x === 'string') : [];
+  } catch {
+    return [];
+  }
+}
+
 function toUser(r: Row): UserRecord {
   return {
     id: String(r.id),
@@ -64,6 +76,8 @@ function toUser(r: Row): UserRecord {
     lastSeenAt: str(r.last_seen_at),
     notifyMedals: r.notify_medals == null ? true : Number(r.notify_medals) === 1,
     avatarUrl: str(r.avatar_url),
+    website: str(r.website),
+    socials: parseList(r.socials_json),
   };
 }
 
@@ -417,12 +431,15 @@ export function getUserByHandle(handle: string): UserRecord | null {
 }
 
 /** Returns false when the handle is already taken. */
-export function updateProfile(userId: string, input: { name: string; handle: string; bio: string | null; profilePublic: boolean }): boolean {
+export function updateProfile(
+  userId: string,
+  input: { name: string; handle: string; bio: string | null; profilePublic: boolean; website: string | null; socials: string[] },
+): boolean {
   if (handleTaken(input.handle, userId)) return false;
   try {
     getDb()
-      .prepare('UPDATE users SET name = ?, handle = ?, bio = ?, profile_public = ? WHERE id = ?')
-      .run(input.name, input.handle, input.bio, input.profilePublic ? 1 : 0, userId);
+      .prepare('UPDATE users SET name = ?, handle = ?, bio = ?, profile_public = ?, website = ?, socials_json = ? WHERE id = ?')
+      .run(input.name, input.handle, input.bio, input.profilePublic ? 1 : 0, input.website, JSON.stringify(input.socials), userId);
   } catch (e) {
     if (e instanceof Error && /UNIQUE/.test(e.message)) return false;
     throw e;

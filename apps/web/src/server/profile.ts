@@ -26,6 +26,8 @@ export interface PublicProfile {
   id: string;
   name: string;
   avatarUrl: string | null;
+  website: string | null;
+  socials: string[];
   handle: string;
   bio: string | null;
   joinedAt: string;
@@ -78,6 +80,8 @@ export function loadPublicProfile(handle: string, viewer: repo.UserRecord | null
     id: owner.id,
     name: owner.name,
     avatarUrl: owner.avatarUrl,
+    website: owner.website,
+    socials: owner.socials,
     handle: owner.handle,
     bio: owner.bio,
     joinedAt: owner.createdAt,

@@ -3624,3 +3624,31 @@ input[type='file'].input {
   opacity: 0.6;
   pointer-events: none;
 }
+
+/* ─── Profile links ──────────────────────────────────────────────────────── */
+
+.social-fields {
+  display: grid;
+  gap: 8px;
+}
+.social-input {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+.social-input > svg {
+  position: absolute;
+  left: 11px;
+  color: var(--ink-3);
+  pointer-events: none;
+}
+.social-input .input {
+  width: 100%;
+  padding-left: 34px;
+}
+.profile-link {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

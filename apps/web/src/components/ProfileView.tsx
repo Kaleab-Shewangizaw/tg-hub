@@ -2,6 +2,8 @@ import Link from 'next/link';
 import { formatShortDate } from '@emberly/core';
 import type { PublicProfile } from '@/server/profile';
 import { ActivityGrid } from './ActivityGrid';
+import { SocialIcon } from './SocialIcon';
+import { PLATFORM_NAME, platformOf, socialLabel } from './socials';
 import { Avatar } from './Avatar';
 import { IconCalendar, IconFlame, IconLock, IconStar, IconTelegram, IconUsers } from './icons';
 import { MedalArt } from './MedalArt';
@@ -58,6 +60,25 @@ export function ProfileView({ p, signedIn }: { p: PublicProfile; signedIn: boole
           <li>
             <IconCalendar size={15} /> <span>Joined Tally {joined}</span>
           </li>
+          {p.website ? (
+            <li>
+              <SocialIcon platform="website" />
+              <a href={p.website} target="_blank" rel="me nofollow noopener noreferrer" className="profile-link">
+                {socialLabel(p.website)}
+              </a>
+            </li>
+          ) : null}
+          {p.socials.map((url) => {
+            const platform = platformOf(url);
+            return (
+              <li key={url}>
+                <SocialIcon platform={platform} />
+                <a href={url} target="_blank" rel="me nofollow noopener noreferrer" className="profile-link" aria-label={`${PLATFORM_NAME[platform]}: ${socialLabel(url)}`}>
+                  {socialLabel(url)}
+                </a>
+              </li>
+            );
+          })}
         </ul>
       </aside>
 

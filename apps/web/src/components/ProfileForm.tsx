@@ -4,10 +4,12 @@ import Link from 'next/link';
 import { useActionState, useRef, useState } from 'react';
 import { avatarAction, saveProfileAction, type AvatarFormState, type ProfileFormState } from '@/app/actions/social';
 import { Avatar } from './Avatar';
+import { SocialIcon } from './SocialIcon';
+import { MAX_SOCIALS, normalizeUrl, PLATFORM_NAME, platformOf } from './socials';
 import { IconCamera } from './icons';
 
 interface Props {
-  initial: { name: string; handle: string; bio: string | null; profilePublic: boolean; avatarUrl: string | null };
+  initial: { name: string; handle: string; bio: string | null; profilePublic: boolean; avatarUrl: string | null; website: string | null; socials: string[] };
 }
 
 export function ProfileForm({ initial }: Props) {
@@ -16,6 +18,8 @@ export function ProfileForm({ initial }: Props) {
   const [handle, setHandle] = useState(initial.handle);
   const [bio, setBio] = useState(initial.bio ?? '');
   const [isPublic, setIsPublic] = useState(initial.profilePublic);
+  const [website, setWebsite] = useState(initial.website ?? '');
+  const [socials, setSocials] = useState(() => Array.from({ length: MAX_SOCIALS }, (_, i) => initial.socials[i] ?? ''));
   const fe = state.fieldErrors ?? {};
 
   return (
@@ -92,6 +96,64 @@ export function ProfileForm({ initial }: Props) {
         </div>
         <div className="set-row">
           <div className="set-row-text">
+            <label htmlFor="p-website">Website</label>
+          </div>
+          <div className="set-field">
+            <div className="social-input">
+              <SocialIcon platform="website" />
+              <input
+                id="p-website"
+                name="website"
+                className="input"
+                value={website}
+                onChange={(e) => setWebsite(e.target.value)}
+                placeholder="example.com"
+                inputMode="url"
+                autoCapitalize="none"
+                spellCheck={false}
+                maxLength={200}
+                aria-invalid={fe.website ? true : undefined}
+              />
+            </div>
+            {fe.website ? <span className="err">{fe.website}</span> : null}
+          </div>
+        </div>
+        <div className="set-row">
+          <div className="set-row-text">
+            <span className="set-label" id="p-socials">
+              Social accounts
+            </span>
+            <span className="hint">Up to {MAX_SOCIALS} links, shown on your profile.</span>
+          </div>
+          <div className="set-field social-fields" role="group" aria-labelledby="p-socials">
+            {socials.map((v, i) => {
+              const platform = guessPlatform(v);
+              return (
+                <div key={i}>
+                  <div className="social-input">
+                    <SocialIcon platform={platform} />
+                    <input
+                      name={`social${i}`}
+                      className="input"
+                      value={v}
+                      onChange={(e) => setSocials((s) => s.map((x, j) => (j === i ? e.target.value : x)))}
+                      placeholder={i === 0 ? 'https://t.me/yourchannel' : 'Link to social profile'}
+                      inputMode="url"
+                      autoCapitalize="none"
+                      spellCheck={false}
+                      maxLength={200}
+                      aria-label={`Social account ${i + 1}${platform !== 'link' && v ? ` (${PLATFORM_NAME[platform]})` : ''}`}
+                      aria-invalid={fe[`social${i}`] ? true : undefined}
+                    />
+                  </div>
+                  {fe[`social${i}`] ? <span className="err">{fe[`social${i}`]}</span> : null}
+                </div>
+              );
+            })}
+          </div>
+        </div>
+        <div className="set-row">
+          <div className="set-row-text">
             <label htmlFor="p-public">Public profile</label>
             <span className="hint">When off, only you can see your profile and nobody new can follow you.</span>
           </div>
@@ -159,4 +221,11 @@ function AvatarForm({ name, handle, avatarUrl }: { name: string; handle: string;
       </div>
     </form>
   );
+}
+
+/** Icon for a link as it's typed; a generic link until it parses. */
+function guessPlatform(value: string) {
+  if (!value.trim()) return 'link' as const;
+  const r = normalizeUrl(value);
+  return 'url' in r ? platformOf(r.url) : ('link' as const);
 }

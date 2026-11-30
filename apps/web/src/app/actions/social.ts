@@ -6,6 +6,7 @@ import { validateHandle } from '@/server/handles';
 import { checkMedalsSafely } from '@/server/notify';
 import * as repo from '@/server/repo';
 import { deleteImage, saveImage } from '@/server/uploads';
+import { MAX_SOCIALS, normalizeUrl } from '@/components/socials';
 
 /** Follow or unfollow a public creator. Form fields: handle, intent=follow|unfollow. */
 export async function followAction(fd: FormData) {
@@ -36,7 +37,7 @@ export async function starAction(fd: FormData) {
 export interface ProfileFormState {
   ok: boolean;
   error: string | null;
-  fieldErrors?: Partial<Record<'name' | 'handle' | 'bio', string>>;
+  fieldErrors?: Partial<Record<'name' | 'handle' | 'bio' | 'website' | `social${number}`, string>>;
 }
 
 export async function saveProfileAction(_prev: ProfileFormState, fd: FormData): Promise<ProfileFormState> {
@@ -54,9 +55,25 @@ export async function saveProfileAction(_prev: ProfileFormState, fd: FormData): 
   const handleError = validateHandle(handle);
   if (handleError) fieldErrors.handle = handleError;
   if (bio.length > 160) fieldErrors.bio = 'Keep it to 160 characters.';
+
+  let website: string | null = null;
+  const rawWebsite = String(fd.get('website') ?? '').trim();
+  if (rawWebsite) {
+    const r = normalizeUrl(rawWebsite);
+    if ('error' in r) fieldErrors.website = r.error;
+    else website = r.url;
+  }
+  const socials: string[] = [];
+  for (let i = 0; i < MAX_SOCIALS; i++) {
+    const raw = String(fd.get(`social${i}`) ?? '').trim();
+    if (!raw) continue;
+    const r = normalizeUrl(raw);
+    if ('error' in r) fieldErrors[`social${i}`] = r.error;
+    else if (!socials.includes(r.url)) socials.push(r.url);
+  }
   if (Object.keys(fieldErrors).length) return { ok: false, error: null, fieldErrors };
 
-  if (!repo.updateProfile(user.id, { name, handle, bio: bio || null, profilePublic })) {
+  if (!repo.updateProfile(user.id, { name, handle, bio: bio || null, profilePublic, website, socials })) {
     return { ok: false, error: null, fieldErrors: { handle: 'That handle is taken. Try another.' } };
   }
   refresh();
