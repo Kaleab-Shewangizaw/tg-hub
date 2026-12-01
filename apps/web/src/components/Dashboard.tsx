@@ -1,7 +1,6 @@
 import { formatShortDate, type Channel, type DashboardModel, type MetricKey, type Post, type ProviderCapabilities } from '@emberly/core';
 import { ActivityGrid } from './ActivityGrid';
 import { IconFlame, IconHeart, IconInfo, IconLeaf, IconPause } from './icons';
-import { ActivityOverview } from './ActivityOverview';
 import { ForwardedFrom } from './ForwardedFrom';
 import { PostButton } from './PostDialog';
 import { PostStats } from './PostStats';
@@ -36,19 +35,9 @@ export function DashboardView({ model, capabilities, basePath, onYear }: Dashboa
           <p className="panel-sub">{activitySummary(model)}</p>
         </div>
         <div className="ag-with-years">
-          <ActivityGrid key={model.grid.range.start} grid={model.grid} dayPosts={model.dayPosts} weekGoals={model.weekGoals} today={model.today} />
+          <ActivityGrid key={model.grid.range.start} grid={model.grid} dayPosts={model.dayPosts} weekGoals={model.weekGoals} today={model.today} overview={model.overview} />
           <YearList years={model.years} active={model.grid.year} href={basePath ?? undefined} onSelect={onYear} />
         </div>
-      </section>
-
-      <section className="panel dash-wide" aria-labelledby="overview-title">
-        <div className="panel-head">
-          <h2 className="panel-title" id="overview-title">
-            Activity overview
-          </h2>
-          <p className="panel-sub">{model.grid.year ? `In ${model.grid.year}` : 'In the last year'}</p>
-        </div>
-        <ActivityOverview overview={model.overview} />
       </section>
 
       <RecentPosts posts={model.recentPosts} capabilities={capabilities} />

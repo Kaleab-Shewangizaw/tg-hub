@@ -1,7 +1,8 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { formatLongDate, WEEKDAY_SHORT, type ActivityGrid as Grid, type DayPost, type GridCell, type PeriodStatus } from '@emberly/core';
+import { formatLongDate, WEEKDAY_SHORT, type ActivityGrid as Grid, type ActivityOverview as Overview, type DayPost, type GridCell, type PeriodStatus } from '@emberly/core';
+import { ActivityOverview } from './ActivityOverview';
 import { ForwardedFrom } from './ForwardedFrom';
 import { PostButton } from './PostDialog';
 import { PostStats } from './PostStats';
@@ -21,6 +22,8 @@ interface Props {
   dayPosts: Record<string, DayPost[]>;
   weekGoals: Record<string, { status: PeriodStatus; posted: number; target: number }> | null;
   today: string;
+  /** The mix of posts, drawn right under the grid like GitHub's activity overview. */
+  overview?: Overview;
 }
 
 const dayName = (iso: string, opts: Intl.DateTimeFormatOptions) => new Date(`${iso}T12:00:00Z`).toLocaleDateString('en-US', { timeZone: 'UTC', ...opts });
@@ -47,7 +50,7 @@ function initialPosition(grid: Grid, today: string): { r: number; c: number } {
   return { r: 0, c: cols - 1 };
 }
 
-export function ActivityGrid({ grid, dayPosts, weekGoals, today }: Props) {
+export function ActivityGrid({ grid, dayPosts, weekGoals, today, overview }: Props) {
   const cols = grid.weeks.length;
   const initial = initialPosition(grid, today);
 
@@ -185,6 +188,13 @@ export function ActivityGrid({ grid, dayPosts, weekGoals, today }: Props) {
           <span className="ag-cell" data-state="paused" aria-hidden /> <span>Break</span>
         </div>
       </div>
+
+      {overview ? (
+        <div className="ov-inline">
+          <h3 className="ov-title">Activity overview</h3>
+          <ActivityOverview overview={overview} />
+        </div>
+      ) : null}
 
       <DayDetail cell={selected} posts={dayPosts[selected.date] ?? []} />
     </div>

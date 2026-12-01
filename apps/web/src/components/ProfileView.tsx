@@ -10,7 +10,6 @@ import { PLATFORM_NAME, platformOf, socialLabel } from './socials';
 import { Avatar } from './Avatar';
 import { IconCalendar, IconFlame, IconLock, IconStar, IconTelegram, IconUsers } from './icons';
 import { FollowButton, StarButton } from './SocialButtons';
-import { ActivityOverview } from './ActivityOverview';
 import { YearList } from './YearList';
 
 export const monthYear = (iso: string) => new Date(iso).toLocaleDateString('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' });
@@ -201,12 +200,8 @@ export function ProfileView({ p, signedIn }: { p: PublicProfile; signedIn: boole
             <span className="panel-sub">Tracking since {formatShortDate(d.trackingStart)}</span>
           </div>
           <div className="ag-with-years">
-            <ActivityGrid key={d.grid.range.start} grid={d.grid} dayPosts={d.dayPosts} weekGoals={d.weekGoals} today={d.today} />
+            <ActivityGrid key={d.grid.range.start} grid={d.grid} dayPosts={d.dayPosts} weekGoals={d.weekGoals} today={d.today} overview={d.overview} />
             <YearList years={d.years} active={d.grid.year} href={`/u/${p.handle}`} />
-          </div>
-          <div className="ov-inline">
-            <h3 className="ov-title">Activity overview</h3>
-            <ActivityOverview overview={d.overview} />
           </div>
         </section>
         )}
