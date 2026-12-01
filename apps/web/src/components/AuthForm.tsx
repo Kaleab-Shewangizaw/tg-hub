@@ -4,7 +4,6 @@ import Link from 'next/link';
 import { useActionState, useState, useSyncExternalStore } from 'react';
 import type { AuthFormState } from '@/app/actions/auth';
 import { Logo } from '@/components/icons';
-import { MadeBy } from '@/components/MadeBy';
 import { TelegramSignIn } from '@/components/TelegramSignIn';
 import { ThemeToggle } from '@/components/ThemeToggle';
 
@@ -165,7 +164,6 @@ export function AuthForm({ mode, action }: Props) {
           <span className="auth-foot-links">
             Not affiliated with Telegram. <Link href="/privacy">Privacy</Link> <Link href="/terms">Terms</Link>
           </span>
-          <MadeBy />
         </footer>
       </div>
 

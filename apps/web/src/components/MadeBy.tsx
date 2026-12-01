@@ -1,9 +1,10 @@
 /**
  * Credit to the person who built Tally: the Kal_X mark (three blades, one in
- * ember) and a link to their site. Used in page footers.
+ * ember) and a link to their site. Shown on the landing page, in Settings,
+ * and on the privacy and terms pages.
  */
 
-export const CREATOR = { name: 'Kaleab Shewangizaw', url: 'https://kal-x.vercel.app' };
+export const CREATOR = { name: 'Kaleab [Kal_X]', url: 'https://kal-x.vercel.app' };
 
 const BLADE = 'M50,14 A36,36 0 0 1 86,50 C78,34 66,24 50,14 Z';
 

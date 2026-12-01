@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { Suspense } from 'react';
 import { runRemindersNowAction } from '@/app/actions/channels';
+import { MadeBy } from '@/components/MadeBy';
 import { MedalMessagesToggle } from '@/components/NotifyToggle';
 import { ProfileForm } from '@/components/ProfileForm';
 import { SettingsForm } from '@/components/SettingsForm';
@@ -121,7 +122,19 @@ async function Settings() {
               <span aria-hidden>→</span>
             </Link>
           </li>
+          <li>
+            <Link href="/privacy">
+              <span>
+                <strong>Privacy and terms</strong>
+                <span className="small muted">What Tally stores, what’s public, and the rules.</span>
+              </span>
+              <span aria-hidden>→</span>
+            </Link>
+          </li>
         </ul>
+        <p className="set-credit">
+          <MadeBy />
+        </p>
       </section>
     </div>
   );

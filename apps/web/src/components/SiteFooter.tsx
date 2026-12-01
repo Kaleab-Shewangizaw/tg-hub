@@ -1,5 +1,4 @@
 import Link from 'next/link';
-import { MadeBy } from './MadeBy';
 
 /** The footer under every page of the app and the public pages. */
 export function SiteFooter() {
@@ -10,7 +9,6 @@ export function SiteFooter() {
         <Link href="/privacy">Privacy</Link>
         <Link href="/terms">Terms</Link>
       </span>
-      <MadeBy />
     </footer>
   );
 }

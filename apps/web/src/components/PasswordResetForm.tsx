@@ -4,7 +4,6 @@ import Link from 'next/link';
 import { useActionState, useState } from 'react';
 import { passwordResetAction, type ResetFormState } from '@/app/actions/passwordReset';
 import { IconTelegram, Logo } from './icons';
-import { MadeBy } from './MadeBy';
 import { ThemeToggle } from './ThemeToggle';
 
 const MIN_PASSWORD = 10;
@@ -140,7 +139,6 @@ export function PasswordResetForm() {
           <span className="auth-foot-links">
             Not affiliated with Telegram. <Link href="/privacy">Privacy</Link> <Link href="/terms">Terms</Link>
           </span>
-          <MadeBy />
         </footer>
       </div>
     </div>

@@ -438,3 +438,16 @@
   padding-top: 20px;
   border-top: 1px solid var(--line);
 }
+
+.set-credit {
+  margin: 18px 0 0;
+}
+.legal-credit {
+  display: flex;
+  padding-top: 20px;
+  border-top: 1px solid var(--line);
+}
+.legal-credit + .legal-foot {
+  padding-top: 0;
+  border-top: 0;
+}

@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { CREATOR } from './MadeBy';
+import { CREATOR, MadeBy } from './MadeBy';
 
 export interface LegalSection {
   id: string;
@@ -47,6 +47,9 @@ export function LegalPage({ title, updated, summary, sections, other }: { title:
               {s.body}
             </section>
           ))}
+          <div className="legal-credit">
+            <MadeBy />
+          </div>
           <p className="legal-foot">
             Questions? Reach {CREATOR.name}, who runs Tally, through{' '}
             <a href={CREATOR.url} target="_blank" rel="noopener">
