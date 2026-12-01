@@ -451,3 +451,70 @@
   padding-top: 0;
   border-top: 0;
 }
+
+/* ─── Channels you help run (contributor channels) ───────────────────────── */
+
+.helping {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 12px;
+}
+.helping-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 12px 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+.helping-row:first-child {
+  padding-top: 0;
+  border-top: 0;
+}
+.helping-main {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+.helping-main p {
+  margin: 0;
+}
+.helping-main a {
+  color: inherit;
+}
+.helping-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+}
+.helping-title a {
+  text-decoration: none;
+}
+.helping-title a:hover {
+  text-decoration: underline;
+}
+.helping-stats {
+  margin-top: 8px !important;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+@media (max-width: 560px) {
+  .helping-row {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+  .helping-open {
+    grid-column: 1 / -1;
+  }
+  .helping-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .helping-stats div:nth-child(3) {
+    border-left: 0;
+  }
+  .helping-stats div:nth-child(n + 3) {
+    border-top: 1px solid var(--line);
+  }
+}

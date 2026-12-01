@@ -21,6 +21,7 @@ import { checkMedalsSafely } from './notify';
 import { botReply, handleBotCallback, type BotMessage } from './botCommands';
 import { telegramBotUsername, telegramProvider } from './platforms';
 import { handleTelegramLoginUpdate } from './telegramLogin';
+import { refreshChannelAdmins } from './contributors';
 import * as repo from './repo';
 
 /** Telegram-specific application services: linking, verifying, importing, simulating. */
@@ -117,15 +118,49 @@ export async function verifyTelegramChannel(user: repo.UserRecord, channelRef: s
   const result = await provider.verifyChannel({ channelRef: channelRef.trim(), ownerExternalUserId: user.telegramUserId });
   if (result.channel && (result.ok || result.status !== 'pending')) {
     const existing = repo.findChannel('telegram', result.channel.externalId);
-    if (existing?.userId && existing.userId !== user.id) {
-      return { ok: false, status: 'pending', checks: [...result.checks, { label: 'Channel is not connected to another Tally account', passed: false, help: 'Ask the person who connected it to disconnect it first.' }] };
-    }
+    if (existing?.userId && existing.userId !== user.id) return joinAsContributor(user, existing, result);
     if (result.ok) {
       const saved = repo.upsertChannel({ platform: 'telegram', ...result.channel, status: 'active', statusDetail: null, source: 'live', userId: user.id });
       fetchHistoryOnce(saved.id);
     }
   }
   return result;
+}
+
+/**
+ * Someone else already connected this channel. It stays on their account, but
+ * a Telegram admin of the channel joins it as a contributor: it shows on their
+ * Channels page with its stats, and they can edit its README. Contributors come
+ * from the channel's admin list on Telegram, so nobody can join a channel they
+ * don't help run, and removing someone as admin on Telegram removes them here.
+ */
+async function joinAsContributor(user: repo.UserRecord, channel: repo.ChannelRecord, result: ChannelVerification): Promise<ChannelVerification> {
+  const owner = channel.userId ? repo.getUser(channel.userId) : null;
+  const ownedBy = owner ? `${owner.name} (@${owner.handle})` : 'another Tally account';
+  if (!result.ok) {
+    return {
+      ...result,
+      ok: false,
+      checks: [...result.checks, { label: `Join as a contributor`, passed: false, help: `${ownedBy} already connected this channel. Its Telegram admins can join it as contributors once the checks above pass.` }],
+    };
+  }
+  try {
+    await refreshChannelAdmins(channel);
+  } catch (e) {
+    console.error('[contributors] could not read admins', channel.id, e);
+  }
+  const joined = repo.isChannelAdmin(channel.id, user.id);
+  return {
+    ...result,
+    ok: joined,
+    status: joined ? 'active' : 'pending',
+    checks: [
+      ...result.checks,
+      joined
+        ? { label: `You’re a contributor. ${ownedBy} owns it, and you can see its stats under “Channels you help run”.`, passed: true }
+        : { label: 'Join as a contributor', passed: false, help: 'Telegram didn’t list you as an admin of this channel yet. Try again in a minute.' },
+    ],
+  };
 }
 
 export function importTelegramExport(user: repo.UserRecord, json: unknown): { channelTitle: string; added: number; updated: number; skipped: number } {

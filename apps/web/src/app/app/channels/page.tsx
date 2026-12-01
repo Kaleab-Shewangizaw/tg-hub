@@ -1,9 +1,11 @@
 import type { Metadata } from 'next';
+import Link from 'next/link';
 import { Suspense } from 'react';
 import { simulateAddChannelAction, simulatePostAction, simulateReactionsAction, unlinkTelegramAction } from '@/app/actions/channels';
 import { ImportForm, LinkTelegram, RemoveChannelButton, VerifyChannelForm } from '@/components/ChannelForms';
 import { ChannelHistory } from '@/components/ChannelHistory';
 import { ChannelStatusChip, SourceChip } from '@/components/ChannelStatus';
+import { channelPath } from '@/components/channelPath';
 import { IconCheck, IconHeart, IconX } from '@/components/icons';
 import { PanelSkeleton } from '@/components/Skeletons';
 import { isAdmin, requireUser } from '@/server/auth';
@@ -34,6 +36,7 @@ async function Channels() {
   const user = await requireUser();
   const mode = telegramMode();
   const channels = repo.listChannels(user.id);
+  const helping = repo.listContributedChannels(user.id);
   const bot = mode === 'live' ? await telegramBotUsername() : 'tally_bot';
   const botName = `@${bot ?? 'tally_bot'}`;
   const linked = !!user.telegramUserId;
@@ -179,6 +182,63 @@ async function Channels() {
               </div>
             </article>
           ))}
+
+          {helping.length > 0 ? (
+            <section className="panel" aria-labelledby="helping-h">
+              <div className="panel-head">
+                <div>
+                  <h2 id="helping-h" className="panel-title">
+                    Channels you help run <span className="panel-count mono">{helping.length}</span>
+                  </h2>
+                  <p className="panel-sub">Connected by someone else. You’re a Telegram admin there, so you’re a contributor: you can see the stats and edit the README.</p>
+                </div>
+              </div>
+              <ul className="helping">
+                {helping.map((h) => (
+                  <li key={h.channel.id} className="helping-row">
+                    <span className="avatar">{h.channel.title.trim()[0]?.toUpperCase()}</span>
+                    <div className="helping-main">
+                      <p className="helping-title">
+                        <Link href={channelPath(h.channel)}>{h.channel.title}</Link>
+                        <span className="chip">{h.role === 'creator' ? 'Telegram owner' : 'Contributor'}</span>
+                      </p>
+                      <p className="faint small">
+                        {h.channel.handle ? `@${h.channel.handle} · ` : ''}
+                        {h.owner ? (
+                          <>
+                            connected by <Link href={`/u/${h.owner.handle}`}>{h.owner.name}</Link>
+                          </>
+                        ) : (
+                          'connected by another account'
+                        )}
+                      </p>
+                      <dl className="ch-stats helping-stats">
+                        <div>
+                          <dt>Posts</dt>
+                          <dd>{h.posts.toLocaleString('en-US')}</dd>
+                        </div>
+                        <div>
+                          <dt>Reactions</dt>
+                          <dd>{h.reactions.toLocaleString('en-US')}</dd>
+                        </div>
+                        <div>
+                          <dt>Subscribers</dt>
+                          <dd>{h.channel.memberCount != null ? h.channel.memberCount.toLocaleString('en-US') : '—'}</dd>
+                        </div>
+                        <div>
+                          <dt>Last post</dt>
+                          <dd>{ago(h.lastPostAt)}</dd>
+                        </div>
+                      </dl>
+                    </div>
+                    <Link href={channelPath(h.channel)} className="btn btn-ghost btn-sm helping-open">
+                      View stats →
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ) : null}
 
           {connected ? (
             <details className="panel disclosure">

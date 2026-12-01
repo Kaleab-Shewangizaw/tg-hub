@@ -1070,6 +1070,41 @@ export function isChannelAdmin(channelId: string, userId: string): boolean {
     .prepare('SELECT 1 FROM channel_admins a JOIN users u ON u.telegram_user_id = a.telegram_user_id WHERE a.channel_id = ? AND u.id = ?')
     .get(channelId, userId);
 }
+export interface ContributedChannel {
+  channel: ChannelRecord;
+  role: ChannelAdminRole;
+  owner: { name: string; handle: string } | null;
+  posts: number;
+  reactions: number;
+  lastPostAt: string | null;
+}
+
+/** Channels someone else connected that this person helps run on Telegram (their contributor channels). */
+export function listContributedChannels(userId: string): ContributedChannel[] {
+  const rows = getDb()
+    .prepare(
+      `SELECT c.*, a.role AS admin_role, o.name AS owner_name, o.handle AS owner_handle,
+              (SELECT COUNT(*) FROM posts p WHERE p.channel_id = c.id) AS post_count,
+              (SELECT COALESCE(SUM(json_extract(p.metrics_json, '$.reactions.value')), 0) FROM posts p WHERE p.channel_id = c.id) AS reaction_count,
+              (SELECT MAX(p.published_at) FROM posts p WHERE p.channel_id = c.id) AS last_post_at
+       FROM channel_admins a
+       JOIN users me ON me.telegram_user_id = a.telegram_user_id AND me.id = ?
+       JOIN channels c ON c.id = a.channel_id
+       LEFT JOIN users o ON o.id = c.user_id
+       WHERE c.user_id IS NOT NULL AND c.user_id <> me.id
+       ORDER BY c.title COLLATE NOCASE`,
+    )
+    .all(userId) as Row[];
+  return rows.map((r) => ({
+    channel: toChannel(r),
+    role: String(r.admin_role) as ChannelAdminRole,
+    owner: r.owner_name != null ? { name: String(r.owner_name), handle: String(r.owner_handle) } : null,
+    posts: Number(r.post_count),
+    reactions: Number(r.reaction_count),
+    lastPostAt: str(r.last_post_at),
+  }));
+}
+
 // ─── Sign in with Telegram, password resets ─────────────────────────────────
 
 export type TelegramLoginStatus = 'pending' | 'opened' | 'approved' | 'used' | 'cancelled';
