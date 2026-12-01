@@ -85,7 +85,7 @@ async function Channels({ params }: { params: Promise<{ handle: string }> }) {
                   ) : null}
                 </span>
               </div>
-              <StarButton channelId={c.id} starred={c.starredByViewer} count={c.stars} signedIn={!!viewer} disabled={p.isOwner && !c.contributor} />
+              <StarButton channelId={c.id} starred={c.starredByViewer} count={c.stars} signedIn={!!viewer} />
             </div>
 
             <dl className="cc-stats">

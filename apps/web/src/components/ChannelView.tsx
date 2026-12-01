@@ -45,7 +45,7 @@ export function ChannelView({ c, capabilities, signedIn, path }: { c: ChannelPag
           </span>
         </div>
         <div className="repo-actions">
-          <StarButton channelId={c.id} starred={c.starredByViewer} count={c.stars} signedIn={signedIn} disabled={c.isOwner} />
+          <StarButton channelId={c.id} starred={c.starredByViewer} count={c.stars} signedIn={signedIn} />
           {c.handle ? (
             <a href={`https://t.me/${c.handle}`} target="_blank" rel="noopener noreferrer" className="btn btn-sm btn-accent">
               <IconTelegram size={15} /> Open in Telegram

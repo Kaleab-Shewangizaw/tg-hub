@@ -9,6 +9,7 @@ import { ChannelAvatar } from '@/components/ChannelAvatar';
 import { channelPath } from '@/components/channelPath';
 import { IconCheck, IconHeart, IconX } from '@/components/icons';
 import { PanelSkeleton } from '@/components/Skeletons';
+import { StarButton } from '@/components/SocialButtons';
 import { isAdmin, requireUser } from '@/server/auth';
 import { telegramMode } from '@/server/botSettings';
 import { channelPhotos } from '@/server/channelPhotos';
@@ -40,6 +41,10 @@ async function Channels() {
   const channels = repo.listChannels(user.id);
   const helping = repo.listContributedChannels(user.id);
   const photos = channelPhotos([...channels, ...helping.map((h) => h.channel)]);
+  const stars = repo.channelStars(
+    channels.map((c) => c.id),
+    user.id,
+  );
   const bot = mode === 'live' ? await telegramBotUsername() : 'tally_bot';
   const botName = `@${bot ?? 'tally_bot'}`;
   const linked = !!user.telegramUserId;
@@ -136,11 +141,14 @@ async function Channels() {
                 <ChannelAvatar src={photos.get(c.id)} title={c.title} size={40} />
                 <div style={{ minWidth: 0 }}>
                   <p className="ch-title" id={`ch-${c.id}`}>
-                    {c.title}
+                    <Link href={channelPath(c)} className="ch-title-link">
+                      {c.title}
+                    </Link>
                   </p>
                   <p className="faint small">{c.handle ? `@${c.handle}` : 'Private channel'}</p>
                 </div>
                 <ChannelStatusChip status={c.status} />
+                <StarButton channelId={c.id} starred={stars.mine.has(c.id)} count={stars.counts.get(c.id) ?? 0} signedIn />
               </div>
               {c.statusDetail && c.status !== 'active' ? <p className="ch-detail">{c.statusDetail}</p> : null}
               <dl className="ch-stats" style={{ margin: 0 }}>

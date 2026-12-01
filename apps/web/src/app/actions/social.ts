@@ -27,9 +27,11 @@ export async function starAction(fd: FormData) {
     repo.unstarChannel(user.id, channel.id);
   } else {
     const owner = repo.getUser(channel.userId);
-    if (!owner?.profilePublic) return;
+    const own = owner?.id === user.id;
+    // Owners can star their own channel, like on GitHub; others only while the owner's profile is public.
+    if (!owner || (!owner.profilePublic && !own)) return;
     repo.starChannel(user.id, channel.id);
-    await checkMedalsSafely([owner.id]); // Starstruck
+    if (!own) await checkMedalsSafely([owner.id]); // Starstruck counts stars from other people only
   }
   refresh();
 }

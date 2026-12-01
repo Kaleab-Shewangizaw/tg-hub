@@ -625,3 +625,22 @@
   background: #e6f2fb;
   color: #2a8bd4;
 }
+
+/* Channels page: the channel name opens its page. */
+.ch-title-link {
+  color: inherit;
+  text-decoration: none;
+}
+.ch-title-link:hover {
+  color: var(--accent-ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.ch-head .star-btn {
+  flex: none;
+}
+@media (max-width: 560px) {
+  .ch-head {
+    flex-wrap: wrap;
+  }
+}

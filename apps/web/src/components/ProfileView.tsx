@@ -175,7 +175,7 @@ export function ProfileView({ p, signedIn }: { p: PublicProfile; signedIn: boole
                       ) : null}
                     </span>
                   </div>
-                  <StarButton channelId={c.id} starred={c.starredByViewer} count={c.stars} signedIn={signedIn} disabled={p.isOwner && !c.contributor} />
+                  <StarButton channelId={c.id} starred={c.starredByViewer} count={c.stars} signedIn={signedIn} />
                 </li>
               ))}
             </ul>
