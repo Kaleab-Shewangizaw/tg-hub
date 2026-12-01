@@ -973,6 +973,8 @@ export function purgeExpired(now = new Date()): Record<string, number> {
     pendingMetrics: run('DELETE FROM pending_metrics WHERE received_at < ?', ago(30)),
     reminderLog: run('DELETE FROM reminder_log WHERE updated_at < ?', ago(90)),
     devOutbox: run('DELETE FROM dev_outbox WHERE created_at < ?', ago(30)),
+    telegramLogins: run('DELETE FROM telegram_logins WHERE expires_at < ?', ago(1)),
+    passwordResets: run('DELETE FROM password_resets WHERE expires_at < ?', iso),
   }));
 }
 
@@ -1067,4 +1069,106 @@ export function isChannelAdmin(channelId: string, userId: string): boolean {
   return !!getDb()
     .prepare('SELECT 1 FROM channel_admins a JOIN users u ON u.telegram_user_id = a.telegram_user_id WHERE a.channel_id = ? AND u.id = ?')
     .get(channelId, userId);
+}
+// ─── Sign in with Telegram, password resets ─────────────────────────────────
+
+export type TelegramLoginStatus = 'pending' | 'opened' | 'approved' | 'used' | 'cancelled';
+
+export interface TelegramLogin {
+  id: string;
+  status: TelegramLoginStatus;
+  telegramUserId: string | null;
+  userId: string | null;
+  createdAccount: boolean;
+  timeZone: string;
+  expiresAt: string;
+}
+
+const toLogin = (r: Row): TelegramLogin => ({
+  id: String(r.id),
+  status: String(r.status) as TelegramLoginStatus,
+  telegramUserId: r.telegram_user_id == null ? null : String(r.telegram_user_id),
+  userId: r.user_id == null ? null : String(r.user_id),
+  createdAccount: Number(r.created_account) === 1,
+  timeZone: String(r.time_zone),
+  expiresAt: String(r.expires_at),
+});
+
+export function insertTelegramLogin(id: string, tokenHash: string, timeZone: string, expiresAt: Date) {
+  getDb().prepare("INSERT INTO telegram_logins (id, token_hash, status, time_zone, created_at, expires_at) VALUES (?, ?, 'pending', ?, ?, ?)").run(id, tokenHash, timeZone, nowIso(), expiresAt.toISOString());
+}
+
+/** A login that hasn't expired, by its public id (from the bot) or by the browser's secret. */
+export function findTelegramLogin(by: { id: string } | { tokenHash: string }): TelegramLogin | null {
+  const [col, val] = 'id' in by ? ['id', by.id] : ['token_hash', by.tokenHash];
+  const r = getDb().prepare(`SELECT * FROM telegram_logins WHERE ${col} = ? AND expires_at > ?`).get(val, nowIso()) as Row | undefined;
+  return r ? toLogin(r) : null;
+}
+
+/** The first Telegram account to open the link owns it; later taps by others are refused. */
+export function openTelegramLogin(id: string, telegramUserId: string): boolean {
+  const r = getDb()
+    .prepare("UPDATE telegram_logins SET status = 'opened', telegram_user_id = ? WHERE id = ? AND expires_at > ? AND (status = 'pending' OR (status = 'opened' AND telegram_user_id = ?))")
+    .run(telegramUserId, id, nowIso(), telegramUserId);
+  return Number(r.changes) === 1;
+}
+
+export function approveTelegramLogin(id: string, telegramUserId: string, userId: string, createdAccount: boolean): boolean {
+  const r = getDb()
+    .prepare("UPDATE telegram_logins SET status = 'approved', user_id = ?, created_account = ? WHERE id = ? AND status = 'opened' AND telegram_user_id = ? AND expires_at > ?")
+    .run(userId, createdAccount ? 1 : 0, id, telegramUserId, nowIso());
+  return Number(r.changes) === 1;
+}
+
+export function cancelTelegramLogin(id: string, telegramUserId: string): boolean {
+  const r = getDb().prepare("UPDATE telegram_logins SET status = 'cancelled' WHERE id = ? AND status IN ('pending', 'opened') AND telegram_user_id = ?").run(id, telegramUserId);
+  return Number(r.changes) === 1;
+}
+
+/** Turn an approved login into a session exactly once. Returns the account to sign in. */
+export function redeemTelegramLogin(tokenHash: string): { userId: string; createdAccount: boolean } | null {
+  const r = getDb()
+    .prepare("UPDATE telegram_logins SET status = 'used' WHERE token_hash = ? AND status = 'approved' AND expires_at > ? RETURNING user_id, created_account")
+    .get(tokenHash, nowIso()) as Row | undefined;
+  return r?.user_id ? { userId: String(r.user_id), createdAccount: Number(r.created_account) === 1 } : null;
+}
+
+/** An account made from a Telegram profile: no usable password until one is set with a reset code. */
+export function createTelegramUser(input: { telegramUserId: string; name: string; handleSeed: string; settings: UserSettings }): UserRecord {
+  const id = randomUUID();
+  const handle = uniqueHandle(input.handleSeed, (h) => handleTaken(h));
+  transaction(() => {
+    getDb()
+      .prepare('INSERT INTO users (id, email, name, password_hash, settings_json, created_at, handle, telegram_user_id, telegram_name) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
+      .run(id, `telegram-${input.telegramUserId}@telegram.invalid`, input.name, '!', JSON.stringify(input.settings), nowIso(), handle, input.telegramUserId, input.name);
+  });
+  return getUser(id)!;
+}
+
+export function setPasswordHash(userId: string, passwordHash: string) {
+  getDb().prepare('UPDATE users SET password_hash = ? WHERE id = ?').run(passwordHash, userId);
+}
+
+export function setResetCode(userId: string, codeHash: string, expiresAt: Date) {
+  getDb()
+    .prepare('INSERT INTO password_resets (user_id, code_hash, attempts, expires_at) VALUES (?, ?, 0, ?) ON CONFLICT(user_id) DO UPDATE SET code_hash = excluded.code_hash, attempts = 0, expires_at = excluded.expires_at')
+    .run(userId, codeHash, expiresAt.toISOString());
+}
+
+/**
+ * Check a reset code. Each wrong guess counts; after `maxAttempts` the code
+ * is gone and a new one must be requested. A right code is used up.
+ */
+export function takeResetCode(userId: string, codeHash: string, maxAttempts: number): 'ok' | 'wrong' | 'none' {
+  return transaction(() => {
+    const db = getDb();
+    const r = db.prepare('SELECT code_hash, attempts FROM password_resets WHERE user_id = ? AND expires_at > ?').get(userId, nowIso()) as Row | undefined;
+    if (!r || Number(r.attempts) >= maxAttempts) return 'none';
+    if (String(r.code_hash) === codeHash) {
+      db.prepare('DELETE FROM password_resets WHERE user_id = ?').run(userId);
+      return 'ok';
+    }
+    db.prepare('UPDATE password_resets SET attempts = attempts + 1 WHERE user_id = ?').run(userId);
+    return 'wrong';
+  });
 }

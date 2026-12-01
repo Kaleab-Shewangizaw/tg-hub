@@ -230,6 +230,31 @@ const MIGRATIONS: Migration[] = [
   CREATE INDEX channel_admins_user ON channel_admins(telegram_user_id);
   ALTER TABLE channels ADD COLUMN admins_checked_at TEXT;
   `,
+  // 10: sign in with Telegram (confirmed in the bot) and password reset codes sent by the bot.
+  `
+  CREATE TABLE telegram_logins (
+    -- Public id carried in the t.me link and the bot's buttons.
+    id TEXT PRIMARY KEY,
+    -- SHA-256 of the secret kept in the browser that started it (a cookie).
+    token_hash TEXT NOT NULL UNIQUE,
+    -- pending → opened (link tapped) → approved (confirmed) → used (signed in); or cancelled.
+    status TEXT NOT NULL,
+    telegram_user_id TEXT,
+    user_id TEXT REFERENCES users(id) ON DELETE CASCADE,
+    created_account INTEGER NOT NULL DEFAULT 0,
+    time_zone TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    expires_at TEXT NOT NULL
+  );
+
+  -- At most one live code per account; a new request replaces it.
+  CREATE TABLE password_resets (
+    user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+    code_hash TEXT NOT NULL,
+    attempts INTEGER NOT NULL DEFAULT 0,
+    expires_at TEXT NOT NULL
+  );
+  `,
 ];
 
 function migrate(db: DatabaseSync) {

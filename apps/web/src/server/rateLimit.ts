@@ -55,6 +55,16 @@ export const LIMITS = {
     { key: `signup-ip:${ip}`, max: 5, windowMs: 10 * MINUTE },
     { key: `signup-ip-h:${ip}`, max: 20, windowMs: HOUR },
   ],
+  /** Starting "Continue with Telegram" (each start is a row and a link). */
+  telegramLoginIp: (ip: string): Limit[] => [
+    { key: `tglogin-ip:${ip}`, max: 10, windowMs: 10 * MINUTE },
+    { key: `tglogin-ip-h:${ip}`, max: 40, windowMs: HOUR },
+  ],
+  /** Password reset codes asked for: per address, and per account so nobody can flood someone's Telegram. */
+  resetRequestIp: (ip: string): Limit[] => [{ key: `reset-ip:${ip}`, max: 5, windowMs: 15 * MINUTE }],
+  resetRequestEmail: (email: string): Limit[] => [{ key: `reset-email:${email.trim().toLowerCase()}`, max: 3, windowMs: HOUR }],
+  /** Codes typed in, from one address. */
+  resetVerifyIp: (ip: string): Limit[] => [{ key: `reset-verify-ip:${ip}`, max: 20, windowMs: 15 * MINUTE }],
 };
 
 /**

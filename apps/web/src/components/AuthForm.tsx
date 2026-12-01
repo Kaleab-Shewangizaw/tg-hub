@@ -5,6 +5,7 @@ import { useActionState, useState, useSyncExternalStore } from 'react';
 import type { AuthFormState } from '@/app/actions/auth';
 import { Logo } from '@/components/icons';
 import { MadeBy } from '@/components/MadeBy';
+import { TelegramSignIn } from '@/components/TelegramSignIn';
 import { ThemeToggle } from '@/components/ThemeToggle';
 
 interface Props {
@@ -129,6 +130,11 @@ export function AuthForm({ mode, action }: Props) {
               {pending ? 'One moment…' : up ? 'Create account' : 'Sign in'}
             </button>
           </form>
+
+          <div className="auth-or" aria-hidden>
+            <span>or</span>
+          </div>
+          <TelegramSignIn timeZone={tz} label={up ? 'Sign up with Telegram' : 'Continue with Telegram'} />
 
           <p className="auth-alt">
             {up ? (

@@ -20,6 +20,7 @@ import { historyStatus, startHistoryFetch } from './history';
 import { checkMedalsSafely } from './notify';
 import { botReply, handleBotCallback, type BotMessage } from './botCommands';
 import { telegramBotUsername, telegramProvider } from './platforms';
+import { handleTelegramLoginUpdate } from './telegramLogin';
 import * as repo from './repo';
 
 /** Telegram-specific application services: linking, verifying, importing, simulating. */
@@ -30,6 +31,8 @@ const LINK_TOKEN_MINUTES = 30;
 export async function handleTelegramUpdate(update: TgUpdate, source: 'live' | 'simulated' = 'live'): Promise<IngestResult | null> {
   if (typeof update?.update_id !== 'number') return null;
   if (source === 'live' && !repo.markUpdateProcessed('telegram', String(update.update_id))) return null;
+  // Sign in with Telegram: `/start login_…` and its Confirm / Cancel buttons.
+  if (source === 'live' && (await handleTelegramLoginUpdate(update))) return null;
   if (update.callback_query) {
     if (source === 'live') await answerButton(update.callback_query);
     return null;
