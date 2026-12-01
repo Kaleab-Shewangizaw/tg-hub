@@ -24,7 +24,7 @@ export const C = {
 
 /** An uploaded image as a data URI the renderer can draw (PNG and JPEG only). */
 function imageData(url: string | null): string | null {
-  const m = url?.match(/^\/media\/(avatars|medals)\/([^/]+)$/);
+  const m = url?.match(/^\/media\/(avatars|medals|channels)\/([^/]+)$/);
   if (!m) return null;
   const img = readImage(m[1]!, m[2]!);
   if (!img || (img.mime !== 'image/png' && img.mime !== 'image/jpeg')) return null;

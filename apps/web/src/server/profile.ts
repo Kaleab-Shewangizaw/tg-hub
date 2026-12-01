@@ -1,5 +1,6 @@
 import 'server-only';
 import { buildActivityGrid, buildDashboard, countPostsByDay, localDate, type ActivityGrid, type DashboardModel, type ProviderCapabilities } from '@emberly/core';
+import { channelPhotos } from './channelPhotos';
 import { capabilitiesFor } from './platforms';
 import { medalSettings } from './medals';
 import * as repo from './repo';
@@ -12,6 +13,8 @@ import * as repo from './repo';
 export interface PublicChannel {
   id: string;
   title: string;
+  /** The channel's Telegram photo (/media/channels/…), when we have one. */
+  photoUrl: string | null;
   handle: string | null;
   memberCount: number | null;
   stars: number;
@@ -71,12 +74,14 @@ export function loadPublicProfile(handle: string, viewer: repo.UserRecord | null
     viewer?.id ?? null,
   );
   const stats = repo.channelPostStats([...channels, ...helping.map((h) => h.channel)].map((c) => c.id));
+  const photos = channelPhotos([...channels, ...helping.map((h) => h.channel)]);
   const toPublic = (c: repo.ChannelRecord, stars: { counts: Map<string, number>; mine: Set<string> }, contributor: PublicChannel['contributor']): PublicChannel => {
     const st = stats.get(c.id);
     const since = [st?.firstPostAt, c.connectedAt].filter((x): x is string => !!x).sort()[0]!;
     return {
       id: c.id,
       title: c.title,
+      photoUrl: photos.get(c.id) ?? null,
       handle: c.handle,
       memberCount: c.memberCount,
       stars: stars.counts.get(c.id) ?? 0,

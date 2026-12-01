@@ -604,3 +604,24 @@
   text-decoration: underline;
   text-underline-offset: 2px;
 }
+
+/* ─── Channel photos ─────────────────────────────────────────────────────── */
+
+.channel-avatar {
+  flex: none;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  object-fit: cover;
+  background: var(--surface-2);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+.channel-avatar.is-empty {
+  background: #12263a;
+  color: #6cb8f0;
+  box-shadow: none;
+}
+:root[data-theme='light'] .channel-avatar.is-empty {
+  background: #e6f2fb;
+  color: #2a8bd4;
+}

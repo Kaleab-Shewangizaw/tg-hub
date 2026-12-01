@@ -1,5 +1,6 @@
 import 'server-only';
 import { buildDashboard, type DashboardModel } from '@emberly/core';
+import { channelPhotos } from './channelPhotos';
 import { refreshChannelAdminsIfStale } from './contributors';
 import { medalSettings } from './medals';
 import * as repo from './repo';
@@ -20,6 +21,8 @@ export interface ChannelPerson {
 export interface ChannelPage {
   id: string;
   title: string;
+  /** The channel's Telegram photo (/media/channels/…), when we have one. */
+  photoUrl: string | null;
   handle: string | null;
   memberCount: number | null;
   connectedAt: string;
@@ -85,6 +88,7 @@ export function loadChannelPage(ref: string, viewer: repo.UserRecord | null, now
   return {
     id: channel.id,
     title: channel.title,
+    photoUrl: channelPhotos([channel]).get(channel.id) ?? null,
     handle: channel.handle,
     memberCount: channel.memberCount,
     connectedAt: channel.connectedAt,

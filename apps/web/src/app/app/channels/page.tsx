@@ -5,11 +5,13 @@ import { simulateAddChannelAction, simulatePostAction, simulateReactionsAction, 
 import { ImportForm, LinkTelegram, RemoveChannelButton, VerifyChannelForm } from '@/components/ChannelForms';
 import { ChannelHistory } from '@/components/ChannelHistory';
 import { ChannelStatusChip, SourceChip } from '@/components/ChannelStatus';
+import { ChannelAvatar } from '@/components/ChannelAvatar';
 import { channelPath } from '@/components/channelPath';
 import { IconCheck, IconHeart, IconX } from '@/components/icons';
 import { PanelSkeleton } from '@/components/Skeletons';
 import { isAdmin, requireUser } from '@/server/auth';
 import { telegramMode } from '@/server/botSettings';
+import { channelPhotos } from '@/server/channelPhotos';
 import { historyAvailability, historyNextAllowedAt, historyStatus } from '@/server/history';
 import { telegramBotUsername } from '@/server/platforms';
 import * as repo from '@/server/repo';
@@ -37,6 +39,7 @@ async function Channels() {
   const mode = telegramMode();
   const channels = repo.listChannels(user.id);
   const helping = repo.listContributedChannels(user.id);
+  const photos = channelPhotos([...channels, ...helping.map((h) => h.channel)]);
   const bot = mode === 'live' ? await telegramBotUsername() : 'tally_bot';
   const botName = `@${bot ?? 'tally_bot'}`;
   const linked = !!user.telegramUserId;
@@ -130,7 +133,7 @@ async function Channels() {
           {channels.map((c) => (
             <article key={c.id} className="panel ch-card" aria-labelledby={`ch-${c.id}`}>
               <div className="ch-head">
-                <span className="avatar">{c.title.trim()[0]?.toUpperCase()}</span>
+                <ChannelAvatar src={photos.get(c.id)} title={c.title} size={40} />
                 <div style={{ minWidth: 0 }}>
                   <p className="ch-title" id={`ch-${c.id}`}>
                     {c.title}
@@ -196,7 +199,7 @@ async function Channels() {
               <ul className="helping">
                 {helping.map((h) => (
                   <li key={h.channel.id} className="helping-row">
-                    <span className="avatar">{h.channel.title.trim()[0]?.toUpperCase()}</span>
+                    <ChannelAvatar src={photos.get(h.channel.id)} title={h.channel.title} size={40} />
                     <div className="helping-main">
                       <p className="helping-title">
                         <Link href={channelPath(h.channel)}>{h.channel.title}</Link>

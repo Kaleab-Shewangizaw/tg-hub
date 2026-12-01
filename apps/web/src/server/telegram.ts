@@ -21,6 +21,7 @@ import { checkMedalsSafely } from './notify';
 import { botReply, handleBotCallback, type BotMessage } from './botCommands';
 import { telegramBotUsername, telegramProvider } from './platforms';
 import { handleTelegramLoginUpdate } from './telegramLogin';
+import { refreshChannelPhoto } from './channelPhotos';
 import { refreshChannelAdmins } from './contributors';
 import * as repo from './repo';
 
@@ -53,7 +54,11 @@ export async function handleTelegramUpdate(update: TgUpdate, source: 'live' | 's
   if (source === 'live') {
     const added = events.flatMap((e) => (e.type === 'channel_access_changed' && e.status === 'active' ? [repo.findChannel('telegram', e.channel.externalId)] : []));
     const claimed = result.linkedUserIds.flatMap((id) => repo.listChannels(id));
-    for (const c of [...added, ...claimed]) if (c?.userId && c.status === 'active') fetchHistoryOnce(c.id);
+    for (const c of [...added, ...claimed]) {
+      if (!c?.userId || c.status !== 'active') continue;
+      fetchHistoryOnce(c.id);
+      void refreshChannelPhoto(c).catch(() => {});
+    }
   }
   // Direct messages to the bot (/start, /status, /help, anything else).
   const answer = botReply(update);
@@ -100,9 +105,12 @@ export interface LinkStart {
   /** Development mode: token the simulator can "send". */
   token: string;
   expiresInMinutes: number;
+  /** Set instead of a link when the account can't be linked (it already is: links are one-time). */
+  error?: string;
 }
 
 export async function startTelegramLink(userId: string): Promise<LinkStart> {
+  if (repo.getUser(userId)?.telegramUserId) return { url: null, token: '', expiresInMinutes: 0, error: 'Your account is already linked to Telegram. A link is permanent.' };
   // Deep-link payloads allow A-Z a-z 0-9 _ - and up to 64 chars (Bot API docs).
   const token = randomToken(24);
   repo.insertLinkToken(sha256(token), userId, 'telegram', new Date(Date.now() + LINK_TOKEN_MINUTES * 60_000));
@@ -122,6 +130,7 @@ export async function verifyTelegramChannel(user: repo.UserRecord, channelRef: s
     if (result.ok) {
       const saved = repo.upsertChannel({ platform: 'telegram', ...result.channel, status: 'active', statusDetail: null, source: 'live', userId: user.id });
       fetchHistoryOnce(saved.id);
+      void refreshChannelPhoto(saved).catch(() => {});
     }
   }
   return result;
@@ -208,7 +217,8 @@ function simulatedTelegramUserId(userId: string): number {
 
 export async function simulateLink(user: repo.UserRecord) {
   assertDevelopment();
-  const { token } = await startTelegramLink(user.id);
+  const { token, error } = await startTelegramLink(user.id);
+  if (error) return;
   await handleTelegramUpdate(simulateStartCommand(simulatedTelegramUserId(user.id), token, user.name), 'simulated');
 }
 

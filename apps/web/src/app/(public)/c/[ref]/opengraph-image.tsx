@@ -41,7 +41,10 @@ export default async function Image({ params }: { params: Promise<{ ref: string 
           <div style={{ display: 'flex', color: '#7eb0ff' }}>{c.owner.handle}</div>
           <div style={{ display: 'flex', color: C.ink3 }}>/</div>
         </div>
-        <div style={{ display: 'flex', fontSize: 72, fontWeight: 800, letterSpacing: -1.5, lineHeight: 1.05, marginTop: 18 }}>{clip(c.title, 30)}</div>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 28, marginTop: 18 }}>
+          {c.photoUrl ? <OgAvatar name={c.title} seed={c.id} src={c.photoUrl} size={104} /> : null}
+          <div style={{ display: 'flex', fontSize: 72, fontWeight: 800, letterSpacing: -1.5, lineHeight: 1.05 }}>{clip(c.title, c.photoUrl ? 24 : 30)}</div>
+        </div>
         <div style={{ display: 'flex', fontSize: 30, color: C.ink2, marginTop: 12 }}>{c.handle ? `t.me/${c.handle}` : 'Private Telegram channel'}</div>
 
         <div style={{ display: 'flex', gap: 64, marginTop: 40 }}>

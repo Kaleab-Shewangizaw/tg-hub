@@ -5,7 +5,7 @@ import path from 'node:path';
 import { config } from './config';
 
 /**
- * Uploaded images (profile pictures, medal faces), stored on disk under
+ * Uploaded images (profile pictures, medal faces, channel photos), stored on disk under
  * DATA_DIR/uploads/<kind>/ and served from /media/<kind>/<file>.
  *
  * Only PNG, JPEG, WebP and GIF are accepted, recognised by their first bytes
@@ -13,11 +13,12 @@ import { config } from './config';
  * Files get random names, so a new upload is a new URL and caches never go stale.
  */
 
-export type UploadKind = 'avatars' | 'medals';
+export type UploadKind = 'avatars' | 'medals' | 'channels';
 
 export const UPLOAD_LIMITS: Record<UploadKind, number> = {
   avatars: 2 * 1024 * 1024,
   medals: 1024 * 1024,
+  channels: 2 * 1024 * 1024,
 };
 
 const TYPES = [
@@ -47,14 +48,14 @@ export async function saveImage(kind: UploadKind, file: File | null): Promise<Sa
 
 /** Remove a file we stored, given its /media URL. Anything else is ignored. */
 export function deleteImage(url: string | null | undefined) {
-  const m = url?.match(/^\/media\/(avatars|medals)\/([^/]+)$/);
+  const m = url?.match(/^\/media\/(avatars|medals|channels)\/([^/]+)$/);
   if (!m || !FILE_RE.test(m[2]!)) return;
   rmSync(path.join(dir(m[1] as UploadKind), m[2]!), { force: true });
 }
 
 /** Read a stored file for serving. Null when the name is invalid or the file is gone. */
 export function readImage(kind: string, file: string): { body: Buffer; mime: string } | null {
-  if ((kind !== 'avatars' && kind !== 'medals') || !FILE_RE.test(file)) return null;
+  if ((kind !== 'avatars' && kind !== 'medals' && kind !== 'channels') || !FILE_RE.test(file)) return null;
   try {
     const body = readFileSync(path.join(dir(kind), file));
     const ext = file.split('.').pop();

@@ -5,7 +5,7 @@ import { Suspense } from 'react';
 import { Avatar } from '@/components/Avatar';
 import { channelPath } from '@/components/channelPath';
 import { GridPreview } from '@/components/GridPreview';
-import { IconTelegram } from '@/components/icons';
+import { ChannelAvatar } from '@/components/ChannelAvatar';
 import { monthYear } from '@/components/ProfileView';
 import { PanelSkeleton } from '@/components/Skeletons';
 import { StarButton } from '@/components/SocialButtons';
@@ -68,9 +68,7 @@ async function Channels({ params }: { params: Promise<{ handle: string }> }) {
         {channels.map((c, i) => (
           <li key={c.id} className="cc-card" style={{ ['--i' as string]: i }}>
             <div className="cc-head">
-              <span className="pchannel-icon">
-                <IconTelegram size={18} />
-              </span>
+              <ChannelAvatar src={c.photoUrl} title={c.title} size={44} />
               <div className="cc-names">
                 <span className="pchannel-line">
                   <Link href={channelPath(c)} className="cc-title">

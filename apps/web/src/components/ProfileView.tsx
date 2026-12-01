@@ -3,6 +3,7 @@ import { formatShortDate } from '@emberly/core';
 import type { PublicProfile } from '@/server/profile';
 import { AchievementBadge } from './AchievementBadge';
 import { ActivityGrid } from './ActivityGrid';
+import { ChannelAvatar } from './ChannelAvatar';
 import { channelPath } from './channelPath';
 import { SocialIcon } from './SocialIcon';
 import { PLATFORM_NAME, platformOf, socialLabel } from './socials';
@@ -152,9 +153,7 @@ export function ProfileView({ p, signedIn }: { p: PublicProfile; signedIn: boole
             <ul className="pchannels">
               {p.channels.map((c) => (
                 <li key={c.id}>
-                  <span className="pchannel-icon">
-                    <IconTelegram size={16} />
-                  </span>
+                  <ChannelAvatar src={c.photoUrl} title={c.title} size={36} />
                   <div className="pchannel-text">
                     <span className="pchannel-line">
                       <Link href={channelPath(c)} className="pchannel-title">
