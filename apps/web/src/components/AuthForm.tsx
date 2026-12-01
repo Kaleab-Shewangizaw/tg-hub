@@ -136,6 +136,11 @@ export function AuthForm({ mode, action }: Props) {
             <button className="btn btn-accent btn-lg" type="submit" disabled={pending}>
               {pending ? 'One moment…' : up ? 'Create account' : 'Sign in'}
             </button>
+            {up ? (
+              <p className="auth-legal">
+                By creating an account you agree to the <Link href="/terms">Terms</Link> and <Link href="/privacy">Privacy Policy</Link>.
+              </p>
+            ) : null}
           </form>
 
           <div className="auth-or" aria-hidden>
@@ -157,7 +162,9 @@ export function AuthForm({ mode, action }: Props) {
         </div>
 
         <footer className="auth-foot">
-          <span>Not affiliated with Telegram.</span>
+          <span className="auth-foot-links">
+            Not affiliated with Telegram. <Link href="/privacy">Privacy</Link> <Link href="/terms">Terms</Link>
+          </span>
           <MadeBy />
         </footer>
       </div>

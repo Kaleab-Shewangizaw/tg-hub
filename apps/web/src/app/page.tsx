@@ -178,7 +178,9 @@ export default function Landing() {
         <span className="brand">
           <Logo /> Tally
         </span>
-        <span className="faint small">Not affiliated with Telegram.</span>
+        <span className="lp-foot-links faint small">
+          Not affiliated with Telegram. <Link href="/privacy">Privacy</Link> <Link href="/terms">Terms</Link>
+        </span>
         <MadeBy />
       </footer>
     </div>

@@ -137,7 +137,9 @@ export function PasswordResetForm() {
         </div>
 
         <footer className="auth-foot">
-          <span>Not affiliated with Telegram.</span>
+          <span className="auth-foot-links">
+            Not affiliated with Telegram. <Link href="/privacy">Privacy</Link> <Link href="/terms">Terms</Link>
+          </span>
           <MadeBy />
         </footer>
       </div>
