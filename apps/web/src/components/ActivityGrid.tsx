@@ -2,8 +2,8 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { formatLongDate, WEEKDAY_SHORT, type ActivityGrid as Grid, type DayPost, type GridCell, type PeriodStatus } from '@emberly/core';
-import { IconHeart } from './icons';
 import { PostButton } from './PostDialog';
+import { PostStats } from './PostStats';
 import { kindLabel } from './postFormat';
 
 /**
@@ -226,11 +226,7 @@ function DayDetail({ cell, posts }: { cell: GridCell; posts: DayPost[] }) {
                   <span className="day-preview">{p.preview ?? kindLabel(p.kind)}</span>
                   {p.preview && p.kind !== 'text' ? <span className="faint small">{kindLabel(p.kind)}</span> : null}
                 </span>
-                {p.reactions != null ? (
-                  <span className="post-react">
-                    <IconHeart size={13} /> {p.reactions}
-                  </span>
-                ) : null}
+                <PostStats views={p.views} forwards={p.forwards} reactions={p.reactions} />
               </>
             );
             return (

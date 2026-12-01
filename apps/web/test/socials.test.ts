@@ -15,6 +15,11 @@ describe('profile links', () => {
     expect(socialLabel('https://x.com/someone')).toBe('@someone');
     expect(socialLabel('https://www.youtube.com/@channel')).toBe('@channel');
     expect(socialLabel('https://www.linkedin.com/in/jane-doe')).toBe('@jane-doe');
+    expect(platformOf('https://www.reddit.com/user/someone')).toBe('reddit');
+    expect(platformOf('https://old.reddit.com/u/someone')).toBe('reddit');
+    expect(socialLabel('https://www.reddit.com/user/someone')).toBe('u/someone');
+    expect(socialLabel('https://reddit.com/u/someone')).toBe('u/someone');
+    expect(socialLabel('https://www.reddit.com/r/telegram')).toBe('r/telegram');
     expect(platformOf('https://example.com/blog')).toBe('link');
     expect(socialLabel('https://www.example.com/blog')).toBe('example.com/blog');
   });

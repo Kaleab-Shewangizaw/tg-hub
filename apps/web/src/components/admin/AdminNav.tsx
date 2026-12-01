@@ -9,6 +9,7 @@ const LINKS = [
   { href: '/admin/channels', label: 'Channels' },
   { href: '/admin/medals', label: 'Medals' },
   { href: '/admin/bot', label: 'Bot' },
+  { href: '/admin/tally', label: 'Tally account' },
   { href: '/admin/log', label: 'Audit log' },
 ];
 

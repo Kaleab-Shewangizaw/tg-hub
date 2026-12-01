@@ -1,7 +1,7 @@
 import 'server-only';
 import type { DataSource, InboundEvent, PlatformId } from '@emberly/core';
 import { sha256 } from './auth';
-import { linkedMessage, linkExpiredMessage, type BotMessage } from './botCommands';
+import { linkedMessage, linkExpiredMessage, linkRefusedMessage, type BotMessage } from './botCommands';
 import { transaction } from './db';
 import * as repo from './repo';
 
@@ -70,7 +70,11 @@ export function applyInboundEvents(platform: PlatformId, events: InboundEvent[],
             result.replies.push({ externalUserId: e.externalUserId, message: linkExpiredMessage() });
             break;
           }
-          repo.setTelegramAccount(userId, e.externalUserId, e.displayName);
+          const link = repo.linkTelegramAccount(userId, { id: e.externalUserId, name: e.displayName, username: e.username });
+          if (link !== 'linked') {
+            result.replies.push({ externalUserId: e.externalUserId, message: linkRefusedMessage(link) });
+            break;
+          }
           const claimed = repo.claimChannelsAddedBy(platform, e.externalUserId, userId);
           result.linkedUserIds.push(userId);
           result.replies.push({ externalUserId: e.externalUserId, message: linkedMessage(claimed) });

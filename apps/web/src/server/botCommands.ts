@@ -136,6 +136,16 @@ export function linkedMessage(claimedChannels: number): BotMessage {
   );
 }
 
+/** Linking is one-time: one Telegram account per Tally account, for good. */
+export function linkRefusedMessage(reason: 'already-linked' | 'taken'): BotMessage {
+  return msg(
+    reason === 'taken'
+      ? ['<b>This Telegram account is already linked</b> to another Tally account.', '', 'Each Telegram account can be linked to one Tally account, and links can’t be moved. Sign in to that account instead: “Continue with Telegram” on the sign-in page.']
+      : ['<b>That Tally account is already linked</b> to a different Telegram account.', '', 'Each Tally account keeps the Telegram account it was first linked to.'],
+    linkRow('Open Tally', '/app'),
+  );
+}
+
 export function linkExpiredMessage(): BotMessage {
   return msg(['<b>That link has expired</b> or was already used.', '', 'Open Channels in Tally and press “Link Telegram” to get a fresh one.' + linkLine('/app/channels')], linkRow('Open Channels', '/app/channels'));
 }

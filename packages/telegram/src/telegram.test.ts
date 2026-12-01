@@ -58,7 +58,7 @@ describe('parseUpdate', () => {
       update_id: 5,
       message: { message_id: 1, date: 1, chat: { id: 7, type }, from: { id: 7, is_bot: false, first_name: 'Ada' }, text: '/start abc_DEF-123' },
     });
-    expect(parseUpdate(update('private'))).toEqual([{ type: 'account_link_requested', externalUserId: '7', displayName: 'Ada', linkToken: 'abc_DEF-123' }]);
+    expect(parseUpdate(update('private'))).toEqual([{ type: 'account_link_requested', externalUserId: '7', displayName: 'Ada', username: null, linkToken: 'abc_DEF-123' }]);
     expect(parseUpdate(update('group'))).toEqual([]);
   });
 

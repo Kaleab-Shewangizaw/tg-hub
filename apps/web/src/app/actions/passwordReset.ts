@@ -3,12 +3,15 @@
 import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { startWebSession } from '@/server/auth';
-import { requestPasswordReset, resetPassword } from '@/server/passwordReset';
+import { requestPasswordReset, resetBotLink, resetPassword } from '@/server/passwordReset';
 import { clientIp } from '@/server/rateLimit';
 
 export type ResetFormState = {
-  step: 'email' | 'code';
-  email: string;
+  step: 'account' | 'code';
+  /** Telegram @username or email, as typed. */
+  identifier: string;
+  /** t.me link that makes the bot send a code when they press Start. */
+  botLink: string | null;
   error: string | null;
   field?: 'code' | 'password';
   notice?: string;
@@ -21,13 +24,14 @@ export async function passwordResetAction(prev: ResetFormState, fd: FormData): P
   const intent = str(fd, 'intent');
 
   if (intent === 'request' || intent === 'resend') {
-    const email = intent === 'resend' ? prev.email : str(fd, 'email').trim();
-    const r = await requestPasswordReset(email, ip);
-    if (!r.ok) return { step: prev.step, email, error: r.error };
-    return { step: 'code', email, error: null, notice: intent === 'resend' ? 'If the account is linked, a new code is on its way.' : undefined };
+    const identifier = intent === 'resend' ? prev.identifier : str(fd, 'identifier').trim();
+    const r = await requestPasswordReset(identifier, ip);
+    if (!r.ok) return { ...prev, identifier, error: r.error, field: undefined, notice: undefined };
+    return { step: 'code', identifier, botLink: await resetBotLink(), error: null, notice: intent === 'resend' ? 'If the account is linked, a new code is on its way.' : undefined };
   }
+  if (intent === 'back') return { step: 'account', identifier: prev.identifier, botLink: null, error: null };
 
-  const r = await resetPassword({ email: prev.email, code: str(fd, 'code'), password: str(fd, 'password') }, ip);
+  const r = await resetPassword({ identifier: prev.identifier, code: str(fd, 'code'), password: str(fd, 'password') }, ip);
   if (!r.ok) return { ...prev, error: r.error, field: r.field, notice: undefined };
   await startWebSession(r.userId);
   redirect('/app');

@@ -30,7 +30,7 @@ describe('connecting a channel someone else already connected', () => {
     const { canEditChannel } = await import('@/server/channelPage');
     const make = (email: string, name: string, tg: string) => {
       const u = repo.createUser({ email, name, passwordHash: 'x', settings: repo.defaultSettings('UTC') })!;
-      repo.setTelegramAccount(u.id, tg, name);
+      repo.linkTelegramAccount(u.id, { id: tg, name: name, username: null });
       return repo.getUser(u.id)!;
     };
     const owner = make('owner@example.com', 'Owner', '100');

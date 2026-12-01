@@ -229,6 +229,20 @@
   color: var(--ink-3);
   text-align: center;
 }
+/* "No message? Open the Tally bot" on the code step. */
+.reset-bot {
+  display: grid;
+  gap: 10px;
+  justify-items: start;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  font-size: 13.5px;
+  color: var(--ink-2);
+}
+.reset-bot p {
+  margin: 0;
+}
 .reset-help {
   display: grid;
   gap: 8px;

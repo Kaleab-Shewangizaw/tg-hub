@@ -13,12 +13,6 @@ export async function startLinkAction(): Promise<tg.LinkStart> {
   return tg.startTelegramLink(user.id);
 }
 
-export async function unlinkTelegramAction() {
-  const user = await requireUser();
-  repo.setTelegramAccount(user.id, null, null);
-  refresh();
-}
-
 export type VerifyState = { result: ChannelVerification | null; error: string | null };
 
 export async function verifyChannelAction(_prev: VerifyState, fd: FormData): Promise<VerifyState> {

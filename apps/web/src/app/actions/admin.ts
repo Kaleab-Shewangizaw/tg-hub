@@ -4,7 +4,9 @@ import { refresh } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { isAdmin, requireAdmin } from '@/server/auth';
 import { validateHandle } from '@/server/handles';
+import { saveAvatar, saveProfile, type AvatarFormState, type ProfileFormState } from '@/server/profileEdit';
 import * as repo from '@/server/repo';
+import { isSystemUser, TALLY_USER_ID } from '@/server/system';
 import { deleteImage } from '@/server/uploads';
 
 /**
@@ -14,9 +16,11 @@ import { deleteImage } from '@/server/uploads';
 
 const field = (fd: FormData, key: string) => String(fd.get(key) ?? '').trim();
 
+/** The account an action is for. The Tally account is edited only in Admin → Tally account, never suspended, deleted or promoted. */
 async function target(fd: FormData) {
   const admin = await requireAdmin();
-  const user = repo.getUser(field(fd, 'userId'));
+  const id = field(fd, 'userId');
+  const user = isSystemUser(id) ? null : repo.getUser(id);
   return { admin, user };
 }
 
@@ -113,4 +117,38 @@ export async function channelAction(fd: FormData) {
     log(admin, 'Released channel', label, `From @${owner.handle}`);
   }
   refresh();
+}
+
+// ─── Tally's own account (see server/system.ts) ──────────────────────────────
+
+export async function saveTallyProfileAction(_prev: ProfileFormState, fd: FormData): Promise<ProfileFormState> {
+  const admin = await requireAdmin();
+  const before = repo.getUser(TALLY_USER_ID);
+  if (!before) return { ok: false, error: 'The Tally account is missing. Restart the server to recreate it.' };
+  const result = saveProfile(TALLY_USER_ID, fd);
+  if (result.ok && result.saved) {
+    const v = result.saved;
+    const changed = [
+      v.name !== before.name && 'name',
+      v.handle !== before.handle && 'handle',
+      v.bio !== before.bio && 'bio',
+      v.profilePublic !== before.profilePublic && 'visibility',
+      (v.website !== before.website || v.socials.join() !== before.socials.join()) && 'links',
+    ].filter(Boolean);
+    if (changed.length) log(admin, 'Edited Tally account', { id: TALLY_USER_ID, name: v.name, handle: v.handle }, `Changed ${changed.join(', ')}`);
+    refresh();
+  }
+  return result;
+}
+
+export async function tallyAvatarAction(_prev: AvatarFormState, fd: FormData): Promise<AvatarFormState> {
+  const admin = await requireAdmin();
+  const tally = repo.getUser(TALLY_USER_ID);
+  if (!tally) return { ok: false, error: 'The Tally account is missing. Restart the server to recreate it.' };
+  const result = await saveAvatar(tally, fd);
+  if (result.ok) {
+    log(admin, fd.get('intent') === 'remove' ? 'Removed Tally’s picture' : 'Changed Tally’s picture', tally);
+    refresh();
+  }
+  return result;
 }

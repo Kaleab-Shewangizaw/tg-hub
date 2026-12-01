@@ -24,7 +24,7 @@ export function ChannelView({ c, capabilities, signedIn, path }: { c: ChannelPag
     <div className="repo">
       <header className="repo-head">
         <div className="repo-title">
-          <ChannelAvatar src={c.photoUrl} title={c.title} size={40} />
+          <ChannelAvatar src={c.photoUrl} title={c.title} size={56} />
           <h1>
             <Link href={`/u/${c.owner.handle}`} className="repo-owner">
               {c.owner.handle}
@@ -121,7 +121,7 @@ export function ChannelView({ c, capabilities, signedIn, path }: { c: ChannelPag
               Contributors <span className="panel-count mono">{1 + c.contributors.length}</span>
             </h2>
             <ul className="repo-people-list">
-              {[{ ...c.owner, label: 'Owner' }, ...c.contributors.map((p) => ({ ...p, label: p.role === 'creator' ? 'Creator' : 'Admin' }))].map((p) => (
+              {[{ ...c.owner, label: 'Owner' }, ...c.contributors.map((p) => ({ ...p, label: p.role === 'creator' ? 'Creator' : p.role === 'bot' ? 'Bot' : 'Admin' }))].map((p) => (
                 <li key={p.id}>
                   <Link href={`/u/${p.handle}`} className="repo-person">
                     <Avatar name={p.name} seed={p.handle} src={p.avatarUrl} size={32} />

@@ -8,9 +8,9 @@ import { ThemeToggle } from './ThemeToggle';
 
 const MIN_PASSWORD = 10;
 
-/** Forgot password: email → a 6-digit code from the Tally bot → a new password. */
+/** Forgot password: Telegram @username (or email) → a 6-digit code from the Tally bot → a new password, and you're in. */
 export function PasswordResetForm() {
-  const [state, action, pending] = useActionState<ResetFormState, FormData>(passwordResetAction, { step: 'email', email: '', error: null });
+  const [state, action, pending] = useActionState<ResetFormState, FormData>(passwordResetAction, { step: 'account', identifier: '', botLink: null, error: null });
   const [showPw, setShowPw] = useState(false);
   const codeStep = state.step === 'code';
 
@@ -30,10 +30,10 @@ export function PasswordResetForm() {
             <p>
               {codeStep ? (
                 <>
-                  If <b>{state.email}</b> has a Tally account linked to Telegram, the Tally bot just sent you a 6-digit code.
+                  If <b>{state.identifier}</b> is linked to a Tally account, the Tally bot just sent you a 6-digit code.
                 </>
               ) : (
-                'Tally sends reset codes through its Telegram bot, to the Telegram account linked to your Tally account.'
+                'Enter your Telegram username. The Tally bot will send a code to the Telegram account linked to your Tally account.'
               )}
             </p>
           </div>
@@ -52,6 +52,16 @@ export function PasswordResetForm() {
 
             {codeStep ? (
               <>
+                {state.botLink ? (
+                  <div className="reset-bot">
+                    <p>
+                      <b>No message?</b> Open the Tally bot and press <b>Start</b>. It sends a fresh code to your linked Telegram account.
+                    </p>
+                    <a href={state.botLink} target="_blank" rel="noopener noreferrer" className="btn btn-ghost">
+                      <IconTelegram size={16} /> Open Telegram
+                    </a>
+                  </div>
+                ) : null}
                 <div className="field">
                   <label htmlFor="code">Code from the Tally bot</label>
                   <input
@@ -102,17 +112,35 @@ export function PasswordResetForm() {
                   {pending ? 'One moment…' : 'Set new password and sign in'}
                 </button>
                 <p className="reset-meta">
-                  No message?{' '}
                   <button type="submit" name="intent" value="resend" className="btn-text" disabled={pending} formNoValidate>
                     Send a new code
+                  </button>
+                  {' · '}
+                  <button type="submit" name="intent" value="back" className="btn-text" disabled={pending} formNoValidate>
+                    Use a different username
                   </button>
                 </p>
               </>
             ) : (
               <>
                 <div className="field">
-                  <label htmlFor="email">Email</label>
-                  <input id="email" name="email" type="email" className="input" autoComplete="email" placeholder="you@example.com" required defaultValue={state.email} autoFocus />
+                  <label htmlFor="identifier">Telegram username</label>
+                  <div className="input-affix">
+                    <span>@</span>
+                    <input
+                      id="identifier"
+                      name="identifier"
+                      className="input"
+                      autoComplete="username"
+                      autoCapitalize="none"
+                      spellCheck={false}
+                      placeholder="yourname"
+                      required
+                      defaultValue={state.identifier.replace(/^@/, '')}
+                      autoFocus
+                    />
+                  </div>
+                  <span className="hint">No Telegram username? Enter the email you signed up with instead.</span>
                 </div>
                 <button className="btn btn-accent btn-lg" type="submit" name="intent" value="request" disabled={pending}>
                   <IconTelegram size={16} /> {pending ? 'Sending…' : 'Send a code to Telegram'}

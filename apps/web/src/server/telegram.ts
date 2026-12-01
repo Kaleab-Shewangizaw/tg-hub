@@ -21,6 +21,7 @@ import { checkMedalsSafely } from './notify';
 import { botReply, handleBotCallback, type BotMessage } from './botCommands';
 import { telegramBotUsername, telegramProvider } from './platforms';
 import { handleTelegramLoginUpdate } from './telegramLogin';
+import { handlePasswordResetUpdate } from './passwordReset';
 import { refreshChannelPhoto } from './channelPhotos';
 import { refreshChannelAdmins } from './contributors';
 import * as repo from './repo';
@@ -35,6 +36,8 @@ export async function handleTelegramUpdate(update: TgUpdate, source: 'live' | 's
   if (source === 'live' && !repo.markUpdateProcessed('telegram', String(update.update_id))) return null;
   // Sign in with Telegram: `/start login_…` and its Confirm / Cancel buttons.
   if (source === 'live' && (await handleTelegramLoginUpdate(update))) return null;
+  // Forgot password: `/start reset` sends a code to the linked account that pressed it.
+  if (source === 'live' && (await handlePasswordResetUpdate(update))) return null;
   if (update.callback_query) {
     if (source === 'live') await answerButton(update.callback_query);
     return null;
@@ -246,4 +249,27 @@ export async function simulateReactions(user: repo.UserRecord, channelId: string
   const chat = { id: Number(channel.externalId), type: 'channel' as const, title: channel.title };
   const r = () => Math.floor(Math.random() * 12);
   await handleTelegramUpdate(simulateReactionCount(chat, messageId, { '👍': r() + 1, '🔥': r(), '❤️': r() }), 'simulated');
+}
+
+/**
+ * Accounts linked before we stored @usernames: ask Telegram once (getChat works
+ * for anyone who has talked to the bot) and remember the answer, '' for none.
+ * Best-effort; never slows the page by more than a few seconds.
+ */
+export async function backfillTelegramUsername(user: repo.UserRecord): Promise<repo.UserRecord> {
+  // null: never asked. '' means we asked and they have no @username.
+  if (!user.telegramUserId || user.telegramUsername != null || telegramMode() !== 'live') return user;
+  const p = telegramProvider();
+  if (!p) return user;
+  try {
+    const chat = await Promise.race([
+      p.client.call<{ first_name?: string; last_name?: string; username?: string }>('getChat', { chat_id: user.telegramUserId }),
+      new Promise<never>((_, reject) => setTimeout(() => reject(new Error('timeout')), 3000)),
+    ]);
+    const name = [chat.first_name, chat.last_name].filter(Boolean).join(' ').trim() || user.telegramName || 'Telegram user';
+    repo.setTelegramIdentity(user.id, name.slice(0, 60), chat.username ?? '');
+    return { ...user, telegramName: name, telegramUsername: chat.username ?? '' };
+  } catch {
+    return user;
+  }
 }

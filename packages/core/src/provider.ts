@@ -53,7 +53,8 @@ export type InboundEvent =
       /** Platform user who changed the access (e.g. the admin who added the bot). */
       actorExternalUserId: string | null;
     }
-  | { type: 'account_link_requested'; externalUserId: string; displayName: string; linkToken: string };
+  /** `username`: the person's public @username on the platform, without the @, if they have one. */
+  | { type: 'account_link_requested'; externalUserId: string; displayName: string; username: string | null; linkToken: string };
 
 export interface ChannelVerification {
   ok: boolean;

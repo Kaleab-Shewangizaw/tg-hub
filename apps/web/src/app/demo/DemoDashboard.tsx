@@ -28,7 +28,6 @@ export function DemoDashboard() {
           <h1>Overview</h1>
         </div>
         <div className="page-head-meta">
-          <span className="chip chip-mint chip-dot">Tracking</span>
           <span className="chip">{model.goalLabel}</span>
         </div>
       </div>

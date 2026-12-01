@@ -144,7 +144,7 @@ async function Overview({ searchParams }: { searchParams: Promise<Record<string,
           <Link href={`/u/${user.handle}`} className="chip">
             View public profile
           </Link>
-          {channels.length === 1 ? (
+          {channels.length === 1 && channels[0]!.status !== 'active' ? (
             <Link href="/app/channels">
               <ChannelStatusChip status={channels[0]!.status} />
             </Link>

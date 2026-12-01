@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { notFound } from 'next/navigation';
+import { notFound, redirect } from 'next/navigation';
 import { Suspense } from 'react';
 import { removeAvatarAction, revokeSessionsAction, setRoleAction, setSuspendedAction } from '@/app/actions/admin';
 import { ChannelsTable } from '@/components/admin/ChannelsTable';
@@ -12,6 +12,7 @@ import { Avatar } from '@/components/Avatar';
 import { PanelSkeleton } from '@/components/Skeletons';
 import { isAdmin, requireAdmin } from '@/server/auth';
 import * as repo from '@/server/repo';
+import { isSystemUser } from '@/server/system';
 
 export const metadata: Metadata = { title: 'Person' };
 
@@ -26,6 +27,7 @@ export default function AdminUserPage({ params }: PageProps<'/admin/users/[id]'>
 async function Person({ params }: { params: Promise<{ id: string }> }) {
   const me = await requireAdmin();
   const { id } = await params;
+  if (isSystemUser(id)) redirect('/admin/tally'); // Edited on its own page.
   const user = repo.getUser(id);
   if (!user) notFound();
 
@@ -111,7 +113,16 @@ async function Person({ params }: { params: Promise<{ id: string }> }) {
               </div>
               <div>
                 <dt>Telegram</dt>
-                <dd>{user.telegramName ?? <span className="faint">Not linked</span>}</dd>
+                <dd>
+                  {user.telegramUserId ? (
+                    <>
+                      {user.telegramName ?? 'Linked'}
+                      {user.telegramUsername ? <span className="faint"> · @{user.telegramUsername}</span> : null}
+                    </>
+                  ) : (
+                    <span className="faint">Not linked</span>
+                  )}
+                </dd>
               </div>
               <div>
                 <dt>Goal</dt>

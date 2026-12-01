@@ -142,11 +142,13 @@ async function onButton(cq: TgCallbackQuery) {
   }
   if (!user) {
     const name = nameOf(cq.from).slice(0, 60);
-    user = repo.createTelegramUser({ telegramUserId: tgId, name, handleSeed: cq.from.username || name, settings: repo.defaultSettings(login.timeZone) });
+    user = repo.createTelegramUser({ telegramUserId: tgId, name, username: cq.from.username || null, handleSeed: cq.from.username || name, settings: repo.defaultSettings(login.timeZone) });
     created = true;
     // The photo is a nice-to-have: never let it block signing in.
     await importProfilePhoto(user.id, tgId).catch((e) => console.error('[login] profile photo', e));
   }
+  // Keep the name and @username shown in Settings current.
+  if (!created) repo.setTelegramIdentity(user.id, nameOf(cq.from).slice(0, 60), cq.from.username ?? '');
   if (!repo.approveTelegramLogin(login.id, tgId, user.id, created)) {
     await finish('Expired', 'This sign-in request has expired. Start again from the Tally website.');
     return;

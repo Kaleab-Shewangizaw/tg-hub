@@ -4,6 +4,7 @@ import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { config } from './config';
 import { uniqueHandle } from './handles';
+import { TALLY_HANDLE, TALLY_USER_ID } from './system';
 
 /**
  * SQLite via Node's built-in `node:sqlite`: no extra service to run for the
@@ -255,6 +256,24 @@ const MIGRATIONS: Migration[] = [
     expires_at TEXT NOT NULL
   );
   `,
+  // 11: Tally's own account (see system.ts): a contributor on every channel, edited by admins.
+  (db) => {
+    const taken = (h: string) => !!db.prepare('SELECT 1 FROM users WHERE handle = ?').get(h);
+    const handle = taken(TALLY_HANDLE) ? uniqueHandle('Tally bot', taken) : TALLY_HANDLE;
+    const settings = {
+      cadence: { kind: 'weekly', postsPerWeek: 3 },
+      timeZone: 'UTC',
+      weekStartsOn: 1,
+      pauses: [],
+      reminders: { enabled: false, time: '18:00', days: [], quietHours: { start: '22:00', end: '08:00' } },
+    };
+    db.prepare(
+      `INSERT OR IGNORE INTO users (id, email, name, password_hash, settings_json, created_at, handle, bio, profile_public, role, notify_medals)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, 'user', 0)`,
+    ).run(TALLY_USER_ID, 'tally@system.invalid', 'Tally', '!', JSON.stringify(settings), new Date().toISOString(), handle, 'The bot that keeps count. Tally is an admin on every channel it tracks.');
+  },
+  // 12: the linked Telegram account's public @username, shown in Settings.
+  `ALTER TABLE users ADD COLUMN telegram_username TEXT;`,
 ];
 
 function migrate(db: DatabaseSync) {

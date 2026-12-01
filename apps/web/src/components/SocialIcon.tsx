@@ -1,4 +1,4 @@
-import { IconFacebook, IconGitHub, IconGlobe, IconInstagram, IconLink, IconLinkedIn, IconSocialX, IconTelegram, IconTikTok, IconYouTube } from './icons';
+import { IconFacebook, IconGitHub, IconGlobe, IconInstagram, IconLink, IconLinkedIn, IconReddit, IconSocialX, IconTelegram, IconTikTok, IconYouTube } from './icons';
 import type { SocialPlatform } from './socials';
 
 const ICONS: Record<SocialPlatform | 'website', (p: { size?: number }) => React.ReactNode> = {
@@ -11,6 +11,7 @@ const ICONS: Record<SocialPlatform | 'website', (p: { size?: number }) => React.
   github: IconGitHub,
   tiktok: IconTikTok,
   facebook: IconFacebook,
+  reddit: IconReddit,
   link: IconLink,
 };
 

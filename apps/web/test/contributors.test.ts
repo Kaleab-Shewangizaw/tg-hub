@@ -11,7 +11,7 @@ describe('channel contributors', () => {
     const { canEditChannel, loadChannelPage } = await import('@/server/channelPage');
     const make = (email: string, name: string, tg: string | null) => {
       const u = repo.createUser({ email, name, passwordHash: 'x', settings: repo.defaultSettings('UTC') })!;
-      if (tg) repo.setTelegramAccount(u.id, tg, name);
+      if (tg) repo.linkTelegramAccount(u.id, { id: tg, name: name, username: null });
       return repo.getUser(u.id)!;
     };
     const owner = make('owner@example.com', 'Owner', '100');
@@ -31,7 +31,8 @@ describe('channel contributors', () => {
 
     const page = loadChannelPage('fieldnotes', null)!;
     expect(page.owner.id).toBe(owner.id);
-    expect(page.contributors.map((c) => c.name)).toEqual(['Editor']);
+    // Tally's own account is listed last, as the bot that tracks the channel.
+    expect(page.contributors.map((c) => c.name)).toEqual(['Editor', 'Tally']);
     expect(page.otherAdmins).toBe(2); // the private profile and the non-member, without names
 
     expect(canEditChannel(channel, owner)).toBe(true);
@@ -41,7 +42,7 @@ describe('channel contributors', () => {
 
     // Removed as an admin on Telegram: no longer a contributor or editor.
     repo.replaceChannelAdmins(channel.id, [{ telegramUserId: '100', role: 'creator' }]);
-    expect(loadChannelPage('fieldnotes', null)!.contributors).toEqual([]);
+    expect(loadChannelPage('fieldnotes', null)!.contributors.map((c) => c.name)).toEqual(['Tally']);
     expect(canEditChannel(channel, editor)).toBe(false);
   });
 });

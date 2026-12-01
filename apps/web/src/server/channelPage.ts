@@ -4,6 +4,7 @@ import { channelPhotos } from './channelPhotos';
 import { refreshChannelAdminsIfStale } from './contributors';
 import { medalSettings } from './medals';
 import * as repo from './repo';
+import { TALLY_USER_ID } from './system';
 
 /**
  * A channel's public page, like a GitHub repository page: who runs it, its
@@ -29,7 +30,7 @@ export interface ChannelPage {
   status: repo.ChannelRecord['status'];
   owner: ChannelPerson;
   /** Other Tally members who help run the channel (its Telegram admins), public profiles only. */
-  contributors: (ChannelPerson & { role: repo.ChannelAdminRole })[];
+  contributors: (ChannelPerson & { role: repo.ChannelAdminRole | 'bot' })[];
   /** Admins who aren't on Tally, or whose profiles are private. */
   otherAdmins: number;
   stars: number;
@@ -74,7 +75,7 @@ export function loadChannelPage(ref: string, viewer: repo.UserRecord | null, now
   if ((!owner.profilePublic || owner.suspendedAt) && !isOwner) return null;
 
   refreshChannelAdminsIfStale(channel);
-  const team = repo.channelContributors(channel.id);
+  const team = repo.channelContributors(channel.id, { ownerTelegramId: owner.telegramUserId ?? channel.addedByExternalUser });
   const shown = team.people.filter((p) => p.id !== owner.id && p.profilePublic && !p.suspended);
   const hidden = team.people.filter((p) => p.id !== owner.id).length - shown.length;
   const posts = repo.listPostsForChannel(channel.id);
@@ -94,7 +95,7 @@ export function loadChannelPage(ref: string, viewer: repo.UserRecord | null, now
     connectedAt: channel.connectedAt,
     status: channel.status,
     owner: person(owner),
-    contributors: shown.map((p) => ({ ...person(p), role: p.role })),
+    contributors: [...shown.map((p) => ({ ...person(p), role: p.role })), ...tallyContributor()],
     otherAdmins: team.otherAdmins + hidden,
     stars: counts.get(channel.id) ?? 0,
     starredByViewer: mine.has(channel.id),
@@ -105,4 +106,10 @@ export function loadChannelPage(ref: string, viewer: repo.UserRecord | null, now
     since: [posts[0]?.publishedAt, channel.connectedAt].filter((x): x is string => !!x).sort()[0]!,
     dashboard,
   };
+}
+
+/** Tally's own account: its bot is an admin of every channel it tracks (see system.ts). */
+function tallyContributor(): (ChannelPerson & { role: 'bot' })[] {
+  const tally = repo.getUser(TALLY_USER_ID);
+  return tally?.profilePublic && !tally.suspendedAt ? [{ ...person(tally), role: 'bot' }] : [];
 }

@@ -78,4 +78,38 @@ describe('history over MTProto', () => {
     expect(historyNextAllowedAt({ state: 'done', found: 1, added: 1, scannedTo: 100, at: at(61) }, now)).toBeNull();
     expect(historyNextAllowedAt({ state: 'error', found: 0, added: 0, scannedTo: 0, at: at(2) }, now)).toBe('2026-12-01T12:03:00.000Z');
   });
+
+  it('refreshes views, forwards and reactions for known posts in batches of 100', async () => {
+    const { collectMetrics } = await import('@/server/history');
+    const ids = Array.from({ length: 230 }, (_, i) => i + 1);
+    const batches: number[][] = [];
+    const getBatch = async (batch: number[]) => {
+      batches.push(batch);
+      // 7 was deleted; 8 has no counters at all.
+      return batch.map((id) => (id === 7 ? new Api.MessageEmpty({ id }) : id === 8 ? msg(8) : msg(id, { views: id * 10, forwards: id })));
+    };
+    const metrics = await collectMetrics(ids, getBatch, 0);
+    expect(batches.map((b) => [b[0], b.length])).toEqual([
+      [1, 100],
+      [101, 100],
+      [201, 30],
+    ]);
+    expect(metrics.get('230')).toMatchObject({ views: { value: 2300 }, forwards: { value: 230 } });
+    expect(metrics.has('7')).toBe(false);
+    expect(metrics.has('8')).toBe(false);
+    expect(metrics.size).toBe(228);
+  });
+
+  it('merges refreshed counters into a stored post without losing other metrics', async () => {
+    const repo = await import('@/server/repo');
+    const { metricsFromMessages } = await import('@/server/history');
+    const ch = repo.upsertChannel({ platform: 'telegram', externalId: '-100777', title: 'Field Notes', handle: null, status: 'active', statusDetail: null, source: 'live' });
+    repo.upsertPost(ch.id, { externalId: '5', publishedAt: '2026-11-01T10:00:00Z', editedAt: null, kind: 'text', textPreview: 'hi', url: null, metrics: { reactions: { value: 3, breakdown: [], observedAt: 'x' } } }, 'live');
+    expect(repo.listPostMessageIds(ch.id)).toEqual([5]);
+    expect(repo.listPostMessageIds(ch.id, '2026-11-02T00:00:00Z')).toEqual([]);
+    const m = metricsFromMessages([msg(5, { views: 900, forwards: 4 })]).get('5')!;
+    repo.mergePostMetrics(ch.id, '5', m);
+    const row = (await import('@/server/db')).getDb().prepare('SELECT metrics_json FROM posts WHERE channel_id = ?').get(ch.id) as { metrics_json: string };
+    expect(JSON.parse(row.metrics_json)).toMatchObject({ reactions: { value: 3 }, views: { value: 900 }, forwards: { value: 4 } });
+  });
 });

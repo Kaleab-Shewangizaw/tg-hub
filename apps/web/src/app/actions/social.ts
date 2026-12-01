@@ -2,11 +2,9 @@
 
 import { refresh } from 'next/cache';
 import { requireUser } from '@/server/auth';
-import { validateHandle } from '@/server/handles';
 import { checkMedalsSafely } from '@/server/notify';
 import * as repo from '@/server/repo';
-import { deleteImage, saveImage } from '@/server/uploads';
-import { MAX_SOCIALS, normalizeUrl } from '@/components/socials';
+import { saveAvatar, saveProfile, type AvatarFormState, type ProfileFormState } from '@/server/profileEdit';
 
 /** Follow or unfollow a public creator. Form fields: handle, intent=follow|unfollow. */
 export async function followAction(fd: FormData) {
@@ -36,71 +34,20 @@ export async function starAction(fd: FormData) {
   refresh();
 }
 
-export interface ProfileFormState {
-  ok: boolean;
-  error: string | null;
-  fieldErrors?: Partial<Record<'name' | 'handle' | 'bio' | 'website' | `social${number}`, string>>;
-}
+export type { AvatarFormState, ProfileFormState };
 
+/** Settings → Public profile. */
 export async function saveProfileAction(_prev: ProfileFormState, fd: FormData): Promise<ProfileFormState> {
   const user = await requireUser();
-  const name = String(fd.get('name') ?? '').trim();
-  const handle = String(fd.get('handle') ?? '')
-    .trim()
-    .replace(/^@/, '')
-    .toLowerCase();
-  const bio = String(fd.get('bio') ?? '').trim();
-  const profilePublic = fd.get('profilePublic') === 'on';
-
-  const fieldErrors: ProfileFormState['fieldErrors'] = {};
-  if (name.length < 1 || name.length > 60) fieldErrors.name = 'Use 1–60 characters.';
-  const handleError = validateHandle(handle);
-  if (handleError) fieldErrors.handle = handleError;
-  if (bio.length > 160) fieldErrors.bio = 'Keep it to 160 characters.';
-
-  let website: string | null = null;
-  const rawWebsite = String(fd.get('website') ?? '').trim();
-  if (rawWebsite) {
-    const r = normalizeUrl(rawWebsite);
-    if ('error' in r) fieldErrors.website = r.error;
-    else website = r.url;
-  }
-  const socials: string[] = [];
-  for (let i = 0; i < MAX_SOCIALS; i++) {
-    const raw = String(fd.get(`social${i}`) ?? '').trim();
-    if (!raw) continue;
-    const r = normalizeUrl(raw);
-    if ('error' in r) fieldErrors[`social${i}`] = r.error;
-    else if (!socials.includes(r.url)) socials.push(r.url);
-  }
-  if (Object.keys(fieldErrors).length) return { ok: false, error: null, fieldErrors };
-
-  if (!repo.updateProfile(user.id, { name, handle, bio: bio || null, profilePublic, website, socials })) {
-    return { ok: false, error: null, fieldErrors: { handle: 'That handle is taken. Try another.' } };
-  }
-  refresh();
-  return { ok: true, error: null };
-}
-
-export interface AvatarFormState {
-  ok: boolean;
-  error: string | null;
+  const result = saveProfile(user.id, fd);
+  if (result.ok) refresh();
+  return result;
 }
 
 /** Settings → Public profile: upload a new profile picture (field `avatar`), or remove it (intent=remove). */
 export async function avatarAction(_prev: AvatarFormState, fd: FormData): Promise<AvatarFormState> {
   const user = await requireUser();
-  if (fd.get('intent') === 'remove') {
-    deleteImage(user.avatarUrl);
-    repo.setAvatar(user.id, null);
-    refresh();
-    return { ok: true, error: null };
-  }
-  const file = fd.get('avatar');
-  const saved = await saveImage('avatars', file instanceof File ? file : null);
-  if (!saved.ok) return { ok: false, error: saved.error };
-  deleteImage(user.avatarUrl);
-  repo.setAvatar(user.id, saved.url);
-  refresh();
-  return { ok: true, error: null };
+  const result = await saveAvatar(user, fd);
+  if (result.ok) refresh();
+  return result;
 }

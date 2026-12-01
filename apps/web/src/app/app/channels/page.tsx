@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { Suspense } from 'react';
-import { simulateAddChannelAction, simulatePostAction, simulateReactionsAction, unlinkTelegramAction } from '@/app/actions/channels';
+import { simulateAddChannelAction, simulatePostAction, simulateReactionsAction } from '@/app/actions/channels';
 import { ImportForm, LinkTelegram, RemoveChannelButton, VerifyChannelForm } from '@/components/ChannelForms';
 import { ChannelHistory } from '@/components/ChannelHistory';
 import { ChannelStatusChip, SourceChip } from '@/components/ChannelStatus';
@@ -62,11 +62,7 @@ async function Channels() {
           {linked ? (
             <div className="step-linked">
               Linked as <strong>{user.telegramName}</strong>
-              <form action={unlinkTelegramAction}>
-                <button type="submit" className="btn-text btn-quiet small">
-                  Unlink
-                </button>
-              </form>
+              {user.telegramUsername ? <span className="faint">@{user.telegramUsername}</span> : null}
             </div>
           ) : (
             <>

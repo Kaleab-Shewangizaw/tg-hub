@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import type { Channel, ConnectionStatus, DataSource, MetricKey, MetricValue, NormalizedPost, PlatformId, Post, SettingsInput } from '@emberly/core';
 import { getDb, transaction } from './db';
 import { uniqueHandle } from './handles';
+import { isSystemUser, TALLY_USER_ID } from './system';
 
 /** The only module that talks SQL. Swap this out to change databases. */
 
@@ -15,6 +16,8 @@ export interface UserRecord {
   settings: UserSettings;
   telegramUserId: string | null;
   telegramName: string | null;
+  /** Public @username of the linked Telegram account, without the @. '' when they have none, null when not known yet. */
+  telegramUsername: string | null;
   createdAt: string;
   /** Public profile URL segment: /u/<handle>. */
   handle: string;
@@ -67,6 +70,7 @@ function toUser(r: Row): UserRecord {
     settings: JSON.parse(String(r.settings_json)) as UserSettings,
     telegramUserId: str(r.telegram_user_id),
     telegramName: str(r.telegram_name),
+    telegramUsername: str(r.telegram_username),
     createdAt: String(r.created_at),
     handle: String(r.handle ?? ''),
     bio: str(r.bio),
@@ -101,7 +105,8 @@ export function getUser(id: string): UserRecord | null {
 }
 
 export function getUserCredentials(email: string): { id: string; passwordHash: string; suspended: boolean } | null {
-  const r = getDb().prepare('SELECT id, password_hash, suspended_at FROM users WHERE email = ?').get(email.trim()) as Row | undefined;
+  // The Tally account (system.ts) never signs in.
+  const r = getDb().prepare('SELECT id, password_hash, suspended_at FROM users WHERE email = ? AND id <> ?').get(email.trim(), TALLY_USER_ID) as Row | undefined;
   return r ? { id: String(r.id), passwordHash: String(r.password_hash), suspended: r.suspended_at != null } : null;
 }
 
@@ -118,11 +123,37 @@ export function saveSettings(userId: string, settings: UserSettings) {
   getDb().prepare('UPDATE users SET settings_json = ? WHERE id = ?').run(JSON.stringify(settings), userId);
 }
 
-export function setTelegramAccount(userId: string, telegramUserId: string | null, telegramName: string | null) {
+export type TelegramLinkResult = 'linked' | 'already-linked' | 'taken';
+
+/**
+ * Link a Telegram account, once and for good. Each Tally account gets one
+ * Telegram account and each Telegram account belongs to one Tally account;
+ * neither can be moved or unlinked. Otherwise unlinking and then signing in
+ * with Telegram would mint a fresh account every time.
+ * Re-linking the same Telegram account only refreshes its name and @username.
+ */
+export function linkTelegramAccount(userId: string, telegram: { id: string; name: string; username: string | null }): TelegramLinkResult {
+  // Synchronous on one connection, so nothing can slip in between the checks and the write.
+  // (Called inside the ingest transaction, so it doesn't open its own.)
   const db = getDb();
-  // A Telegram account can be linked to one Tally account at a time.
-  if (telegramUserId) db.prepare('UPDATE users SET telegram_user_id = NULL, telegram_name = NULL WHERE telegram_user_id = ? AND id != ?').run(telegramUserId, userId);
-  db.prepare('UPDATE users SET telegram_user_id = ?, telegram_name = ? WHERE id = ?').run(telegramUserId, telegramName, userId);
+  const me = db.prepare('SELECT telegram_user_id FROM users WHERE id = ?').get(userId) as Row | undefined;
+  if (!me) return 'taken';
+  if (me.telegram_user_id != null && String(me.telegram_user_id) !== telegram.id) return 'already-linked';
+  const owner = db.prepare('SELECT id FROM users WHERE telegram_user_id = ? AND id <> ?').get(telegram.id, userId) as Row | undefined;
+  if (owner) return 'taken';
+  db.prepare('UPDATE users SET telegram_user_id = ?, telegram_name = ?, telegram_username = ? WHERE id = ?').run(telegram.id, telegram.name, telegram.username ?? '', userId);
+  return 'linked';
+}
+
+/** The account linked to this Telegram @username (without the @; any case). Never the Tally account. */
+export function getUserByTelegramUsername(username: string): UserRecord | null {
+  const r = getDb().prepare("SELECT * FROM users WHERE telegram_username = ? COLLATE NOCASE AND telegram_username <> '' AND telegram_user_id IS NOT NULL AND id <> ?").get(username, TALLY_USER_ID) as Row | undefined;
+  return r ? toUser(r) : null;
+}
+
+/** Refresh the stored name and @username of an already-linked Telegram account. `username` '' means "they have none". */
+export function setTelegramIdentity(userId: string, name: string, username: string) {
+  getDb().prepare('UPDATE users SET telegram_name = ?, telegram_username = ? WHERE id = ? AND telegram_user_id IS NOT NULL').run(name, username, userId);
 }
 
 export function insertSession(tokenHash: string, userId: string, kind: 'web' | 'mobile', expiresAt: Date) {
@@ -353,6 +384,23 @@ export function takeParkedMetrics(platform: PlatformId, channelExternalId: strin
     .prepare('DELETE FROM pending_metrics WHERE platform = ? AND channel_external_id = ? AND post_external_id = ? RETURNING metrics_json')
     .get(platform, channelExternalId, postExternalId) as Row | undefined;
   return r ? (JSON.parse(String(r.metrics_json)) as Partial<Record<MetricKey, MetricValue>>) : null;
+}
+
+/** Connected Telegram channels with real posts, for the background metrics refresh. */
+export function listLiveTelegramChannels(): ChannelRecord[] {
+  return (
+    getDb().prepare("SELECT * FROM channels WHERE platform = 'telegram' AND source = 'live' AND status = 'active' AND user_id IS NOT NULL ORDER BY connected_at").all() as Row[]
+  ).map(toChannel);
+}
+
+/** Message ids of a channel's posts, oldest first; only those published at or after `since` when given. */
+export function listPostMessageIds(channelId: string, since: string | null = null): number[] {
+  const rows = (
+    since
+      ? getDb().prepare('SELECT external_id FROM posts WHERE channel_id = ? AND published_at >= ? ORDER BY published_at').all(channelId, since)
+      : getDb().prepare('SELECT external_id FROM posts WHERE channel_id = ? ORDER BY published_at').all(channelId)
+  ) as Row[];
+  return rows.map((r) => Number(r.external_id)).filter((n) => Number.isInteger(n) && n > 0);
 }
 
 export function maxExternalPostId(channelId: string): number {
@@ -1036,10 +1084,10 @@ export interface ChannelContributor {
 }
 
 /** Tally members who are admins of the channel (matched by their linked Telegram account), and how many admins aren't. */
-export function channelContributors(channelId: string): { people: ChannelContributor[]; otherAdmins: number } {
+export function channelContributors(channelId: string, opts: { ownerTelegramId?: string | null } = {}): { people: ChannelContributor[]; otherAdmins: number } {
   const rows = getDb()
     .prepare(
-      `SELECT a.role, u.id, u.name, u.handle, u.avatar_url, u.profile_public, u.suspended_at
+      `SELECT a.role, a.telegram_user_id, u.id, u.name, u.handle, u.avatar_url, u.profile_public, u.suspended_at
        FROM channel_admins a LEFT JOIN users u ON u.telegram_user_id = a.telegram_user_id
        WHERE a.channel_id = ? ORDER BY a.role = 'creator' DESC, u.name COLLATE NOCASE`,
     )
@@ -1048,6 +1096,9 @@ export function channelContributors(channelId: string): { people: ChannelContrib
   let otherAdmins = 0;
   for (const r of rows) {
     if (!r.id) {
+      // The owner's own Telegram account (the one that added the bot) isn't "another" admin,
+      // even when they haven't linked it to their Tally account.
+      if (opts.ownerTelegramId && String(r.telegram_user_id) === opts.ownerTelegramId) continue;
       otherAdmins += 1;
       continue;
     }
@@ -1070,6 +1121,7 @@ export function isChannelAdmin(channelId: string, userId: string): boolean {
     .prepare('SELECT 1 FROM channel_admins a JOIN users u ON u.telegram_user_id = a.telegram_user_id WHERE a.channel_id = ? AND u.id = ?')
     .get(channelId, userId);
 }
+
 export interface ContributedChannel {
   channel: ChannelRecord;
   role: ChannelAdminRole;
@@ -1081,9 +1133,18 @@ export interface ContributedChannel {
 
 /** Channels someone else connected that this person helps run on Telegram (their contributor channels). */
 export function listContributedChannels(userId: string): ContributedChannel[] {
+  // Tally's bot is an admin of every channel it tracks, so its account helps run all of them.
   const rows = getDb()
     .prepare(
-      `SELECT c.*, a.role AS admin_role, o.name AS owner_name, o.handle AS owner_handle,
+      isSystemUser(userId)
+        ? `SELECT c.*, 'administrator' AS admin_role, o.name AS owner_name, o.handle AS owner_handle,
+              (SELECT COUNT(*) FROM posts p WHERE p.channel_id = c.id) AS post_count,
+              (SELECT COALESCE(SUM(json_extract(p.metrics_json, '$.reactions.value')), 0) FROM posts p WHERE p.channel_id = c.id) AS reaction_count,
+              (SELECT MAX(p.published_at) FROM posts p WHERE p.channel_id = c.id) AS last_post_at
+           FROM channels c JOIN users o ON o.id = c.user_id
+           WHERE c.user_id <> ?
+           ORDER BY c.title COLLATE NOCASE`
+        : `SELECT c.*, a.role AS admin_role, o.name AS owner_name, o.handle AS owner_handle,
               (SELECT COUNT(*) FROM posts p WHERE p.channel_id = c.id) AS post_count,
               (SELECT COALESCE(SUM(json_extract(p.metrics_json, '$.reactions.value')), 0) FROM posts p WHERE p.channel_id = c.id) AS reaction_count,
               (SELECT MAX(p.published_at) FROM posts p WHERE p.channel_id = c.id) AS last_post_at
@@ -1169,13 +1230,13 @@ export function redeemTelegramLogin(tokenHash: string): { userId: string; create
 }
 
 /** An account made from a Telegram profile: no usable password until one is set with a reset code. */
-export function createTelegramUser(input: { telegramUserId: string; name: string; handleSeed: string; settings: UserSettings }): UserRecord {
+export function createTelegramUser(input: { telegramUserId: string; name: string; username: string | null; handleSeed: string; settings: UserSettings }): UserRecord {
   const id = randomUUID();
   const handle = uniqueHandle(input.handleSeed, (h) => handleTaken(h));
   transaction(() => {
     getDb()
-      .prepare('INSERT INTO users (id, email, name, password_hash, settings_json, created_at, handle, telegram_user_id, telegram_name) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
-      .run(id, `telegram-${input.telegramUserId}@telegram.invalid`, input.name, '!', JSON.stringify(input.settings), nowIso(), handle, input.telegramUserId, input.name);
+      .prepare('INSERT INTO users (id, email, name, password_hash, settings_json, created_at, handle, telegram_user_id, telegram_name, telegram_username) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+      .run(id, `telegram-${input.telegramUserId}@telegram.invalid`, input.name, '!', JSON.stringify(input.settings), nowIso(), handle, input.telegramUserId, input.name, input.username ?? '');
   });
   return getUser(id)!;
 }

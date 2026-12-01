@@ -6,12 +6,13 @@
 export const HANDLE_RE = /^[a-z0-9](?:[a-z0-9]|-(?=[a-z0-9])){2,29}$/;
 
 const RESERVED = new Set([
-  'admin', 'api', 'app', 'demo', 'emberly', 'explore', 'help', 'me', 'new', 'settings', 'sign-in', 'sign-up', 'support', 'u', 'www',
+  'admin', 'api', 'app', 'demo', 'emberly', 'explore', 'help', 'me', 'new', 'settings', 'sign-in', 'sign-up', 'support', 'tally', 'u', 'www',
 ]);
 
-export function validateHandle(handle: string): string | null {
+/** `allowReserved`: the Tally account may use the reserved `tally` handle. */
+export function validateHandle(handle: string, opts: { allowReserved?: boolean } = {}): string | null {
   if (!HANDLE_RE.test(handle)) return 'Use 3–30 lowercase letters, numbers or hyphens.';
-  if (RESERVED.has(handle)) return 'That handle is reserved. Try another.';
+  if (RESERVED.has(handle) && !opts.allowReserved) return 'That handle is reserved. Try another.';
   return null;
 }
 

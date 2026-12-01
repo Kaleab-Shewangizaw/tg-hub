@@ -28,7 +28,14 @@ export function ProfileView({ p, signedIn }: { p: PublicProfile; signedIn: boole
         <Avatar name={p.name} seed={p.handle} src={p.avatarUrl} size={112} className="profile-avatar" />
         <div className="profile-names">
           <h1>{p.name}</h1>
-          <p>@{p.handle}</p>
+          <p>
+            @{p.handle}
+            {p.isBot ? (
+              <span className="chip chip-outline profile-bot" title="Tally’s own account. Its bot is an admin of every channel it tracks.">
+                Bot
+              </span>
+            ) : null}
+          </p>
         </div>
         {p.bio ? <p className="profile-bio">{p.bio}</p> : null}
         <div className="profile-cta">
@@ -107,6 +114,7 @@ export function ProfileView({ p, signedIn }: { p: PublicProfile; signedIn: boole
           </p>
         ) : null}
 
+        {p.isBot ? null : (
         <dl className="profile-stats">
           <div className="pstat is-streak">
             <dt>
@@ -135,6 +143,7 @@ export function ProfileView({ p, signedIn }: { p: PublicProfile; signedIn: boole
             </dd>
           </div>
         </dl>
+        )}
 
         <section className="panel" aria-labelledby="pch">
           <div className="panel-head">
@@ -148,7 +157,7 @@ export function ProfileView({ p, signedIn }: { p: PublicProfile; signedIn: boole
             ) : null}
           </div>
           {p.channels.length === 0 ? (
-            <p className="empty small">No channels connected yet.</p>
+            <p className="empty small">{p.isBot ? 'Not tracking any public channels yet.' : 'No channels connected yet.'}</p>
           ) : (
             <ul className="pchannels">
               {p.channels.map((c) => (
@@ -182,6 +191,7 @@ export function ProfileView({ p, signedIn }: { p: PublicProfile; signedIn: boole
           )}
         </section>
 
+        {p.isBot ? null : (
         <section className="panel" aria-labelledby="pact">
           <div className="panel-head">
             <h2 id="pact" className="panel-title">
@@ -194,6 +204,7 @@ export function ProfileView({ p, signedIn }: { p: PublicProfile; signedIn: boole
             <YearList years={d.years} active={d.grid.year} href={`/u/${p.handle}`} />
           </div>
         </section>
+        )}
       </div>
     </div>
   );

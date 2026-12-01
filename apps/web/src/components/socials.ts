@@ -7,7 +7,7 @@
 export const MAX_SOCIALS = 4;
 const MAX_URL = 200;
 
-export type SocialPlatform = 'x' | 'telegram' | 'instagram' | 'youtube' | 'linkedin' | 'github' | 'tiktok' | 'facebook' | 'link';
+export type SocialPlatform = 'x' | 'telegram' | 'instagram' | 'youtube' | 'linkedin' | 'github' | 'tiktok' | 'facebook' | 'reddit' | 'link';
 
 const HOSTS: [RegExp, SocialPlatform][] = [
   [/^(x|twitter)\.com$/, 'x'],
@@ -18,6 +18,7 @@ const HOSTS: [RegExp, SocialPlatform][] = [
   [/^github\.com$/, 'github'],
   [/^tiktok\.com$/, 'tiktok'],
   [/^(facebook|fb)\.com$/, 'facebook'],
+  [/^((old|new|np)\.)?reddit\.com$/, 'reddit'],
 ];
 
 export const PLATFORM_NAME: Record<SocialPlatform, string> = {
@@ -29,6 +30,7 @@ export const PLATFORM_NAME: Record<SocialPlatform, string> = {
   github: 'GitHub',
   tiktok: 'TikTok',
   facebook: 'Facebook',
+  reddit: 'Reddit',
   link: 'Link',
 };
 
@@ -60,6 +62,10 @@ export function socialLabel(url: string): string {
   const u = new URL(url);
   const platform = platformOf(url);
   const parts = u.pathname.split('/').filter(Boolean);
+  // Reddit has its own convention: u/name for people, r/name for communities.
+  if (platform === 'reddit' && parts.length >= 2 && /^(u|user|r)$/i.test(parts[0]!)) {
+    return `${parts[0]!.toLowerCase() === 'r' ? 'r' : 'u'}/${decodeURIComponent(parts[1]!)}`;
+  }
   if (platform !== 'link' && parts.length) {
     const first = platform === 'linkedin' && (parts[0] === 'in' || parts[0] === 'company') ? parts[1] : parts[0];
     if (first) return first.startsWith('@') ? decodeURIComponent(first) : `@${decodeURIComponent(first)}`;

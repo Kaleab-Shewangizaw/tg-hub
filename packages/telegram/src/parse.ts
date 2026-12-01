@@ -120,6 +120,7 @@ export function parseUpdate(update: TgUpdate): InboundEvent[] {
         type: 'account_link_requested',
         externalUserId: String(m.from.id),
         displayName: [m.from.first_name, m.from.last_name].filter(Boolean).join(' ') || m.from.username || 'Telegram user',
+        username: m.from.username || null,
         linkToken: match[1]!,
       });
     }

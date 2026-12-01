@@ -150,11 +150,7 @@ async function fetchHistory(channelId: string) {
 
   const client = await connect();
   try {
-    // Bots may refer to a channel they're in with access_hash 0 to get the real one.
-    const found = await client.invoke(new Api.channels.GetChannels({ id: [new Api.InputChannel({ channelId: helpers.returnBigInt(bareId), accessHash: helpers.returnBigInt(0) })] }));
-    const chat = found.chats.find((c): c is Api.Channel => c instanceof Api.Channel);
-    if (!chat) throw new Error('CHANNEL_INVALID');
-    const input = new Api.InputChannel({ channelId: chat.id, accessHash: chat.accessHash ?? helpers.returnBigInt(0) });
+    const input = await resolveChannel(client, bareId);
 
     const newestKnown = repo.maxExternalPostId(channel.id);
     const { messages: exported, scannedTo } = await scanMessages(
@@ -177,6 +173,105 @@ async function fetchHistory(channelId: string) {
 
     // Medals earned in the past are recorded quietly: no burst of messages for old posts.
     if (channel.userId) await checkMedals(channel.userId, { silent: true });
+  } finally {
+    await client.disconnect().catch(() => {});
+  }
+}
+
+/** Bots may refer to a channel they're in with access_hash 0 to get the real one. */
+async function resolveChannel(client: TelegramClient, bareId: string): Promise<Api.InputChannel> {
+  const found = await client.invoke(new Api.channels.GetChannels({ id: [new Api.InputChannel({ channelId: helpers.returnBigInt(bareId), accessHash: helpers.returnBigInt(0) })] }));
+  const chat = found.chats.find((c): c is Api.Channel => c instanceof Api.Channel);
+  if (!chat) throw new Error('CHANNEL_INVALID');
+  return new Api.InputChannel({ channelId: chat.id, accessHash: chat.accessHash ?? helpers.returnBigInt(0) });
+}
+
+// ─── Background refresh of views, forwards and reactions ─────────────────────
+
+/**
+ * Views and forwards only exist over MTProto, and they keep growing after a
+ * post goes out, so the background worker re-reads them for posts we already
+ * have: recent posts every hour, every post once a day. One request covers
+ * 100 posts, so this is far lighter than a history fetch.
+ */
+export const METRICS_RECENT_EVERY_MS = 60 * 60_000;
+export const METRICS_FULL_EVERY_MS = 24 * 60 * 60_000;
+export const METRICS_RECENT_DAYS = 14;
+const METRICS_KEYS = { recent: 'runtime.metricsRecentAt', full: 'runtime.metricsFullAt' } as const;
+const gm = globalThis as unknown as { __tallyMetricsRunning?: boolean };
+
+type Metrics = NonNullable<ReturnType<typeof parseTelegramExport>['posts'][number]['metrics']>;
+
+/** Views, forwards and reactions per message id, parsed exactly as a history fetch would. */
+export function metricsFromMessages(messages: Api.TypeMessage[], observedAt = new Date()): Map<string, Metrics> {
+  const exported = messages.filter((m): m is Api.Message => m instanceof Api.Message).map(toExport);
+  const parsed = parseTelegramExport({ type: 'private_channel', id: 0, messages: exported }, observedAt);
+  const out = new Map<string, Metrics>();
+  for (const p of parsed.posts) if (p.metrics && Object.keys(p.metrics).length) out.set(p.externalId, p.metrics);
+  return out;
+}
+
+/** Fetch these message ids in batches of 100 and return their metrics. */
+export async function collectMetrics(ids: number[], getBatch: (ids: number[]) => Promise<Api.TypeMessage[]>, pauseMs = PAUSE_MS): Promise<Map<string, Metrics>> {
+  const out = new Map<string, Metrics>();
+  for (let i = 0; i < ids.length; i += BATCH) {
+    for (const [id, m] of metricsFromMessages(await getBatch(ids.slice(i, i + BATCH)))) out.set(id, m);
+    if (pauseMs && i + BATCH < ids.length) await sleep(pauseMs);
+  }
+  return out;
+}
+
+/** Run the hourly (recent) or daily (all posts) refresh when one is due. Safe to call often. */
+export async function runMetricsRefreshIfDue(now = new Date()): Promise<void> {
+  if (!historyAvailability().ok || gm.__tallyMetricsRunning || running.size > 0) return;
+  const due = (key: string, every: number) => {
+    const last = repo.getAppSetting(key);
+    return !last || now.getTime() - Date.parse(last) >= every;
+  };
+  // The first daily run records old posts' medals quietly, like a history fetch.
+  const full = due(METRICS_KEYS.full, METRICS_FULL_EVERY_MS);
+  if (!full && !due(METRICS_KEYS.recent, METRICS_RECENT_EVERY_MS)) return;
+
+  gm.__tallyMetricsRunning = true;
+  try {
+    const since = full ? null : new Date(now.getTime() - METRICS_RECENT_DAYS * 86_400_000).toISOString();
+    await refreshMetrics(since, { silent: full });
+    repo.setAppSetting(METRICS_KEYS.recent, now.toISOString());
+    if (full) repo.setAppSetting(METRICS_KEYS.full, now.toISOString());
+  } finally {
+    gm.__tallyMetricsRunning = false;
+  }
+}
+
+async function refreshMetrics(since: string | null, opts: { silent: boolean }) {
+  const channels = repo.listLiveTelegramChannels();
+  if (channels.length === 0) return;
+  const client = await connect();
+  try {
+    const owners = new Set<string>();
+    for (const channel of channels) {
+      const ids = repo.listPostMessageIds(channel.id, since);
+      if (ids.length === 0) continue;
+      try {
+        const input = await resolveChannel(client, channel.externalId.replace(/^-100/, ''));
+        const metrics = await collectMetrics(ids, async (batch) => {
+          const res = await client.invoke(new Api.channels.GetMessages({ channel: input, id: batch.map((id) => new Api.InputMessageID({ id })) }));
+          return 'messages' in res ? res.messages : [];
+        });
+        let changed = 0;
+        for (const [externalId, m] of metrics) if (repo.mergePostMetrics(channel.id, externalId, m)) changed += 1;
+        if (changed && channel.userId) owners.add(channel.userId);
+      } catch (e) {
+        console.error('[metrics] refresh failed', channel.id, friendlyError(e));
+      }
+    }
+    for (const userId of owners) {
+      try {
+        await checkMedals(userId, opts);
+      } catch (e) {
+        console.error('[medals] check failed', userId, e);
+      }
+    }
   } finally {
     await client.disconnect().catch(() => {});
   }

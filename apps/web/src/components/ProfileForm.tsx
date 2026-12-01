@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useActionState, useRef, useState } from 'react';
+import { startTransition, useActionState, useRef, useState } from 'react';
 import { avatarAction, saveProfileAction, type AvatarFormState, type ProfileFormState } from '@/app/actions/social';
 import { Avatar } from './Avatar';
 import { SocialIcon } from './SocialIcon';
@@ -10,10 +10,15 @@ import { IconCamera } from './icons';
 
 interface Props {
   initial: { name: string; handle: string; bio: string | null; profilePublic: boolean; avatarUrl: string | null; website: string | null; socials: string[] };
+  /** Defaults to your own profile; Admin → Tally account passes the Tally account's actions. */
+  saveAction?: (prev: ProfileFormState, fd: FormData) => Promise<ProfileFormState>;
+  pictureAction?: (prev: AvatarFormState, fd: FormData) => Promise<AvatarFormState>;
+  title?: string;
+  description?: string;
 }
 
-export function ProfileForm({ initial }: Props) {
-  const [state, action, pending] = useActionState<ProfileFormState, FormData>(saveProfileAction, { ok: false, error: null });
+export function ProfileForm({ initial, saveAction = saveProfileAction, pictureAction = avatarAction, title = 'Public profile', description = 'How other creators find and follow you.' }: Props) {
+  const [state, action, pending] = useActionState<ProfileFormState, FormData>(saveAction, { ok: false, error: null });
   const [name, setName] = useState(initial.name);
   const [handle, setHandle] = useState(initial.handle);
   const [bio, setBio] = useState(initial.bio ?? '');
@@ -22,21 +27,44 @@ export function ProfileForm({ initial }: Props) {
   const [socials, setSocials] = useState(() => Array.from({ length: MAX_SOCIALS }, (_, i) => initial.socials[i] ?? ''));
   const fe = state.fieldErrors ?? {};
 
+  // After a save, show what was actually stored (trimmed, links cleaned up).
+  const [shown, setShown] = useState(state);
+  if (shown !== state) {
+    setShown(state);
+    if (state.saved) {
+      const v = state.saved;
+      setName(v.name);
+      setHandle(v.handle);
+      setBio(v.bio ?? '');
+      setIsPublic(v.profilePublic);
+      setWebsite(v.website ?? '');
+      setSocials(Array.from({ length: MAX_SOCIALS }, (_, i) => v.socials[i] ?? ''));
+    }
+  }
+
+  // Submit by hand: <form action> resets the form when the action finishes,
+  // which puts the page-load values back into these controlled inputs.
+  const onSubmit = (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    const fd = new FormData(e.currentTarget);
+    startTransition(() => action(fd));
+  };
+
   return (
     <section className="set-section" id="profile" aria-labelledby="prof-h">
       <div className="set-section-head set-section-head-row">
         <div>
           <h2 id="prof-h" className="set-section-title">
-            Public profile
+            {title}
           </h2>
-          <p className="set-section-desc">How other creators find and follow you.</p>
+          <p className="set-section-desc">{description}</p>
         </div>
         <Link href={`/u/${initial.handle}`} className="btn btn-ghost btn-sm">
           View profile
         </Link>
       </div>
-      <AvatarForm name={initial.name} handle={initial.handle} avatarUrl={initial.avatarUrl} />
-      <form action={action} className="set-card">
+      <AvatarForm name={initial.name} handle={initial.handle} avatarUrl={initial.avatarUrl} action={pictureAction} />
+      <form onSubmit={onSubmit} className="set-card">
         <div className="set-row">
           <div className="set-row-text">
             <label htmlFor="p-name">Display name</label>
@@ -180,8 +208,8 @@ export function ProfileForm({ initial }: Props) {
 }
 
 /** Profile picture: picking a file uploads it straight away. */
-function AvatarForm({ name, handle, avatarUrl }: { name: string; handle: string; avatarUrl: string | null }) {
-  const [state, action, pending] = useActionState<AvatarFormState, FormData>(avatarAction, { ok: false, error: null });
+function AvatarForm({ name, handle, avatarUrl, action: pictureAction }: { name: string; handle: string; avatarUrl: string | null; action: NonNullable<Props['pictureAction']> }) {
+  const [state, action, pending] = useActionState<AvatarFormState, FormData>(pictureAction, { ok: false, error: null });
   const form = useRef<HTMLFormElement>(null);
   return (
     <form ref={form} action={action} className="set-card avatar-form">

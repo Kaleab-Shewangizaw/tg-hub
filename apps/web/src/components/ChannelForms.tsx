@@ -14,7 +14,7 @@ export function LinkTelegram({ mode, linked }: { mode: 'live' | 'development'; l
     return (
       <form action={simulateLinkAction}>
         <button className={`btn ${linked ? 'btn-ghost' : 'btn-accent'}`} type="submit">
-          <IconTelegram size={15} /> {linked ? 'Re-link (simulated)' : 'Simulate pressing Start'}
+          <IconTelegram size={15} /> Simulate pressing Start
         </button>
       </form>
     );
@@ -41,7 +41,8 @@ export function LinkTelegram({ mode, linked }: { mode: 'live' | 'development'; l
           start(async () => {
             try {
               const r = await startLinkAction();
-              if (r.url) setLink(r.url);
+              if (r.error) setError(r.error);
+              else if (r.url) setLink(r.url);
               else setError('Bot username isn’t configured on the server.');
             } catch {
               setError('Couldn’t create a link. Try again.');
@@ -49,7 +50,7 @@ export function LinkTelegram({ mode, linked }: { mode: 'live' | 'development'; l
           })
         }
       >
-        <IconTelegram size={15} /> {pending ? 'Preparing…' : linked ? 'Link another account' : 'Link Telegram'}
+        <IconTelegram size={15} /> {pending ? 'Preparing…' : 'Link Telegram'}
       </button>
       {error ? (
         <p className="alert" role="alert">

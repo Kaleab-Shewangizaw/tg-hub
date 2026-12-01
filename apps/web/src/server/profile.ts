@@ -4,6 +4,7 @@ import { channelPhotos } from './channelPhotos';
 import { capabilitiesFor } from './platforms';
 import { medalSettings } from './medals';
 import * as repo from './repo';
+import { isSystemUser } from './system';
 
 /**
  * Public profile data. Only fields meant for other people leave this module:
@@ -40,6 +41,8 @@ export interface PublicProfile {
   creatorSince: string | null;
   isPublic: boolean;
   isOwner: boolean;
+  /** Tally's own account (a bot): no streaks or activity of its own, just the channels it helps run. */
+  isBot: boolean;
   viewerFollows: boolean;
   followers: number;
   following: number;
@@ -106,6 +109,7 @@ export function loadPublicProfile(handle: string, viewer: repo.UserRecord | null
     creatorSince: ownChannels.map((c) => c.since).sort()[0] ?? null,
     isPublic: owner.profilePublic,
     isOwner,
+    isBot: isSystemUser(owner.id),
     viewerFollows: viewer && !isOwner ? repo.isFollowing(viewer.id, owner.id) : false,
     followers,
     following,

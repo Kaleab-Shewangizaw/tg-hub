@@ -510,20 +510,33 @@ button.post-row {
   white-space: nowrap;
   font-size: 14px;
 }
-.post-react {
+/* Views · forwards · reactions on a post row. */
+.post-stats {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: 12px;
   font-size: 13px;
   font-weight: 550;
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
-.post-react svg {
+.post-stat {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.post-stat svg {
   color: var(--ink-3);
 }
-.post-react.is-none {
+.post-stats.is-none {
   color: var(--ink-3);
   font-weight: 500;
+}
+@media (max-width: 480px) {
+  .post-stats {
+    gap: 8px;
+    font-size: 12px;
+  }
 }
 .metric-note {
   display: flex;
@@ -2472,6 +2485,14 @@ a.menu-item {
   color: var(--ink-2);
 }
 
+/* "Bot" next to the Tally account's handle, like GitHub's bot label. */
+.profile-bot {
+  margin-left: 8px;
+  padding: 1px 7px;
+  font-size: 11px;
+  vertical-align: 1px;
+}
+
 .profile-meta {
   list-style: none;
   margin: 0;
@@ -3321,16 +3342,17 @@ a.pchannel-title:hover {
 .ag-with-years > .ag {
   min-width: 0;
 }
-/* The year list only sits beside the grid when there's room for it and
-   full-size cells; otherwise it becomes a row above, as on narrow screens.
-   Sized from the panel (a container) rather than the viewport, since the
-   profile's sidebar leaves the grid much less room than the dashboard. */
+/* The year list sits in a column on the right of the grid (newest on top, as
+   on GitHub) whenever the panel has room for it next to the 10px-minimum
+   cells; otherwise it becomes a row above the grid, right-aligned with the
+   newest year on the far right. Sized from the panel (a container) rather
+   than the viewport, since the profile's sidebar leaves the grid less room. */
 .panel:has(> .ag-with-years) {
   container-type: inline-size;
 }
-@container (min-width: 960px) {
+@container (min-width: 810px) {
   .ag-with-years:has(.years) {
-    grid-template-columns: minmax(0, 1fr) 84px;
+    grid-template-columns: minmax(0, 1fr) 72px;
     align-items: start;
   }
   .ag-with-years:has(.years) > .ag {
@@ -3339,10 +3361,11 @@ a.pchannel-title:hover {
 }
 .years {
   display: flex;
+  flex-direction: row-reverse;
   flex-wrap: wrap;
   gap: 4px;
 }
-@container (min-width: 960px) {
+@container (min-width: 810px) {
   .years {
     flex-direction: column;
     flex-wrap: nowrap;
@@ -3374,10 +3397,34 @@ a.pchannel-title:hover {
   background: var(--accent);
   color: var(--on-accent);
 }
-@container (max-width: 959.98px) {
+@container (max-width: 809.98px) {
   .ag-with-years .years {
     order: -1;
   }
+}
+
+/* Settings → Telegram: the linked account. */
+.tg-linked {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.tg-linked svg {
+  flex: none;
+  color: var(--accent);
+}
+.tg-linked > span {
+  display: grid;
+  min-width: 0;
+  font-size: 13.5px;
+}
+.tg-linked strong,
+.tg-linked a,
+.tg-linked .faint {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 /* ─── Settings: one centred column ───────────────────────────────────────── */

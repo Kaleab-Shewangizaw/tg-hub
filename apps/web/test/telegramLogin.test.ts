@@ -66,7 +66,7 @@ describe('sign in with Telegram', () => {
     const { startTelegramLogin, pollTelegramLogin, handleTelegramLoginUpdate } = await import('@/server/telegramLogin');
     const repo = await import('@/server/repo');
     const u = repo.createUser({ email: 'grace@example.com', name: 'Grace', passwordHash: 'x', settings: repo.defaultSettings('UTC') })!;
-    repo.setTelegramAccount(u.id, '55', 'Grace');
+    repo.linkTelegramAccount(u.id, { id: '55', name: 'Grace', username: null });
 
     const a = await startTelegramLogin('UTC');
     if (!a.ok) throw new Error(a.error);

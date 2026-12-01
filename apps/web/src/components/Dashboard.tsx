@@ -2,6 +2,7 @@ import { formatShortDate, type Channel, type DashboardModel, type MetricKey, typ
 import { ActivityGrid } from './ActivityGrid';
 import { IconFlame, IconHeart, IconInfo, IconLeaf, IconPause } from './icons';
 import { PostButton } from './PostDialog';
+import { PostStats } from './PostStats';
 import { ago, kindLabel } from './postFormat';
 import { YearList } from './YearList';
 
@@ -168,7 +169,7 @@ export function RecentPosts({ posts, capabilities }: { posts: Post[]; capabiliti
         <ol className="posts">
           {posts.slice(0, 6).map((p) => {
             const r = p.metrics.reactions;
-            const fresh = !r && Date.now() - Date.parse(p.publishedAt) < 3_600_000;
+            const fresh = !r && !p.metrics.views && Date.now() - Date.parse(p.publishedAt) < 3_600_000;
             const body = (
               <>
                 <span className="post-text">
@@ -178,17 +179,7 @@ export function RecentPosts({ posts, capabilities }: { posts: Post[]; capabiliti
                     {p.source === 'import' ? ' · imported' : p.source === 'simulated' ? ' · simulated' : ''}
                   </span>
                 </span>
-                <span className={`post-react ${r ? '' : 'is-none'}`}>
-                  {r ? (
-                    <>
-                      <IconHeart size={14} /> {r.value}
-                    </>
-                  ) : fresh ? (
-                    'pending'
-                  ) : (
-                    '—'
-                  )}
-                </span>
+                <PostStats views={p.metrics.views} forwards={p.metrics.forwards} reactions={r?.value} empty={fresh ? 'pending' : '—'} />
               </>
             );
             return (

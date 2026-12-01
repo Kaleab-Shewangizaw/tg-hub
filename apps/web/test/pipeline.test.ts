@@ -61,7 +61,7 @@ describe('Telegram pipeline (simulated updates through the real ingestion path)'
   it('sends a due reminder exactly once, even when the job runs repeatedly', async () => {
     const user = repo.createUser({ email: 'b@example.com', name: 'Bo', passwordHash: 'x', settings: { ...repo.defaultSettings('UTC'), cadence: { kind: 'daily', postsPerDay: 1 }, reminders: { enabled: true, time: '18:00', days: [0, 1, 2, 3, 4, 5, 6], quietHours: null } } })!;
     await tg.handleTelegramUpdate(simulateBotAdded(simulatedChannel('Quiet Channel', -1002222), 77), 'simulated');
-    repo.setTelegramAccount(user.id, '77', 'Bo');
+    repo.linkTelegramAccount(user.id, { id: '77', name: 'Bo', username: null });
     repo.claimChannelsAddedBy('telegram', '77', user.id);
 
     const now = new Date();
@@ -81,7 +81,7 @@ describe('medal messages', () => {
   it('records existing medals silently, then claims each new tier exactly once', async () => {
     const user = repo.createUser({ email: 'm@example.com', name: 'Mo', passwordHash: 'x', settings: repo.defaultSettings('UTC') })!;
     await tg.handleTelegramUpdate(simulateBotAdded(simulatedChannel('Mo Channel', -1009191), 91), 'simulated');
-    repo.setTelegramAccount(user.id, '91', 'Mo');
+    repo.linkTelegramAccount(user.id, { id: '91', name: 'Mo', username: null });
     repo.claimChannelsAddedBy('telegram', '91', user.id);
     const ch = simulatedChannel('Mo Channel', -1009191);
 
@@ -114,7 +114,7 @@ describe('bot replies', () => {
     expect(botReply(dm(987654, '/start abcDEF123'))).toBeNull();
 
     const user = repo.createUser({ email: 's@example.com', name: 'Sam Lee', passwordHash: 'x', settings: repo.defaultSettings('UTC') })!;
-    repo.setTelegramAccount(user.id, '987654', 'Sam');
+    repo.linkTelegramAccount(user.id, { id: '987654', name: 'Sam', username: null });
     expect(botReply(dm(987654, '/start'))?.text).toContain('Welcome back, Sam');
     expect(botReply(dm(987654, '/status'))?.text).toContain('No channel connected yet');
     expect(botReply(dm(987654, '/status'))?.chatId).toBe(987654);

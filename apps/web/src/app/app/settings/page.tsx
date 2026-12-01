@@ -5,10 +5,12 @@ import { runRemindersNowAction } from '@/app/actions/channels';
 import { MadeBy } from '@/components/MadeBy';
 import { MedalMessagesToggle } from '@/components/NotifyToggle';
 import { ProfileForm } from '@/components/ProfileForm';
+import { TelegramAccount } from '@/components/TelegramAccount';
 import { SettingsForm } from '@/components/SettingsForm';
 import { PanelSkeleton } from '@/components/Skeletons';
 import { requireUser } from '@/server/auth';
 import { telegramMode } from '@/server/botSettings';
+import { backfillTelegramUsername } from '@/server/telegram';
 import * as repo from '@/server/repo';
 
 export const metadata: Metadata = { title: 'Settings' };
@@ -22,7 +24,7 @@ export default function SettingsPage() {
 }
 
 async function Settings() {
-  const user = await requireUser();
+  const user = await backfillTelegramUsername(await requireUser());
   const mode = telegramMode();
   const outbox = mode === 'development' ? repo.listDevOutbox(user.id, 3) : [];
   const last = repo.recentReminders(user.id, 1)[0];
@@ -44,6 +46,10 @@ async function Settings() {
 
       <div className="settings">
         <ProfileForm initial={{ name: user.name, handle: user.handle, bio: user.bio, profilePublic: user.profilePublic, avatarUrl: user.avatarUrl, website: user.website, socials: user.socials }} />
+      </div>
+
+      <div className="settings">
+        <TelegramAccount linked={!!user.telegramUserId} name={user.telegramName} username={user.telegramUsername || null} />
       </div>
 
       <SettingsForm initial={user.settings} />
