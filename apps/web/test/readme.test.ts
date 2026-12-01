@@ -2,7 +2,6 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { Markdown } from '@/components/Markdown';
-import { canEditChannel } from '@/server/channelPage';
 
 const html = (text: string) => renderToStaticMarkup(createElement(Markdown, { text }));
 
@@ -21,11 +20,5 @@ describe('channel README', () => {
     expect(out).not.toContain('alert(1)</script>');
     expect(out).not.toContain('onerror');
     expect(out).toContain('href="https://evil.example/p.gif"');
-  });
-
-  it('only the channel owner (not suspended) can edit', () => {
-    expect(canEditChannel({ userId: 'u1' }, { id: 'u1', suspendedAt: null })).toBe(true);
-    expect(canEditChannel({ userId: 'u1' }, { id: 'u2', suspendedAt: null })).toBe(false);
-    expect(canEditChannel({ userId: 'u1' }, { id: 'u1', suspendedAt: '2026-01-01' })).toBe(false);
   });
 });

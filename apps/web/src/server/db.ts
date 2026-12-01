@@ -219,6 +219,17 @@ const MIGRATIONS: Migration[] = [
   ALTER TABLE channels ADD COLUMN readme_updated_at TEXT;
   ALTER TABLE channels ADD COLUMN readme_updated_by TEXT;
   `,
+  // 9: a channel's Telegram admins (ids and roles only), for its contributors list.
+  `
+  CREATE TABLE channel_admins (
+    channel_id TEXT NOT NULL REFERENCES channels(id) ON DELETE CASCADE,
+    telegram_user_id TEXT NOT NULL,
+    role TEXT NOT NULL,
+    PRIMARY KEY (channel_id, telegram_user_id)
+  );
+  CREATE INDEX channel_admins_user ON channel_admins(telegram_user_id);
+  ALTER TABLE channels ADD COLUMN admins_checked_at TEXT;
+  `,
 ];
 
 function migrate(db: DatabaseSync) {

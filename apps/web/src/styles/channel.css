@@ -358,3 +358,6 @@
   align-items: center;
   gap: 6px;
 }
+.repo-people-note {
+  line-height: 1.45;
+}

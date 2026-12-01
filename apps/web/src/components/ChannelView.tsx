@@ -119,19 +119,29 @@ export function ChannelView({ c, capabilities, signedIn, path }: { c: ChannelPag
 
           <section className="repo-people" aria-labelledby="ch-people">
             <h2 id="ch-people" className="repo-side-title">
-              Run by
+              Contributors <span className="panel-count mono">{1 + c.contributors.length}</span>
             </h2>
             <ul className="repo-people-list">
-              <li>
-                <Link href={`/u/${c.owner.handle}`} className="repo-person">
-                  <Avatar name={c.owner.name} seed={c.owner.handle} src={c.owner.avatarUrl} size={32} />
-                  <span>
-                    <strong>{c.owner.name}</strong>
-                    <span className="faint small">@{c.owner.handle}</span>
-                  </span>
-                </Link>
-              </li>
+              {[{ ...c.owner, label: 'Owner' }, ...c.contributors.map((p) => ({ ...p, label: p.role === 'creator' ? 'Creator' : 'Admin' }))].map((p) => (
+                <li key={p.id}>
+                  <Link href={`/u/${p.handle}`} className="repo-person">
+                    <Avatar name={p.name} seed={p.handle} src={p.avatarUrl} size={32} />
+                    <span>
+                      <strong>{p.name}</strong>
+                      <span className="faint small">
+                        @{p.handle} · {p.label}
+                      </span>
+                    </span>
+                  </Link>
+                </li>
+              ))}
             </ul>
+            {c.otherAdmins > 0 ? (
+              <p className="faint small">
+                +{c.otherAdmins} more {c.otherAdmins === 1 ? 'admin' : 'admins'} on Telegram
+              </p>
+            ) : null}
+            <p className="faint small repo-people-note">Contributors are the channel’s Telegram admins who have linked a Tally account.</p>
           </section>
         </aside>
       </div>

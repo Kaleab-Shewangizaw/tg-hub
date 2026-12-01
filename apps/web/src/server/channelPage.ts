@@ -1,5 +1,6 @@
 import 'server-only';
 import { buildDashboard, type DashboardModel } from '@emberly/core';
+import { refreshChannelAdminsIfStale } from './contributors';
 import { medalSettings } from './medals';
 import * as repo from './repo';
 
@@ -24,6 +25,10 @@ export interface ChannelPage {
   connectedAt: string;
   status: repo.ChannelRecord['status'];
   owner: ChannelPerson;
+  /** Other Tally members who help run the channel (its Telegram admins), public profiles only. */
+  contributors: (ChannelPerson & { role: repo.ChannelAdminRole })[];
+  /** Admins who aren't on Tally, or whose profiles are private. */
+  otherAdmins: number;
   stars: number;
   starredByViewer: boolean;
   isOwner: boolean;
@@ -37,12 +42,16 @@ export interface ChannelPage {
   dashboard: DashboardModel;
 }
 
-/** The people who run a channel may edit its page: its owner. */
-export function canEditChannel(channel: Pick<repo.ChannelRecord, 'userId'>, user: Pick<repo.UserRecord, 'id' | 'suspendedAt'>): boolean {
-  return !user.suspendedAt && channel.userId === user.id;
+/**
+ * The people who run a channel may edit its page: its owner, and Tally members
+ * who are admins of the channel on Telegram (its contributors).
+ */
+export function canEditChannel(channel: Pick<repo.ChannelRecord, 'id' | 'userId'>, user: Pick<repo.UserRecord, 'id' | 'suspendedAt'>): boolean {
+  if (user.suspendedAt) return false;
+  return channel.userId === user.id || repo.isChannelAdmin(channel.id, user.id);
 }
 
-const person = (u: repo.UserRecord): ChannelPerson => ({ id: u.id, name: u.name, handle: u.handle, avatarUrl: u.avatarUrl });
+const person = (u: ChannelPerson): ChannelPerson => ({ id: u.id, name: u.name, handle: u.handle, avatarUrl: u.avatarUrl });
 
 /** Just enough for page titles and link previews; no dates involved, so it's safe in metadata. */
 export function channelMeta(ref: string): { id: string; title: string; handle: string | null; ownerName: string; posts: number } | null {
@@ -61,6 +70,10 @@ export function loadChannelPage(ref: string, viewer: repo.UserRecord | null, now
   const isOwner = viewer?.id === owner.id;
   if ((!owner.profilePublic || owner.suspendedAt) && !isOwner) return null;
 
+  refreshChannelAdminsIfStale(channel);
+  const team = repo.channelContributors(channel.id);
+  const shown = team.people.filter((p) => p.id !== owner.id && p.profilePublic && !p.suspended);
+  const hidden = team.people.filter((p) => p.id !== owner.id).length - shown.length;
   const posts = repo.listPostsForChannel(channel.id);
   const dashboard = buildDashboard({ posts, channels: [channel], schedule: owner.settings, now, year, medalSettings: medalSettings() });
   const { counts, mine } = repo.channelStars([channel.id], viewer?.id ?? null);
@@ -77,6 +90,8 @@ export function loadChannelPage(ref: string, viewer: repo.UserRecord | null, now
     connectedAt: channel.connectedAt,
     status: channel.status,
     owner: person(owner),
+    contributors: shown.map((p) => ({ ...person(p), role: p.role })),
+    otherAdmins: team.otherAdmins + hidden,
     stars: counts.get(channel.id) ?? 0,
     starredByViewer: mine.has(channel.id),
     isOwner,

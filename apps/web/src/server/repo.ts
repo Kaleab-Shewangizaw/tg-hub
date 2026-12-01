@@ -998,3 +998,73 @@ export function setChannelReadme(channelId: string, text: string, userId: string
     .prepare('UPDATE channels SET readme = ?, readme_updated_at = ?, readme_updated_by = ? WHERE id = ?')
     .run(text || null, text ? nowIso() : null, text ? userId : null, channelId);
 }
+
+// ─── Channel admins (contributors) ───────────────────────────────────────────
+
+export type ChannelAdminRole = 'creator' | 'administrator';
+
+export function adminsCheckedAt(channelId: string): string | null {
+  const r = getDb().prepare('SELECT admins_checked_at FROM channels WHERE id = ?').get(channelId) as Row | undefined;
+  return str(r?.admins_checked_at);
+}
+
+export function markAdminsChecked(channelId: string, at = nowIso()) {
+  getDb().prepare('UPDATE channels SET admins_checked_at = ? WHERE id = ?').run(at, channelId);
+}
+
+/** Replace the stored admin list for a channel (Telegram user ids, bots excluded). */
+export function replaceChannelAdmins(channelId: string, admins: { telegramUserId: string; role: ChannelAdminRole }[]) {
+  transaction(() => {
+    const db = getDb();
+    db.prepare('DELETE FROM channel_admins WHERE channel_id = ?').run(channelId);
+    const add = db.prepare('INSERT OR IGNORE INTO channel_admins (channel_id, telegram_user_id, role) VALUES (?, ?, ?)');
+    for (const a of admins) add.run(channelId, a.telegramUserId, a.role);
+    db.prepare('UPDATE channels SET admins_checked_at = ? WHERE id = ?').run(nowIso(), channelId);
+  });
+}
+
+export interface ChannelContributor {
+  id: string;
+  name: string;
+  handle: string;
+  avatarUrl: string | null;
+  role: ChannelAdminRole;
+  profilePublic: boolean;
+  suspended: boolean;
+}
+
+/** Tally members who are admins of the channel (matched by their linked Telegram account), and how many admins aren't. */
+export function channelContributors(channelId: string): { people: ChannelContributor[]; otherAdmins: number } {
+  const rows = getDb()
+    .prepare(
+      `SELECT a.role, u.id, u.name, u.handle, u.avatar_url, u.profile_public, u.suspended_at
+       FROM channel_admins a LEFT JOIN users u ON u.telegram_user_id = a.telegram_user_id
+       WHERE a.channel_id = ? ORDER BY a.role = 'creator' DESC, u.name COLLATE NOCASE`,
+    )
+    .all(channelId) as Row[];
+  const people: ChannelContributor[] = [];
+  let otherAdmins = 0;
+  for (const r of rows) {
+    if (!r.id) {
+      otherAdmins += 1;
+      continue;
+    }
+    people.push({
+      id: String(r.id),
+      name: String(r.name),
+      handle: String(r.handle),
+      avatarUrl: str(r.avatar_url),
+      role: r.role === 'creator' ? 'creator' : 'administrator',
+      profilePublic: Number(r.profile_public) === 1,
+      suspended: r.suspended_at != null,
+    });
+  }
+  return { people, otherAdmins };
+}
+
+/** Whether this Tally user is a recorded admin of the channel. */
+export function isChannelAdmin(channelId: string, userId: string): boolean {
+  return !!getDb()
+    .prepare('SELECT 1 FROM channel_admins a JOIN users u ON u.telegram_user_id = a.telegram_user_id WHERE a.channel_id = ? AND u.id = ?')
+    .get(channelId, userId);
+}
