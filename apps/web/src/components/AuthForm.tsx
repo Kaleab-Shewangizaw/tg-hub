@@ -52,7 +52,14 @@ export function AuthForm({ mode, action }: Props) {
 
   const field = (name: string, label: string, type: string, autoComplete: string, placeholder?: string, extra?: React.ReactNode) => (
     <div className="field">
-      <label htmlFor={name}>{label}</label>
+      <div className="auth-label-row">
+        <label htmlFor={name}>{label}</label>
+        {name === 'password' && !up ? (
+          <Link href="/forgot-password" className="auth-forgot">
+            Forgot password?
+          </Link>
+        ) : null}
+      </div>
       <div className="auth-input">
         <input
           id={name}

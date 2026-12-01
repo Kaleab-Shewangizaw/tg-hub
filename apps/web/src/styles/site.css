@@ -183,3 +183,64 @@
     opacity: 0.6;
   }
 }
+
+/* Password label with "Forgot password?" on the right. */
+.auth-label-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+.auth-forgot {
+  font-size: 12.5px;
+  font-weight: 550;
+  color: var(--accent-ink);
+  text-decoration: none;
+}
+.auth-forgot:hover {
+  text-decoration: underline;
+}
+
+/* ─── Forgot password ────────────────────────────────────────────────────── */
+
+.auth-single {
+  min-height: 100dvh;
+  display: grid;
+}
+.auth-single .auth-pane {
+  min-height: 100dvh;
+}
+.reset-code {
+  font-size: 22px;
+  letter-spacing: 0.35em;
+  text-align: center;
+}
+.reset-notice {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--mint-soft);
+  color: var(--mint);
+  font-size: 13.5px;
+}
+.reset-meta {
+  margin: 0;
+  font-size: 13px;
+  color: var(--ink-3);
+  text-align: center;
+}
+.reset-help {
+  display: grid;
+  gap: 8px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  font-size: 13px;
+  color: var(--ink-2);
+}
+.reset-help p {
+  margin: 0;
+}
+.reset-help a {
+  color: var(--accent-ink);
+}
