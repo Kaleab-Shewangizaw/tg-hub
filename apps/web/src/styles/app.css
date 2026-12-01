@@ -2462,43 +2462,12 @@ a.menu-item {
   font-size: 12px;
   font-weight: 600;
 }
-.achievement-card-date,
-.achievement-card-max {
+.achievement-card-date {
   color: var(--ink-3);
   font-size: 12px;
-}
-.achievement-card-rule {
-  color: var(--ink-2);
 }
 .achievement-card-because {
   color: var(--ink-2);
-  padding-left: 10px;
-  border-left: 2px solid var(--line);
-}
-.achievement-card-next {
-  display: grid;
-  gap: 6px;
-  color: var(--ink-3);
-  font-size: 12px;
-}
-.achievement-card-progress {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  white-space: nowrap;
-}
-.achievement-card-bar {
-  flex: 1;
-  height: 6px;
-  border-radius: 999px;
-  background: var(--surface-3);
-  overflow: hidden;
-}
-.achievement-card-bar span {
-  display: block;
-  height: 100%;
-  border-radius: inherit;
-  background: var(--accent);
 }
 
 .profile-meta {

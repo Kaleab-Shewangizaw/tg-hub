@@ -7,7 +7,7 @@ import { MedalArt } from './MedalArt';
 /**
  * An achievement coin on a profile. Hovering or focusing it (or tapping it on
  * a touch screen) opens a card like GitHub's: the coin, its name and tier,
- * what it's for, when it was unlocked and how far the next tier is.
+ * when it was unlocked and how it was earned.
  */
 
 const CARD_WIDTH = 280;
@@ -16,6 +16,15 @@ const EDGE = 12;
 
 const unlockedOn = (iso: string) =>
   new Date(`${iso}T00:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
+
+/**
+ * How the medal was earned. The reasons are written to the creator ("Your
+ * posts…"), so visitors read them in the third person.
+ */
+function howEarned(m: MedalAward, isOwner: boolean): string {
+  const text = m.because ?? m.rule;
+  return isOwner ? text : text.replace(/^Your\b/, 'Their').replace(/\byour\b/g, 'their');
+}
 
 type Spot = { left: number; top: number; arrow: number; below: boolean };
 
@@ -79,7 +88,7 @@ export function AchievementBadge({ m, isOwner }: { m: MedalAward; isOwner: boole
   }, []);
 
   const tierLabel = m.tier > 1 ? `×${m.tier}` : null;
-  const progress = m.next ? Math.min(100, Math.round((m.next.current / m.next.target) * 100)) : null;
+  const reason = howEarned(m, isOwner);
 
   return (
     <>
@@ -123,23 +132,7 @@ export function AchievementBadge({ m, isOwner }: { m: MedalAward; isOwner: boole
               {m.earnedOn ? <p className="achievement-card-date">Unlocked {unlockedOn(m.earnedOn)}</p> : null}
             </div>
           </div>
-          <p className="achievement-card-rule">{m.rule}</p>
-          {isOwner && m.because ? <p className="achievement-card-because">{m.because}</p> : null}
-          {m.next && progress !== null ? (
-            <div className="achievement-card-next">
-              <p>Next: {m.next.label}</p>
-              <div className="achievement-card-progress">
-                <div className="achievement-card-bar" aria-hidden="true">
-                  <span style={{ width: `${progress}%` }} />
-                </div>
-                <span className="mono">
-                  {m.next.current.toLocaleString('en-US')} / {m.next.target.toLocaleString('en-US')}
-                </span>
-              </div>
-            </div>
-          ) : m.tier > 1 && m.tier === m.tierCount ? (
-            <p className="achievement-card-max">Highest tier reached</p>
-          ) : null}
+          <p className="achievement-card-because">{reason}</p>
         </div>
       ) : null}
     </>
