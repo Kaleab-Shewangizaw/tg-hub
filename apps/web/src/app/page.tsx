@@ -5,6 +5,7 @@ import { HeroPlayground } from '@/components/landing/HeroPlayground';
 import { ScrollMedals } from '@/components/landing/ScrollMedals';
 import { ScrollSteps } from '@/components/landing/ScrollSteps';
 import { ScrollYear } from '@/components/landing/ScrollYear';
+import { MadeBy } from '@/components/MadeBy';
 import { SessionCta } from '@/components/SessionCta';
 import { ThemeToggle } from '@/components/ThemeToggle';
 
@@ -178,6 +179,7 @@ export default function Landing() {
           <Logo /> Tally
         </span>
         <span className="faint small">Not affiliated with Telegram.</span>
+        <MadeBy />
       </footer>
     </div>
   );

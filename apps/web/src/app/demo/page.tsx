@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { Logo } from '@/components/icons';
 import { SessionCta } from '@/components/SessionCta';
+import { SiteFooter } from '@/components/SiteFooter';
 import { ThemeToggle } from '@/components/ThemeToggle';
 import { DemoDashboard } from './DemoDashboard';
 
@@ -27,6 +28,7 @@ export default function DemoPage() {
       </header>
       <main id="main" className="main">
         <DemoDashboard />
+        <SiteFooter />
       </main>
     </div>
   );

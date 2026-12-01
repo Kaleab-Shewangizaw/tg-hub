@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useActionState, useState, useSyncExternalStore } from 'react';
 import type { AuthFormState } from '@/app/actions/auth';
 import { Logo } from '@/components/icons';
+import { MadeBy } from '@/components/MadeBy';
 import { ThemeToggle } from '@/components/ThemeToggle';
 
 interface Props {
@@ -142,7 +143,10 @@ export function AuthForm({ mode, action }: Props) {
           </p>
         </div>
 
-        <footer className="auth-foot">Not affiliated with Telegram.</footer>
+        <footer className="auth-foot">
+          <span>Not affiliated with Telegram.</span>
+          <MadeBy />
+        </footer>
       </div>
 
       <Showcase up={up} chars={chars} pending={pending} />

@@ -7,6 +7,7 @@ import { Avatar } from './Avatar';
 import { IconLogout, IconShield, IconSliders, IconUser, Logo } from './icons';
 import { MenuDetails } from './MenuDetails';
 import { NavLinks } from './NavLinks';
+import { SiteFooter } from './SiteFooter';
 import { ThemeToggle } from './ThemeToggle';
 
 /**
@@ -26,6 +27,7 @@ export function SiteShell({ children }: { children: React.ReactNode }) {
       </header>
       <main id="main" className="main">
         {children}
+        <SiteFooter />
       </main>
       <Suspense fallback={null}>
         <BottomNav />
