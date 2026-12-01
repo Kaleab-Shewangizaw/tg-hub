@@ -2014,14 +2014,14 @@ html:has(dialog.pd[open]) {
   transition: transform 0.7s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 /* Hovering turns the coin in the light. */
-:is(.coin-row li, .medal-card, .lp-medal):hover .coin-art {
+:is(.coin-row li, .achievement-grid li, .medal-card, .lp-medal):hover .coin-art {
   transform: perspective(400px) rotateY(-20deg) translateY(-2px);
 }
-:is(.coin-row li, .medal-card, .lp-medal):hover .coin-sheen {
+:is(.coin-row li, .achievement-grid li, .medal-card, .lp-medal):hover .coin-sheen {
   transform: translate(20px, 16px);
 }
 @media (prefers-reduced-motion: reduce) {
-  :is(.coin-row li, .medal-card, .lp-medal):hover .coin-art {
+  :is(.coin-row li, .achievement-grid li, .medal-card, .lp-medal):hover .coin-art {
     transform: none;
   }
 }
@@ -2344,6 +2344,163 @@ a.menu-item {
   display: grid;
   width: 100%;
 }
+/* Achievements under the profile links, GitHub-style: coins only, four to a
+   row, name and reason on hover. */
+.profile-achievements {
+  display: grid;
+  gap: 12px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+.profile-side-title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+}
+.achievement-grid {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px 8px;
+  justify-items: center;
+}
+/* When the sidebar stacks above the content, keep the coins the same size
+   rather than stretching four across the whole page. */
+@media (max-width: 1099px) {
+  .achievement-grid {
+    grid-template-columns: repeat(auto-fill, 56px);
+    justify-content: start;
+    gap: 10px 12px;
+  }
+}
+.achievement-grid li {
+  display: flex;
+}
+.achievement {
+  appearance: none;
+  border: 0;
+  padding: 0;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+  border-radius: 50%;
+  display: flex;
+}
+.achievement:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+.achievement-grid li:has(.achievement:focus-visible) .coin-art {
+  transform: perspective(400px) rotateY(-20deg) translateY(-2px);
+}
+
+/* The card that opens over an achievement, like GitHub's. */
+.achievement-card {
+  position: fixed;
+  z-index: 60;
+  display: grid;
+  gap: 10px;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  box-shadow: var(--shadow-pop);
+  font-size: 13px;
+  line-height: 1.45;
+  animation: achievement-in 0.12s ease-out;
+}
+.achievement-card::after {
+  content: '';
+  position: absolute;
+  left: calc(var(--arrow) - 6px);
+  bottom: -7px;
+  width: 12px;
+  height: 12px;
+  background: var(--surface);
+  border-right: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+  transform: rotate(45deg);
+}
+.achievement-card.is-below::after {
+  bottom: auto;
+  top: -7px;
+  transform: rotate(225deg);
+}
+@keyframes achievement-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .achievement-card {
+    animation: none;
+  }
+}
+.achievement-card p {
+  margin: 0;
+}
+.achievement-card-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.achievement-card-name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 15px;
+  font-weight: 650;
+  color: var(--ink);
+}
+.achievement-card-tier {
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--surface-3);
+  font-size: 12px;
+  font-weight: 600;
+}
+.achievement-card-date,
+.achievement-card-max {
+  color: var(--ink-3);
+  font-size: 12px;
+}
+.achievement-card-rule {
+  color: var(--ink-2);
+}
+.achievement-card-because {
+  color: var(--ink-2);
+  padding-left: 10px;
+  border-left: 2px solid var(--line);
+}
+.achievement-card-next {
+  display: grid;
+  gap: 6px;
+  color: var(--ink-3);
+  font-size: 12px;
+}
+.achievement-card-progress {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  white-space: nowrap;
+}
+.achievement-card-bar {
+  flex: 1;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--surface-3);
+  overflow: hidden;
+}
+.achievement-card-bar span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--accent);
+}
+
 .profile-meta {
   list-style: none;
   margin: 0;

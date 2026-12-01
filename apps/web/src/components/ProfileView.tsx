@@ -1,13 +1,13 @@
 import Link from 'next/link';
 import { formatShortDate } from '@emberly/core';
 import type { PublicProfile } from '@/server/profile';
+import { AchievementBadge } from './AchievementBadge';
 import { ActivityGrid } from './ActivityGrid';
 import { channelPath } from './channelPath';
 import { SocialIcon } from './SocialIcon';
 import { PLATFORM_NAME, platformOf, socialLabel } from './socials';
 import { Avatar } from './Avatar';
 import { IconCalendar, IconFlame, IconLock, IconStar, IconTelegram, IconUsers } from './icons';
-import { MedalArt } from './MedalArt';
 import { FollowButton, StarButton } from './SocialButtons';
 import { YearList } from './YearList';
 
@@ -81,6 +81,21 @@ export function ProfileView({ p, signedIn }: { p: PublicProfile; signedIn: boole
             );
           })}
         </ul>
+
+        {earned.length > 0 ? (
+          <section className="profile-achievements" aria-labelledby="pmed">
+            <h2 id="pmed" className="profile-side-title">
+              Achievements <span className="panel-count mono">{earned.length}</span>
+            </h2>
+            <ul className="achievement-grid">
+              {earned.map((m) => (
+                <li key={m.id}>
+                  <AchievementBadge m={m} isOwner={p.isOwner} />
+                </li>
+              ))}
+            </ul>
+          </section>
+        ) : null}
       </aside>
 
       <div className="profile-main">
@@ -168,24 +183,6 @@ export function ProfileView({ p, signedIn }: { p: PublicProfile; signedIn: boole
             <YearList years={d.years} active={d.grid.year} href={`/u/${p.handle}`} />
           </div>
         </section>
-
-        {earned.length > 0 ? (
-        <section className="panel" aria-labelledby="pmed">
-          <div className="panel-head">
-            <h2 id="pmed" className="panel-title">
-              Achievements <span className="panel-count mono">{earned.length}</span>
-            </h2>
-          </div>
-          <ul className="coin-row">
-            {earned.map((m) => (
-              <li key={m.id} title={`${m.name}${m.tier > 1 ? ` ×${m.tier}` : ''}: ${m.because ?? m.rule}`}>
-                <MedalArt mark={m.mark} image={m.image} tier={m.tier} size={64} />
-                <span className="medal-cap">{m.name}</span>
-              </li>
-            ))}
-          </ul>
-        </section>
-        ) : null}
       </div>
     </div>
   );
