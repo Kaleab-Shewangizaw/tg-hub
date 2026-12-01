@@ -1,4 +1,4 @@
-import { formatShortDate, type Channel, type DashboardModel, type MetricKey, type Post, type PostMedalRule, type ProviderCapabilities } from '@emberly/core';
+import { formatShortDate, type Channel, type DashboardModel, type MetricKey, type Post, type ProviderCapabilities } from '@emberly/core';
 import { ActivityGrid } from './ActivityGrid';
 import { IconFlame, IconHeart, IconInfo, IconLeaf, IconPause } from './icons';
 import { PostButton } from './PostDialog';
@@ -33,12 +33,12 @@ export function DashboardView({ model, capabilities, basePath, onYear }: Dashboa
           <p className="panel-sub">{activitySummary(model)}</p>
         </div>
         <div className="ag-with-years">
-          <ActivityGrid key={model.grid.range.start} grid={model.grid} dayPosts={model.dayPosts} weekGoals={model.weekGoals} today={model.today} postMedals={model.postMedals} />
+          <ActivityGrid key={model.grid.range.start} grid={model.grid} dayPosts={model.dayPosts} weekGoals={model.weekGoals} today={model.today} />
           <YearList years={model.years} active={model.grid.year} href={basePath ?? undefined} onSelect={onYear} />
         </div>
       </section>
 
-      <RecentPosts posts={model.recentPosts} capabilities={capabilities} medals={model.postMedals} />
+      <RecentPosts posts={model.recentPosts} capabilities={capabilities} />
     </div>
   );
 }
@@ -151,7 +151,7 @@ export function UnsupportedMetricsNote({ capabilities }: { capabilities: Provide
   );
 }
 
-export function RecentPosts({ posts, capabilities, medals }: { posts: Post[]; capabilities: ProviderCapabilities; medals: PostMedalRule[] }) {
+export function RecentPosts({ posts, capabilities }: { posts: Post[]; capabilities: ProviderCapabilities }) {
   return (
     <section className="panel dash-wide" aria-labelledby="posts-title">
       <div className="panel-head">
@@ -195,7 +195,6 @@ export function RecentPosts({ posts, capabilities, medals }: { posts: Post[]; ca
               <li key={p.id}>
                 <PostButton
                   className="post-row"
-                  medals={medals}
                   post={{
                     kind: p.kind,
                     preview: p.textPreview,

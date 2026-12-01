@@ -71,12 +71,12 @@ export function ChannelView({ c, capabilities, signedIn, path }: { c: ChannelPag
               <span className="panel-sub">Tracking since {formatShortDate(d.trackingStart)}</span>
             </div>
             <div className="ag-with-years">
-              <ActivityGrid key={d.grid.range.start} grid={d.grid} dayPosts={d.dayPosts} weekGoals={null} today={d.today} postMedals={d.postMedals} />
+              <ActivityGrid key={d.grid.range.start} grid={d.grid} dayPosts={d.dayPosts} weekGoals={null} today={d.today} />
               <YearList years={d.years} active={d.grid.year} href={path} />
             </div>
           </section>
 
-          <RecentPosts posts={d.recentPosts} capabilities={capabilities} medals={d.postMedals} />
+          <RecentPosts posts={d.recentPosts} capabilities={capabilities} />
         </div>
 
         <aside className="repo-side" aria-label="About this channel">

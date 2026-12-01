@@ -1848,142 +1848,144 @@ html:has(dialog.pd[open]) {
 }
 .pd-reacts {
   display: grid;
-  gap: 12px;
+  gap: 10px;
 }
-.pd-label {
-  font-size: 12px;
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: var(--ink-3);
-}
-.pd-total {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 12px;
-}
-.pd-total p {
-  display: flex;
-  align-items: baseline;
-  gap: 8px;
-}
-.pd-total-num {
-  font-family: var(--font-mono);
-  font-size: 22px;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-}
-.pd-bars {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  /* Shared columns so labels like "Custom emoji" line up with plain emoji. */
-  grid-template-columns: minmax(28px, max-content) minmax(0, 1fr) auto;
-  gap: 8px 10px;
-}
-.pd-bar {
-  grid-column: 1 / -1;
-  display: grid;
-  grid-template-columns: subgrid;
-  align-items: center;
-}
-.pd-emoji {
-  font-size: 18px;
-  line-height: 1;
-  text-align: center;
-}
-.pd-emoji.is-text {
-  font-size: 12px;
-  font-weight: 550;
-  color: var(--ink-2);
-  text-align: left;
-  white-space: nowrap;
-}
-.pd-track {
-  height: 8px;
-  border-radius: 99px;
-  background: var(--surface-3);
-  overflow: hidden;
-}
-.pd-fill {
-  display: block;
-  height: 100%;
-  border-radius: inherit;
-  background: var(--accent);
-}
-.pd-count {
-  min-width: 64px;
-  text-align: right;
-  font-size: 13px;
-  font-weight: 550;
-  font-variant-numeric: tabular-nums;
-}
-.pd-meta {
-  padding-top: 2px;
-}
-.pd-stats {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 18px;
-  padding-top: 14px;
-  border-top: 1px solid var(--line);
-}
-.pd-stat {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-.pd-stat svg {
-  color: var(--ink-3);
-}
-.pd-stat-num {
-  font-family: var(--font-mono);
-  font-size: 15px;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-}
-.pd-stats-when {
-  margin-left: auto;
-}
-.pd-medals {
+
+/* Reactions · views · forwards. */
+.pd-numbers {
   display: grid;
   gap: 10px;
 }
-.pd-medals ul {
+.pd-tiles {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+}
+.pd-tile {
+  display: grid;
+  gap: 4px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  min-width: 0;
+}
+.pd-tile dt {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  font-weight: 550;
+  color: var(--ink-3);
+}
+.pd-tile dd {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: 20px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.pd-tile.is-reactions {
+  border-color: color-mix(in srgb, var(--accent) 35%, var(--line));
+  background: linear-gradient(160deg, var(--accent-soft), var(--surface-2) 70%);
+}
+.pd-tile.is-reactions dt {
+  color: var(--accent);
+}
+.pd-insight {
+  font-size: 13px;
+  color: var(--ink-2);
+}
+
+/* Reactions as chips, like Telegram's, the most used one lit up. */
+.pd-chips-wrap {
+  position: relative;
+}
+.pd-chips {
   list-style: none;
   margin: 0;
   padding: 0;
-  display: grid;
-  gap: 12px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
 }
-.pd-medals li {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: baseline;
-  gap: 6px 12px;
-}
-.pd-medal-name {
+.pd-chip {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  font-size: 13.5px;
+  gap: 7px;
+  padding: 6px 12px 6px 9px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface-2);
+  animation: pd-chip-in 0.32s cubic-bezier(0.2, 0.9, 0.3, 1.3) both;
+}
+.pd-chip.is-top {
+  border-color: color-mix(in srgb, var(--accent) 55%, transparent);
+  background: var(--accent-soft);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 14%, transparent);
+}
+.pd-chip-emoji {
+  font-size: 19px;
+  line-height: 1;
+}
+.pd-chip-emoji.is-text {
+  font-size: 12px;
   font-weight: 550;
+  color: var(--ink-2);
 }
-.pd-medal-meter {
-  grid-column: 1 / -1;
-  height: 4px;
-  border-radius: 99px;
-  background: var(--surface-3);
-  overflow: hidden;
+.pd-chip-count {
+  font-size: 13.5px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
 }
-.pd-medal-meter span {
-  display: block;
-  height: 100%;
-  border-radius: inherit;
-  background: var(--mint);
+.pd-chip.is-top .pd-chip-count {
+  color: var(--accent);
+}
+@keyframes pd-chip-in {
+  from {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+}
+.pd-burst {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: visible;
+}
+.pd-burst span {
+  position: absolute;
+  bottom: 50%;
+  line-height: 1;
+  opacity: 0;
+  animation: pd-float 1.5s cubic-bezier(0.2, 0.7, 0.3, 1) both;
+}
+@keyframes pd-float {
+  0% {
+    opacity: 0;
+    transform: translate(0, 10px) scale(0.5);
+  }
+  20% {
+    opacity: 1;
+    transform: translate(calc(var(--drift) * 0.3), -14px) scale(1.1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(var(--drift), -90px) scale(0.9);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pd-chip {
+    animation: none;
+  }
+  .pd-burst {
+    display: none;
+  }
+}
+.pd-meta {
+  padding-top: 2px;
 }
 .pd-foot {
   display: flex;

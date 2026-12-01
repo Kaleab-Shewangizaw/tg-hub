@@ -1,8 +1,8 @@
 'use client';
 
 import { useEffect, useId, useRef, useState } from 'react';
-import { formatLongDate, type DataSource, type MetricValue, type PostKind, type PostMedalRule, type ReactionCount } from '@emberly/core';
-import { IconEye, IconForward, IconTelegram, IconX } from './icons';
+import { formatLongDate, type DataSource, type MetricValue, type PostKind, type ReactionCount } from '@emberly/core';
+import { IconEye, IconForward, IconHeart, IconTelegram, IconX } from './icons';
 import { ago, kindLabel } from './postFormat';
 
 /** What the post dialog shows. Built from a dashboard Post or a DayPost. */
@@ -34,19 +34,19 @@ const SOURCE_LABEL: Partial<Record<DataSource, string>> = {
  * went out, and its reactions broken down by emoji. "Open in Telegram" lives
  * inside the dialog instead of being the row's only action.
  */
-export function PostButton({ post, medals = [], className, children }: { post: PostDetails; medals?: PostMedalRule[]; className: string; children: React.ReactNode }) {
+export function PostButton({ post, className, children }: { post: PostDetails; className: string; children: React.ReactNode }) {
   const [open, setOpen] = useState(false);
   return (
     <>
       <button type="button" className={className} onClick={() => setOpen(true)} aria-haspopup="dialog">
         {children}
       </button>
-      {open ? <PostDialog post={post} medals={medals} onClose={() => setOpen(false)} /> : null}
+      {open ? <PostDialog post={post} onClose={() => setOpen(false)} /> : null}
     </>
   );
 }
 
-function PostDialog({ post, medals, onClose }: { post: PostDetails; medals: PostMedalRule[]; onClose: () => void }) {
+function PostDialog({ post, onClose }: { post: PostDetails; onClose: () => void }) {
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
   // The moment the dialog opened, for "updated 5m ago" and "still fresh" checks.
@@ -96,29 +96,9 @@ function PostDialog({ post, medals, onClose }: { post: PostDetails; medals: Post
 
         <p className={`pd-text ${post.preview ? '' : 'is-empty'}`}>{post.preview ?? `${kind} without a caption`}</p>
 
+        <Numbers post={post} />
+
         <Reactions post={post} now={now} />
-
-        {post.views || post.forwards ? (
-          <section className="pd-stats" aria-label="Views and forwards">
-            {post.views ? (
-              <div className="pd-stat">
-                <IconEye size={15} />
-                <span className="pd-stat-num">{post.views.value.toLocaleString('en-US')}</span>
-                <span className="faint small">views</span>
-              </div>
-            ) : null}
-            {post.forwards ? (
-              <div className="pd-stat">
-                <IconForward size={15} />
-                <span className="pd-stat-num">{post.forwards.value.toLocaleString('en-US')}</span>
-                <span className="faint small">forwards</span>
-              </div>
-            ) : null}
-            <span className="pd-stats-when faint small">as of {ago((post.views ?? post.forwards)!.observedAt, now)}</span>
-          </section>
-        ) : null}
-
-        <MedalProgress post={post} medals={medals} />
 
         <footer className="pd-foot">
           {post.url ? (
@@ -134,6 +114,89 @@ function PostDialog({ post, medals, onClose }: { post: PostDetails; medals: Post
   );
 }
 
+/** Reactions, views and forwards side by side, with a line on how the post landed. */
+function Numbers({ post }: { post: PostDetails }) {
+  const reactions = post.reactions ?? 0;
+  const views = post.views?.value ?? null;
+  const forwards = post.forwards?.value ?? null;
+  const tiles = [
+    { key: 'reactions', icon: <IconHeart size={15} />, value: post.reactions, label: 'Reactions' },
+    { key: 'views', icon: <IconEye size={15} />, value: views, label: 'Views' },
+    { key: 'forwards', icon: <IconForward size={15} />, value: forwards, label: 'Forwards' },
+  ].filter((t) => t.value !== null);
+  if (tiles.length === 0) return null;
+
+  return (
+    <section className="pd-numbers" aria-label="How the post did">
+      <dl className="pd-tiles" style={{ gridTemplateColumns: `repeat(${tiles.length}, minmax(0, 1fr))` }}>
+        {tiles.map((t) => (
+          <div key={t.key} className={`pd-tile is-${t.key}`}>
+            <dt>
+              {t.icon} {t.label}
+            </dt>
+            <dd>{t.value!.toLocaleString('en-US')}</dd>
+          </div>
+        ))}
+      </dl>
+      <Insight reactions={reactions} views={views} forwards={forwards} top={post.breakdown[0] ?? null} />
+    </section>
+  );
+}
+
+/**
+ * One plain sentence about how the post landed: "1 in 12 viewers reacted",
+ * or without view counts, the favourite reaction ("👍 got half the reactions").
+ */
+function Insight({ reactions, views, forwards, top }: { reactions: number; views: number | null; forwards: number | null; top: ReactionCount | null }) {
+  const parts: string[] = [];
+  if (views && reactions > 0) {
+    const every = Math.round(views / reactions);
+    parts.push(every <= 1 ? 'Nearly every viewer reacted' : `1 in ${every.toLocaleString('en-US')} viewers reacted`);
+  }
+  if (views && forwards && forwards > 0) {
+    const every = Math.round(views / forwards);
+    parts.push(every <= 1 ? 'almost everyone shared it' : `1 in ${every.toLocaleString('en-US')} shared it`);
+  }
+  if (parts.length === 0 && top && reactions >= 5 && [...top.label].length <= 3) {
+    const share = top.count / reactions;
+    const of = share >= 0.95 ? 'nearly all' : share >= 0.45 && share <= 0.55 ? 'half' : `${Math.round(share * 100)}%`;
+    parts.push(`${top.label} got ${of} of the reactions`);
+  }
+  if (parts.length === 0) return null;
+  const text = parts.join(' · ');
+  return <p className="pd-insight">✨ {text.charAt(0).toUpperCase() + text.slice(1)}</p>;
+}
+
+/**
+ * Emoji drifting up from the reactions when the dialog opens: the top three,
+ * weighted by count. More reactions, more emoji (3 to 10), so one 🔥 stays modest.
+ */
+function Burst({ breakdown }: { breakdown: ReactionCount[] }) {
+  const emoji = breakdown.filter((r) => [...r.label].length <= 3).slice(0, 3);
+  if (emoji.length === 0) return null;
+  const total = emoji.reduce((n, r) => n + r.count, 0);
+  const size = Math.min(10, Math.max(3, Math.ceil(Math.log2(total + 1) * 2)));
+  const pieces: string[] = [];
+  for (const r of emoji) for (let i = 0; i < Math.max(1, Math.round((r.count / total) * size)); i++) pieces.push(r.label);
+  return (
+    <span className="pd-burst" aria-hidden>
+      {pieces.slice(0, 10).map((e, i) => (
+        <span
+          key={i}
+          style={{
+            left: `${8 + ((i * 37) % 84)}%`,
+            animationDelay: `${(i % 5) * 90 + Math.floor(i / 5) * 140}ms`,
+            fontSize: `${18 + ((i * 7) % 4) * 3}px`,
+            ['--drift' as string]: `${((i * 53) % 41) - 20}px`,
+          }}
+        >
+          {e}
+        </span>
+      ))}
+    </span>
+  );
+}
+
 function Reactions({ post, now }: { post: PostDetails; now: number }) {
   const total = post.reactions ?? 0;
 
@@ -141,81 +204,34 @@ function Reactions({ post, now }: { post: PostDetails; now: number }) {
     const fresh = post.source === 'live' && now - Date.parse(post.publishedAt) < 3_600_000;
     return (
       <section className="pd-reacts" aria-label="Reactions">
-        <h3 className="pd-label">Reactions</h3>
         <p className="day-empty">
-          {fresh ? 'None yet. Telegram usually reports reactions within a few minutes.' : post.reactions === 0 ? 'This post has no reactions.' : 'No reactions recorded for this post.'}
+          {fresh ? 'No reactions yet. Telegram usually reports them within a few minutes.' : post.reactions === 0 ? 'This post has no reactions.' : 'No reactions recorded for this post.'}
         </p>
       </section>
     );
   }
 
-  const top = post.breakdown[0]?.count ?? total;
   return (
     <section className="pd-reacts" aria-label="Reactions">
-      <div className="pd-total">
-        <h3 className="pd-label">Reactions</h3>
-        <p>
-          <span className="pd-total-num">{total.toLocaleString('en-US')}</span>
-          {post.breakdown.length > 1 ? <span className="faint small">{post.breakdown.length} kinds</span> : null}
-        </p>
-      </div>
-
       {post.breakdown.length > 0 ? (
-        <ul className="pd-bars">
-          {post.breakdown.map((r) => {
+        <div className="pd-chips-wrap">
+          <Burst breakdown={post.breakdown} />
+          <ul className="pd-chips">
+          {post.breakdown.map((r, i) => {
             const isEmoji = [...r.label].length <= 3;
             return (
-              <li key={r.label} className="pd-bar">
-                <span className={`pd-emoji ${isEmoji ? '' : 'is-text'}`} title={r.label}>
+              <li key={r.label} className={`pd-chip${i === 0 ? ' is-top' : ''}`} style={{ animationDelay: `${Math.min(i, 8) * 35}ms` }}>
+                <span className={`pd-chip-emoji${isEmoji ? '' : ' is-text'}`} title={r.label}>
                   {r.label}
                 </span>
-                <span className="pd-track" aria-hidden>
-                  <span className="pd-fill" style={{ width: `${Math.max(3, (r.count / top) * 100)}%` }} />
-                </span>
-                <span className="pd-count">
-                  {r.count.toLocaleString('en-US')}
-                  <span className="faint"> · {Math.round((r.count / total) * 100)}%</span>
-                </span>
+                <span className="pd-chip-count">{r.count.toLocaleString('en-US')}</span>
               </li>
             );
           })}
-        </ul>
+          </ul>
+        </div>
       ) : null}
-
       {post.reactionsAt ? <p className="pd-meta faint small">Updated {ago(post.reactionsAt, now)}</p> : null}
-    </section>
-  );
-}
-
-/** How far this post is toward each single-post medal (Crowd Pleaser, Spotlight, Word of Mouth). */
-function MedalProgress({ post, medals }: { post: PostDetails; medals: PostMedalRule[] }) {
-  const value = (m: PostMedalRule) => (m.metric === 'reactions' ? post.reactions : m.metric === 'views' ? post.views?.value : post.forwards?.value) ?? null;
-  const rows = medals.filter((m) => (value(m) ?? 0) > 0);
-  if (rows.length === 0) return null;
-  return (
-    <section className="pd-medals" aria-label="Medal progress">
-      <h3 className="pd-label">Medals</h3>
-      <ul>
-        {rows.map((m) => {
-          const v = value(m)!;
-          const tier = m.tiers.filter((t) => v >= t).length;
-          const next = m.tiers[tier];
-          const prev = tier > 0 ? m.tiers[tier - 1]! : 0;
-          const pct = next == null ? 100 : Math.round(((v - prev) / (next - prev)) * 100);
-          return (
-            <li key={m.id}>
-              <span className="pd-medal-name">
-                {m.name}
-                {tier > 0 ? <span className="chip chip-mint">{tier > 1 ? `×${tier}` : 'Earned'}</span> : null}
-              </span>
-              <span className="faint small">{next == null ? 'Top tier reached' : `${(next - v).toLocaleString('en-US')} more ${m.metric} for ${tier > 0 ? `×${tier + 1}` : 'the medal'}`}</span>
-              <span className="pd-medal-meter" aria-hidden>
-                <span style={{ width: `${Math.max(2, pct)}%` }} />
-              </span>
-            </li>
-          );
-        })}
-      </ul>
     </section>
   );
 }
