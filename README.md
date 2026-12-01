@@ -1,8 +1,8 @@
-# Emberly
+# Tally
 
-A calm activity profile for Telegram channel creators. Emberly records when you post, shows it as a readable year grid, keeps streaks in **your** chosen cadence (daily, specific days, or N per week), treats rest days and planned breaks as neutral, sends at most one gentle reminder a day, and awards medals that explain exactly why they were earned.
+A calm activity profile for Telegram channel creators. Tally records when you post, shows it as a readable year grid, keeps streaks in **your** chosen cadence (daily, specific days, or N per week), treats rest days and planned breaks as neutral, sends at most one gentle reminder a day, and awards medals that explain exactly why they were earned.
 
-> Working name: "Emberly". Everything (name, logo, palette, copy) is original and easy to rename.
+> Tally was first called "Emberly", which is why the packages are named `@emberly/*`. Built by Kaleab [Kal_X] (https://kal-x.vercel.app).
 
 ## Repository layout
 
@@ -112,6 +112,6 @@ One Docker container with a persistent volume, behind Caddy for HTTPS, on any Li
 ## Known limitations / next steps
 
 - SQLite is single-instance. Move `repo.ts` to Postgres before deploying to serverless or multiple instances.
-- One Emberly account owns a channel. Shared team access to a channel isn't modelled yet.
+- One Tally account owns a channel. Shared team access to a channel isn't modelled yet.
 - Reminders go only through Telegram DM. Push notifications in the mobile app (Expo Notifications) would be a natural second channel.
 - No email verification or password reset yet.

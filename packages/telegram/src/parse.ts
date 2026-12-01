@@ -70,10 +70,10 @@ function accessEvent(u: TgChatMemberUpdated): InboundEvent {
     mapped = 'active';
   } else if (status === 'left' || status === 'kicked') {
     mapped = 'disconnected';
-    detail = 'The Emberly bot was removed from this channel. Past activity is kept; new posts are not recorded.';
+    detail = 'The Tally bot was removed from this channel. Past activity is kept; new posts are not recorded.';
   } else {
     mapped = 'needs_attention';
-    detail = 'The Emberly bot needs to be a channel administrator to receive posts and reaction counts.';
+    detail = 'The Tally bot needs to be a channel administrator to receive posts and reaction counts.';
   }
   return {
     type: 'channel_access_changed',

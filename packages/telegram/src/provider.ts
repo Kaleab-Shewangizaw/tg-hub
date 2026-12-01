@@ -82,7 +82,7 @@ export function createTelegramProvider(opts: TelegramProviderOptions): PlatformP
       } catch (e) {
         if (e instanceof TelegramApiError && !e.retryable) {
           checks.push({
-            label: 'Emberly can see the channel',
+            label: 'Tally can see the channel',
             passed: false,
             help: 'Check the @username, and make sure the bot has been added to the channel as an administrator. Private channels connect automatically once you add the bot.',
           });
@@ -91,10 +91,10 @@ export function createTelegramProvider(opts: TelegramProviderOptions): PlatformP
         throw e;
       }
       if (chat.type !== 'channel') {
-        checks.push({ label: 'This is a channel', passed: false, help: 'Emberly tracks Telegram channels. Groups and chats are not supported yet.' });
+        checks.push({ label: 'This is a channel', passed: false, help: 'Tally tracks Telegram channels. Groups and chats are not supported yet.' });
         return { ok: false, status: 'pending', checks };
       }
-      checks.push({ label: 'Emberly can see the channel', passed: true });
+      checks.push({ label: 'Tally can see the channel', passed: true });
 
       const bot = await getMe();
       const botMember = await member(chat.id, bot.id);

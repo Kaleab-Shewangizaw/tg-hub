@@ -34,8 +34,8 @@ async function Channels() {
   const user = await requireUser();
   const mode = telegramMode();
   const channels = repo.listChannels(user.id);
-  const bot = mode === 'live' ? await telegramBotUsername() : 'emberly_bot';
-  const botName = `@${bot ?? 'emberly_bot'}`;
+  const bot = mode === 'live' ? await telegramBotUsername() : 'tally_bot';
+  const botName = `@${bot ?? 'tally_bot'}`;
   const linked = !!user.telegramUserId;
   const connected = channels.some((c) => c.status === 'active');
   const step = !linked ? 1 : !connected ? 2 : 3;

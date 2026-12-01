@@ -2,7 +2,7 @@
 
 Checked against the official Bot API docs (core.telegram.org/bots/api), **Bot API 10.4, 9 Nov 2026**. Releases 10.2 to 10.4 added nothing for channel analytics, views or message history.
 
-| Need | Possible? | How / limitation | What Emberly does |
+| Need | Possible? | How / limitation | What Tally does |
 | --- | --- | --- | --- |
 | See new channel posts | Yes | `channel_post` / `edited_channel_post` updates once the bot is in the channel (bots join channels as admins). | Records time, type, a 140-char preview and the link (public channels). |
 | Read posts from before the bot joined | **No** | No history method for bots. Pending updates are kept for at most 24 h. | **Fallback:** import a Telegram Desktop export (JSON). Days before tracking are shown as "untracked", never as missed. |

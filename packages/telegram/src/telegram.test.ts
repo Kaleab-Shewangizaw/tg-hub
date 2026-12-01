@@ -118,7 +118,7 @@ describe('provider.verifyChannel', () => {
           calls.push(method);
           const results: Record<string, unknown> = {
             getChat: { ...chat },
-            getMe: { id: 99, is_bot: true, first_name: 'Emberly', username: 'emberly_bot' },
+            getMe: { id: 99, is_bot: true, first_name: 'Tally', username: 'tally_bot' },
             getChatMemberCount: 1240,
           };
           if (method === 'getChatMember') {

@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """
-Export a Telegram channel's full post history for Emberly.
+Export a Telegram channel's full post history for Tally.
 
 Bots can't read posts from before they joined a channel, so this script signs
 in as *your* Telegram account (via Telethon) on your own machine and writes a
 file in the Telegram Desktop "Export chat history → JSON" format. Upload that
-file in Emberly under Channels → Import history. Your Telegram login never
+file in Tally under Channels → Import history. Your Telegram login never
 leaves your computer; the session file stays next to this script.
 
 Setup (once):
@@ -80,7 +80,7 @@ def reactions_of(message):
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Export a Telegram channel's history for Emberly.")
+    parser = argparse.ArgumentParser(description="Export a Telegram channel's history for Tally.")
     parser.add_argument("channel", help="@username, t.me link or numeric channel id")
     parser.add_argument("-o", "--out", help="output file (default: <channel>-history.json)")
     parser.add_argument("--session", default=os.path.join(os.path.dirname(os.path.abspath(__file__)), "telegram-history"),
@@ -95,7 +95,7 @@ def main():
     with TelegramClient(args.session, int(api_id), api_hash) as client:
         entity = client.get_entity(target)
         if not isinstance(entity, types.Channel) or entity.megagroup:
-            sys.exit("That's not a channel. Emberly tracks broadcast channels, not groups or chats.")
+            sys.exit("That's not a channel. Tally tracks broadcast channels, not groups or chats.")
 
         messages = []
         skipped = 0
@@ -124,14 +124,14 @@ def main():
     export = {
         "name": entity.title,
         "type": "public_channel" if entity.username else "private_channel",
-        "id": entity.id,  # bare id; Emberly adds the -100 prefix the Bot API uses
+        "id": entity.id,  # bare id; Tally adds the -100 prefix the Bot API uses
         "messages": messages,
     }
     out = args.out or f"{entity.username or entity.id}-history.json"
     with open(out, "w", encoding="utf-8") as f:
         json.dump(export, f, ensure_ascii=False, indent=1)
     print(f"Exported {len(messages)} posts from “{entity.title}” to {out} ({skipped} service messages skipped).")
-    print("Upload it in Emberly: Channels → Import history.")
+    print("Upload it in Tally: Channels → Import history.")
 
 
 if __name__ == "__main__":

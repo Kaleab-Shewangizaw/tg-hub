@@ -129,7 +129,7 @@ export function generateDemoData(now: Instant = new Date(), timeZone = 'UTC'): D
       title: 'Field Notes (demo)',
       handle: null,
       status: 'active',
-      statusDetail: 'Sample channel for exploring Emberly',
+      statusDetail: 'Sample channel for exploring Tally',
       source: 'demo',
       connectedAt: zonedTimeToUtc(start, 9 * 60, timeZone).toISOString(),
       lastEventAt: posts[posts.length - 1]?.publishedAt ?? null,

@@ -16,7 +16,7 @@ export function simulatedChannel(title: string, id = -1009000000000 - Math.floor
 }
 
 export function simulateBotAdded(chat: TgChat, fromUserId: number, at = new Date()): TgUpdate {
-  const bot = { id: 1, is_bot: true, first_name: 'Emberly (simulated)' };
+  const bot = { id: 1, is_bot: true, first_name: 'Tally (simulated)' };
   return {
     update_id: nextId(),
     my_chat_member: {

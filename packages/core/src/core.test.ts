@@ -190,7 +190,7 @@ describe('medals', () => {
     expect(byId.fire).toMatchObject({ earned: false, value: 60 });
   });
 
-  it('awards Starstruck from stars given on Emberly', () => {
+  it('awards Starstruck from stars given on Tally', () => {
     const stars = Array.from({ length: 12 }, (_, i) => `2026-02-${String(i + 1).padStart(2, '0')}T10:00:00Z`);
     const s = evaluateMedals({ posts: [], timeZone: 'UTC', stars }).find((m) => m.id === 'starstruck')!;
     expect(s).toMatchObject({ earned: true, tier: 1, value: 12, earnedOn: '2026-02-10' });
