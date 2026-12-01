@@ -585,3 +585,22 @@
 .contrib-bar a:hover {
   text-decoration: underline;
 }
+
+/* Contributor tag on profile channel lists. */
+.pchannel-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  min-width: 0;
+}
+.pchannel-tag {
+  font-size: 11.5px;
+  padding: 1px 8px;
+}
+.pchannel-text .faint a,
+.cc-names .faint a {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}

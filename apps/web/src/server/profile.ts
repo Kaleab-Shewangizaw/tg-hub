@@ -20,6 +20,8 @@ export interface PublicChannel {
   /** Earliest post we hold for this channel (imported history counts), else when it was connected. */
   since: string;
   lastPostAt: string | null;
+  /** Set when someone else connected the channel and this person helps run it (a Telegram admin). */
+  contributor: { ownerName: string; ownerHandle: string } | null;
 }
 
 export interface PublicProfile {
@@ -59,8 +61,17 @@ export function loadPublicProfile(handle: string, viewer: repo.UserRecord | null
     viewer?.id ?? null,
   );
   const { followers, following } = repo.followCounts(owner.id);
-  const stats = repo.channelPostStats(channels.map((c) => c.id));
-  const publicChannels = channels.map((c) => {
+  // Channels they help run, connected by someone whose profile is public. Listed, but not counted in this profile's stats.
+  const helping = repo.listContributedChannels(owner.id).filter((h) => {
+    const by = h.channel.userId ? repo.getUser(h.channel.userId) : null;
+    return by && by.profilePublic && !by.suspendedAt;
+  });
+  const helpStars = repo.channelStars(
+    helping.map((h) => h.channel.id),
+    viewer?.id ?? null,
+  );
+  const stats = repo.channelPostStats([...channels, ...helping.map((h) => h.channel)].map((c) => c.id));
+  const toPublic = (c: repo.ChannelRecord, stars: { counts: Map<string, number>; mine: Set<string> }, contributor: PublicChannel['contributor']): PublicChannel => {
     const st = stats.get(c.id);
     const since = [st?.firstPostAt, c.connectedAt].filter((x): x is string => !!x).sort()[0]!;
     return {
@@ -68,14 +79,16 @@ export function loadPublicProfile(handle: string, viewer: repo.UserRecord | null
       title: c.title,
       handle: c.handle,
       memberCount: c.memberCount,
-      stars: counts.get(c.id) ?? 0,
-      starredByViewer: mine.has(c.id),
+      stars: stars.counts.get(c.id) ?? 0,
+      starredByViewer: stars.mine.has(c.id),
       posts: st?.posts ?? 0,
       since,
       lastPostAt: st?.lastPostAt ?? null,
+      contributor,
     };
-  });
-
+  };
+  const ownChannels = channels.map((c) => toPublic(c, { counts, mine }, null));
+  const helpChannels = helping.map((h) => toPublic(h.channel, helpStars, h.owner ? { ownerName: h.owner.name, ownerHandle: h.owner.handle } : null));
   return {
     id: owner.id,
     name: owner.name,
@@ -85,14 +98,14 @@ export function loadPublicProfile(handle: string, viewer: repo.UserRecord | null
     handle: owner.handle,
     bio: owner.bio,
     joinedAt: owner.createdAt,
-    creatorSince: publicChannels.map((c) => c.since).sort()[0] ?? null,
+    creatorSince: ownChannels.map((c) => c.since).sort()[0] ?? null,
     isPublic: owner.profilePublic,
     isOwner,
     viewerFollows: viewer && !isOwner ? repo.isFollowing(viewer.id, owner.id) : false,
     followers,
     following,
     stars: [...counts.values()].reduce((a, b) => a + b, 0),
-    channels: publicChannels,
+    channels: [...ownChannels, ...helpChannels],
     dashboard,
     capabilities: capabilitiesFor('telegram'),
   };
@@ -130,7 +143,8 @@ export function loadCreatorChannels(handle: string, viewer: repo.UserRecord | nu
   const tz = owner.settings.timeZone;
   const today = localDate(now, tz);
   const byChannel = new Map<string, ReturnType<typeof repo.listPostsForUser>>();
-  for (const post of repo.listPostsForUser(owner.id)) {
+  const helped = profile.channels.filter((c) => c.contributor).flatMap((c) => repo.listPostsForChannel(c.id));
+  for (const post of [...repo.listPostsForUser(owner.id), ...helped]) {
     const list = byChannel.get(post.channelId) ?? [];
     list.push(post);
     byChannel.set(post.channelId, list);

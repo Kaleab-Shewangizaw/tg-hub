@@ -72,12 +72,22 @@ async function Channels({ params }: { params: Promise<{ handle: string }> }) {
                 <IconTelegram size={18} />
               </span>
               <div className="cc-names">
-                <Link href={channelPath(c)} className="cc-title">
-                  {c.title}
-                </Link>
-                <span className="faint small">{c.handle ? `t.me/${c.handle}` : 'Private channel'}</span>
+                <span className="pchannel-line">
+                  <Link href={channelPath(c)} className="cc-title">
+                    {c.title}
+                  </Link>
+                  {c.contributor ? <span className="chip chip-accent pchannel-tag">Contributor</span> : null}
+                </span>
+                <span className="faint small">
+                  {c.handle ? `t.me/${c.handle}` : 'Private channel'}
+                  {c.contributor ? (
+                    <>
+                      {' · '}connected by <Link href={`/u/${c.contributor.ownerHandle}`}>{c.contributor.ownerName}</Link>
+                    </>
+                  ) : null}
+                </span>
               </div>
-              <StarButton channelId={c.id} starred={c.starredByViewer} count={c.stars} signedIn={!!viewer} disabled={p.isOwner} />
+              <StarButton channelId={c.id} starred={c.starredByViewer} count={c.stars} signedIn={!!viewer} disabled={p.isOwner && !c.contributor} />
             </div>
 
             <dl className="cc-stats">

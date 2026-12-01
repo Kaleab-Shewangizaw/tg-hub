@@ -156,15 +156,27 @@ export function ProfileView({ p, signedIn }: { p: PublicProfile; signedIn: boole
                     <IconTelegram size={16} />
                   </span>
                   <div className="pchannel-text">
-                    <Link href={channelPath(c)} className="pchannel-title">
-                      {c.title}
-                    </Link>
+                    <span className="pchannel-line">
+                      <Link href={channelPath(c)} className="pchannel-title">
+                        {c.title}
+                      </Link>
+                      {c.contributor ? (
+                        <span className="chip chip-accent pchannel-tag" title={`${p.name} helps run this channel. ${c.contributor.ownerName} connected it.`}>
+                          Contributor
+                        </span>
+                      ) : null}
+                    </span>
                     <span className="faint small">
                       {c.handle ? `@${c.handle}` : 'Private channel'}
                       {c.memberCount != null ? ` · ${plural(c.memberCount, 'subscriber')}` : ''} · since {monthYear(c.since)}
+                      {c.contributor ? (
+                        <>
+                          {' · '}by <Link href={`/u/${c.contributor.ownerHandle}`}>{c.contributor.ownerName}</Link>
+                        </>
+                      ) : null}
                     </span>
                   </div>
-                  <StarButton channelId={c.id} starred={c.starredByViewer} count={c.stars} signedIn={signedIn} disabled={p.isOwner} />
+                  <StarButton channelId={c.id} starred={c.starredByViewer} count={c.stars} signedIn={signedIn} disabled={p.isOwner && !c.contributor} />
                 </li>
               ))}
             </ul>
