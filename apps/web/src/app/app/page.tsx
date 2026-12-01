@@ -3,12 +3,14 @@ import Link from 'next/link';
 import { Suspense } from 'react';
 import { formatLongDate, zonedParts } from '@emberly/core';
 import { ChannelStatusChip } from '@/components/ChannelStatus';
+import { channelPath } from '@/components/channelPath';
 import { DashboardView } from '@/components/Dashboard';
 import { IconArrow, IconInfo, IconTelegram } from '@/components/icons';
 import { DashboardSkeleton } from '@/components/Skeletons';
 import { parseYear } from '@/components/YearList';
 import { requireUser } from '@/server/auth';
-import { loadDashboard } from '@/server/dashboard';
+import { loadContributedDashboard, loadDashboard } from '@/server/dashboard';
+import * as repo from '@/server/repo';
 
 export const metadata: Metadata = { title: 'Overview' };
 
@@ -29,11 +31,78 @@ function greeting(minutes: number) {
 
 async function Overview({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const user = await requireUser();
-  const { year } = await searchParams;
-  const data = loadDashboard(user, new Date(), parseYear(year));
+  const { year, view } = await searchParams;
+  const now = new Date();
+  const data = loadDashboard(user, now, parseYear(year));
   const { channels, dashboard } = data;
   const first = user.name.split(' ')[0];
-  const { minutes } = zonedParts(new Date(), user.settings.timeZone);
+  const { minutes } = zonedParts(now, user.settings.timeZone);
+
+  // Channels someone else connected that this person helps run: shown like their own, tagged Contributor.
+  const helping = repo.listContributedChannels(user.id);
+  const wanted = typeof view === 'string' ? view : null;
+  const helpView =
+    helping.length > 0 && (channels.length === 0 || (wanted && wanted !== 'mine'))
+      ? loadContributedDashboard(user, helping.find((h) => h.channel.id === wanted)?.channel.id ?? helping[0]!.channel.id, now, parseYear(year))
+      : null;
+  const tabs =
+    channels.length + helping.length > 1 ? (
+      <nav className="dash-views" aria-label="Dashboards">
+        {channels.length > 0 ? (
+          <Link href="/app" className="dash-view" aria-current={!helpView ? 'page' : undefined}>
+            Your channels
+          </Link>
+        ) : null}
+        {helping.map((h) => (
+          <Link key={h.channel.id} href={`/app?view=${h.channel.id}`} className="dash-view" aria-current={helpView?.channel.id === h.channel.id ? 'page' : undefined}>
+            {h.channel.title}
+            <span className="dash-view-tag">Contributor</span>
+          </Link>
+        ))}
+      </nav>
+    ) : null;
+
+  if (helpView) {
+    const d = helpView.payload.dashboard;
+    return (
+      <>
+        {channels.length === 0 ? (
+          <p className="contrib-bar" role="note">
+            <span>
+              You’re seeing <b>{helpView.channel.title}</b>, a channel you help run.
+            </span>
+            <Link href="/app/channels">Add your own channel →</Link>
+          </p>
+        ) : null}
+        <div className="page-head rise">
+          <div>
+            <p className="eyebrow">{formatLongDate(d.today).replace(/, \d{4}$/, '')}</p>
+            <h1>
+              {greeting(minutes)}, {first}
+            </h1>
+          </div>
+          <div className="page-head-meta">
+            <span className="chip chip-accent" title="You’re a Telegram admin of this channel. It belongs to the account that connected it.">
+              {helpView.role === 'creator' ? 'Telegram owner' : 'Contributor'}
+            </span>
+            {helpView.owner ? (
+              <Link href={`/u/${helpView.owner.handle}`} className="chip">
+                Connected by {helpView.owner.name}
+              </Link>
+            ) : null}
+            <Link href={channelPath(helpView.channel)} className="chip">
+              Channel page
+            </Link>
+            <span className="chip" title="Goals and streaks follow the schedule of the person who connected the channel.">
+              {d.goalLabel}
+            </span>
+          </div>
+        </div>
+        {tabs}
+        <DashboardView model={d} capabilities={helpView.payload.capabilities} basePath={`/app?view=${helpView.channel.id}`} />
+      </>
+    );
+  }
 
   if (channels.length === 0) {
     return (
@@ -93,6 +162,7 @@ async function Overview({ searchParams }: { searchParams: Promise<Record<string,
         </p>
       ) : null}
 
+      {tabs}
       <DashboardView model={dashboard} capabilities={data.capabilities} basePath="/app" />
     </>
   );

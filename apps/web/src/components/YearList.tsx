@@ -33,7 +33,7 @@ export function YearList({
           );
         }
         return (
-          <Link key={y} href={value == null ? href! : `${href}?year=${y}`} scroll={false} aria-current={isActive ? 'true' : undefined}>
+          <Link key={y} href={value == null ? href! : `${href}${href!.includes('?') ? '&' : '?'}year=${y}`} scroll={false} aria-current={isActive ? 'true' : undefined}>
             {label}
           </Link>
         );
