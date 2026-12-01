@@ -1,6 +1,7 @@
 import 'server-only';
 import { buildActivityGrid, buildDashboard, countPostsByDay, localDate, type ActivityGrid, type DashboardModel, type ProviderCapabilities } from '@emberly/core';
 import { channelPhotos } from './channelPhotos';
+import { withForwardLinks } from './forwards';
 import { capabilitiesFor } from './platforms';
 import { medalSettings } from './medals';
 import * as repo from './repo';
@@ -60,7 +61,7 @@ export function loadPublicProfile(handle: string, viewer: repo.UserRecord | null
   if ((!owner.profilePublic || owner.suspendedAt) && !isOwner) return null;
 
   const channels = repo.listChannels(owner.id);
-  const posts = repo.listPostsForUser(owner.id);
+  const posts = withForwardLinks(repo.listPostsForUser(owner.id));
   const dashboard = buildDashboard({ posts, channels, schedule: owner.settings, now, year, stars: repo.starTimesForOwner(owner.id), medalSettings: medalSettings() });
   const { counts, mine } = repo.channelStars(
     channels.map((c) => c.id),

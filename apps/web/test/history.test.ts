@@ -33,7 +33,7 @@ describe('history over MTProto', () => {
       }),
     });
 
-    const parsed = parseTelegramExport({ name: 'Field Notes', type: 'private_channel', id: 777, messages: [photo, poll, reacted].map(toExport) });
+    const parsed = parseTelegramExport({ name: 'Field Notes', type: 'private_channel', id: 777, messages: [photo, poll, reacted].map((m) => toExport(m)) });
     expect(parsed.channel.externalId).toBe('-100777');
     expect(parsed.posts.map((p) => p.kind)).toEqual(['photo', 'poll', 'text']);
     expect(parsed.posts[1]!.textPreview).toBe('Tea or coffee?');

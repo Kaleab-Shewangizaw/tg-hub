@@ -48,6 +48,21 @@ export interface MetricValue {
   observedAt: string;
 }
 
+/** Where a forwarded post came from. */
+export interface ForwardOrigin {
+  /** A channel, a person, or a source we can't link to (a hidden account, or only a name is known). */
+  kind: 'channel' | 'user' | 'hidden';
+  title: string;
+  /** Public @username without the @, when there is one. */
+  username: string | null;
+  /** The source channel's platform id (Telegram's -100…), when known. */
+  externalId: string | null;
+  /** The original post's id in the source channel, when known. */
+  messageId: string | null;
+  /** Set by the app when the source channel is tracked there too: the path to its page. */
+  appPath?: string | null;
+}
+
 export interface Post {
   id: string;
   channelId: string;
@@ -62,6 +77,8 @@ export interface Post {
   url: string | null;
   source: DataSource;
   metrics: Partial<Record<MetricKey, MetricValue>>;
+  /** Set when the post was forwarded from somewhere else rather than written here. */
+  forwardedFrom?: ForwardOrigin | null;
 }
 
 export type ConnectionStatus =

@@ -9,6 +9,7 @@ import { ChannelAvatar } from './ChannelAvatar';
 import { IconEye, IconForward, IconHeart, IconLock, IconStar, IconTelegram, IconUsers } from './icons';
 import { monthYear } from './ProfileView';
 import { StarButton } from './SocialButtons';
+import { ActivityOverview } from './ActivityOverview';
 import { YearList } from './YearList';
 
 const fmt = (n: number) => n.toLocaleString('en-US');
@@ -72,6 +73,10 @@ export function ChannelView({ c, capabilities, signedIn, path }: { c: ChannelPag
             <div className="ag-with-years">
               <ActivityGrid key={d.grid.range.start} grid={d.grid} dayPosts={d.dayPosts} weekGoals={null} today={d.today} />
               <YearList years={d.years} active={d.grid.year} href={path} />
+            </div>
+            <div className="ov-inline">
+              <h3 className="ov-title">Activity overview</h3>
+              <ActivityOverview overview={d.overview} />
             </div>
           </section>
 

@@ -306,7 +306,20 @@ function toPost(r: Row): Post {
     url: str(r.url),
     source: r.source as DataSource,
     metrics: JSON.parse(String(r.metrics_json)) as Post['metrics'],
+    forwardedFrom: r.forwarded_from ? (JSON.parse(String(r.forwarded_from)) as Post['forwardedFrom']) : null,
   };
+}
+
+/** Tally channels among a set of platform ids (forward sources), so a forward can link to its Tally page. */
+export function channelsByExternalId(externalIds: string[]): Map<string, { id: string; handle: string | null }> {
+  const out = new Map<string, { id: string; handle: string | null }>();
+  const ids = [...new Set(externalIds)];
+  if (ids.length === 0) return out;
+  const rows = getDb()
+    .prepare(`SELECT id, handle, external_id FROM channels WHERE platform = 'telegram' AND user_id IS NOT NULL AND external_id IN (${ids.map(() => '?').join(',')})`)
+    .all(...ids) as Row[];
+  for (const r of rows) out.set(String(r.external_id), { id: String(r.id), handle: str(r.handle) });
+  return out;
 }
 
 export function listPostsForUser(userId: string): Post[] {
@@ -343,20 +356,33 @@ export function upsertPost(channelId: string, post: NormalizedPost, source: Data
   const existing = db.prepare('SELECT id, metrics_json FROM posts WHERE channel_id = ? AND external_id = ?').get(channelId, post.externalId) as Row | undefined;
   if (existing) {
     const metrics = { ...(JSON.parse(String(existing.metrics_json)) as object), ...(post.metrics ?? {}) };
-    db.prepare('UPDATE posts SET edited_at = COALESCE(?, edited_at), kind = ?, text_preview = ?, url = COALESCE(?, url), metrics_json = ? WHERE id = ?').run(
+    db.prepare('UPDATE posts SET edited_at = COALESCE(?, edited_at), kind = ?, text_preview = ?, url = COALESCE(?, url), metrics_json = ?, forwarded_from = COALESCE(?, forwarded_from) WHERE id = ?').run(
       post.editedAt ?? null,
       post.kind,
       post.textPreview,
       post.url,
       JSON.stringify(metrics),
+      post.forwardedFrom ? JSON.stringify(post.forwardedFrom) : null,
       String(existing.id),
     );
     return false;
   }
   db.prepare(
-    `INSERT INTO posts (id, channel_id, external_id, published_at, edited_at, kind, text_preview, url, source, metrics_json)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-  ).run(randomUUID(), channelId, post.externalId, post.publishedAt, post.editedAt ?? null, post.kind, post.textPreview, post.url, source, JSON.stringify(post.metrics ?? {}));
+    `INSERT INTO posts (id, channel_id, external_id, published_at, edited_at, kind, text_preview, url, source, metrics_json, forwarded_from)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+  ).run(
+    randomUUID(),
+    channelId,
+    post.externalId,
+    post.publishedAt,
+    post.editedAt ?? null,
+    post.kind,
+    post.textPreview,
+    post.url,
+    source,
+    JSON.stringify(post.metrics ?? {}),
+    post.forwardedFrom ? JSON.stringify(post.forwardedFrom) : null,
+  );
   return true;
 }
 

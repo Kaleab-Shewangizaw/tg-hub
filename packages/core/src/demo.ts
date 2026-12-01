@@ -1,5 +1,5 @@
 import { addDays, eachDay, localDate, startOfWeek, weekdayOf, zonedTimeToUtc, type Instant } from './dates';
-import type { Channel, Pause, Post, PostKind, ReactionCount, ReminderSettings, Schedule } from './types';
+import type { Channel, ForwardOrigin, Pause, Post, PostKind, ReactionCount, ReminderSettings, Schedule } from './types';
 
 /**
  * Deterministic sample data for demo mode. Everything produced here has
@@ -35,6 +35,13 @@ const PREVIEWS = [
   'Quick tip: batch your captions on Sunday evening.',
   'A small win worth sharing: 1,000 readers this week.',
   'Notes from a long walk without my phone.',
+];
+
+/** Made-up channels the demo forwards from. No @usernames, so nothing links to a real account. */
+const DEMO_SOURCES: ForwardOrigin[] = [
+  { kind: 'channel', title: 'Morning Pages', username: null, externalId: null, messageId: null },
+  { kind: 'channel', title: 'Small Studio Notes', username: null, externalId: null, messageId: null },
+  { kind: 'channel', title: 'Slow Reads', username: null, externalId: null, messageId: null },
 ];
 
 const KINDS: PostKind[] = ['text', 'text', 'photo', 'photo', 'video', 'text', 'poll', 'document'];
@@ -117,6 +124,9 @@ export function generateDemoData(now: Instant = new Date(), timeZone = 'UTC'): D
         url: null,
         source: 'demo',
         metrics,
+        // About one post in seven is a forward from another (made-up) channel. Picked by id, not rand(),
+        // so the rest of the sample stays exactly the same.
+        forwardedFrom: id % 7 === 3 ? DEMO_SOURCES[id % DEMO_SOURCES.length]! : null,
       });
     }
   }

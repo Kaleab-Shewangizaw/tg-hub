@@ -1,8 +1,9 @@
 'use client';
 
 import { useEffect, useId, useRef, useState } from 'react';
-import { formatLongDate, type DataSource, type MetricValue, type PostKind, type ReactionCount } from '@emberly/core';
+import { formatLongDate, type DataSource, type ForwardOrigin, type MetricValue, type PostKind, type ReactionCount } from '@emberly/core';
 import { IconEye, IconForward, IconHeart, IconTelegram, IconX } from './icons';
+import { ForwardedFrom } from './ForwardedFrom';
 import { ago, kindLabel } from './postFormat';
 
 /** What the post dialog shows. Built from a dashboard Post or a DayPost. */
@@ -18,6 +19,8 @@ export interface PostDetails {
   reactionsAt: string | null;
   views: MetricValue | null;
   forwards: MetricValue | null;
+  /** Where the post was forwarded from, when it's a forward. */
+  forwardedFrom?: ForwardOrigin | null;
   /** The creator's local date and HH:MM, when known; otherwise the viewer's clock is used. */
   localDate?: string;
   localTime?: string;
@@ -93,6 +96,8 @@ function PostDialog({ post, onClose }: { post: PostDetails; onClose: () => void 
             <IconX size={18} />
           </button>
         </header>
+
+        {post.forwardedFrom ? <ForwardedFrom from={post.forwardedFrom} link className="pd-fwd" /> : null}
 
         <p className={`pd-text ${post.preview ? '' : 'is-empty'}`}>{post.preview ?? `${kind} without a caption`}</p>
 

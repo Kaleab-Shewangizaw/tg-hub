@@ -14,7 +14,7 @@ import {
   type StreakSummary,
 } from './periods';
 import type { ProviderCapabilities } from './provider';
-import type { Channel, ISODate, MetricValue, Post, ReactionCount, Schedule } from './types';
+import type { Channel, ForwardOrigin, ISODate, MetricValue, Post, ReactionCount, Schedule } from './types';
 import type { SettingsInput } from './validation';
 
 /**
@@ -40,6 +40,34 @@ export interface DayPost {
   publishedAt: string;
   edited: boolean;
   source: Post['source'];
+  /** Where the post was forwarded from, when it's a forward. */
+  forwardedFrom: ForwardOrigin | null;
+}
+
+/**
+ * The mix of posts in the grid's range, like GitHub's activity overview:
+ * posts written in the channel (text, media, polls) and posts forwarded from
+ * elsewhere. Each post counts once; a forward counts only as a forward.
+ */
+export interface ActivityOverview {
+  total: number;
+  written: number;
+  media: number;
+  polls: number;
+  forwards: number;
+}
+
+const MEDIA_KINDS = new Set<Post['kind']>(['photo', 'video', 'audio', 'voice', 'document', 'sticker']);
+
+export function activityOverview(posts: Pick<Post, 'kind' | 'forwardedFrom'>[]): ActivityOverview {
+  const o: ActivityOverview = { total: posts.length, written: 0, media: 0, polls: 0, forwards: 0 };
+  for (const p of posts) {
+    if (p.forwardedFrom) o.forwards += 1;
+    else if (p.kind === 'poll') o.polls += 1;
+    else if (MEDIA_KINDS.has(p.kind)) o.media += 1;
+    else o.written += 1;
+  }
+  return o;
 }
 
 export interface DashboardModel {
@@ -58,6 +86,8 @@ export interface DashboardModel {
   postMedals: PostMedalRule[];
   /** Posts per local day within the grid range, for the day detail panel. */
   dayPosts: Record<ISODate, DayPost[]>;
+  /** Written vs forwarded posts (and media, polls) within the grid range. */
+  overview: ActivityOverview;
   recentPosts: Post[];
   totals: { posts: number; postsWithReactions: number; reactions: number };
 }
@@ -112,6 +142,7 @@ export function buildDashboard(input: {
       publishedAt: p.publishedAt,
       edited: !!p.editedAt,
       source: p.source,
+      forwardedFrom: p.forwardedFrom ?? null,
     });
   }
   // Each day's posts read top to bottom in the order they went out.
@@ -133,6 +164,7 @@ export function buildDashboard(input: {
     medals: evaluateMedals({ posts, timeZone: tz, stars: input.stars, settings: input.medalSettings }),
     postMedals: postMedalRules(input.medalSettings),
     dayPosts,
+    overview: activityOverview(Object.values(dayPosts).flat()),
     recentPosts: [...posts].sort((a, b) => b.publishedAt.localeCompare(a.publishedAt)).slice(0, input.recentLimit ?? 12),
     totals: {
       posts: posts.length,

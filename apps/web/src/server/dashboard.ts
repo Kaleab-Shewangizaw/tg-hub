@@ -1,6 +1,7 @@
 import 'server-only';
 import { buildDashboard, type DashboardResponse } from '@emberly/core';
 import { telegramMode } from './botSettings';
+import { withForwardLinks } from './forwards';
 import { capabilitiesFor } from './platforms';
 import { medalSettings } from './medals';
 import * as repo from './repo';
@@ -10,7 +11,7 @@ export type DashboardPayload = DashboardResponse;
 /** Shared by the web dashboard and the mobile API so both show the same numbers. */
 export function loadDashboard(user: repo.UserRecord, now = new Date(), year: number | null = null): DashboardPayload {
   const channels = repo.listChannels(user.id);
-  const posts = repo.listPostsForUser(user.id);
+  const posts = withForwardLinks(repo.listPostsForUser(user.id));
   const dashboard = buildDashboard({ posts, channels, schedule: user.settings, now, year, stars: repo.starTimesForOwner(user.id), medalSettings: medalSettings() });
   return {
     user: { name: user.name, telegramLinked: !!user.telegramUserId },
@@ -40,7 +41,7 @@ export function loadContributedDashboard(user: repo.UserRecord, channelId: strin
   if (!entry) return null;
   const owner = entry.channel.userId ? repo.getUser(entry.channel.userId) : null;
   const schedule = owner?.settings ?? user.settings;
-  const posts = repo.listPostsForChannel(entry.channel.id);
+  const posts = withForwardLinks(repo.listPostsForChannel(entry.channel.id));
   const dashboard = buildDashboard({ posts, channels: [entry.channel], schedule, now, year, medalSettings: medalSettings() });
   const { userId: _u, addedByExternalUser: _a, ...channel } = entry.channel;
   return {

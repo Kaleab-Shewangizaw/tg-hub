@@ -2,6 +2,7 @@ import 'server-only';
 import { buildDashboard, type DashboardModel } from '@emberly/core';
 import { channelPhotos } from './channelPhotos';
 import { refreshChannelAdminsIfStale } from './contributors';
+import { withForwardLinks } from './forwards';
 import { medalSettings } from './medals';
 import * as repo from './repo';
 import { TALLY_USER_ID } from './system';
@@ -78,7 +79,7 @@ export function loadChannelPage(ref: string, viewer: repo.UserRecord | null, now
   const team = repo.channelContributors(channel.id, { ownerTelegramId: owner.telegramUserId ?? channel.addedByExternalUser });
   const shown = team.people.filter((p) => p.id !== owner.id && p.profilePublic && !p.suspended);
   const hidden = team.people.filter((p) => p.id !== owner.id).length - shown.length;
-  const posts = repo.listPostsForChannel(channel.id);
+  const posts = withForwardLinks(repo.listPostsForChannel(channel.id));
   const dashboard = buildDashboard({ posts, channels: [channel], schedule: owner.settings, now, year, medalSettings: medalSettings() });
   const { counts, mine } = repo.channelStars([channel.id], viewer?.id ?? null);
   const sum = (k: 'views' | 'forwards') => {

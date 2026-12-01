@@ -1,5 +1,5 @@
-import type { ChannelRef, InboundEvent, MetricValue, NormalizedPost, PostKind, ReactionCount } from '@emberly/core';
-import type { TgChat, TgChatMemberUpdated, TgMessage, TgReactionCount, TgUpdate } from './types';
+import type { ChannelRef, ForwardOrigin, InboundEvent, MetricValue, NormalizedPost, PostKind, ReactionCount } from '@emberly/core';
+import type { TgChat, TgChatMemberUpdated, TgMessage, TgMessageOrigin, TgReactionCount, TgUpdate } from './types';
 
 /** Translate raw Telegram updates into platform-neutral events. Pure, no I/O. */
 
@@ -40,7 +40,23 @@ function normalizePost(m: TgMessage): NormalizedPost {
     kind: postKind(m),
     textPreview: preview(m.text ?? m.caption ?? m.poll?.question),
     url: postUrl(m.chat, m.message_id),
+    forwardedFrom: forwardOrigin(m.forward_origin),
   };
+}
+
+/** Where a forwarded message came from, in platform-neutral terms. */
+export function forwardOrigin(o: TgMessageOrigin | undefined): ForwardOrigin | null {
+  if (!o) return null;
+  switch (o.type) {
+    case 'channel':
+      return { kind: 'channel', title: o.chat.title ?? o.chat.username ?? 'A channel', username: o.chat.username ?? null, externalId: String(o.chat.id), messageId: String(o.message_id) };
+    case 'chat':
+      return { kind: 'channel', title: o.sender_chat.title ?? o.sender_chat.username ?? 'A group', username: o.sender_chat.username ?? null, externalId: String(o.sender_chat.id), messageId: null };
+    case 'user':
+      return { kind: 'user', title: [o.sender_user.first_name, o.sender_user.last_name].filter(Boolean).join(' ') || o.sender_user.username || 'Someone', username: o.sender_user.username ?? null, externalId: null, messageId: null };
+    case 'hidden_user':
+      return { kind: 'hidden', title: o.sender_user_name || 'Someone', username: null, externalId: null, messageId: null };
+  }
 }
 
 export function reactionLabel(r: TgReactionCount['type']): string {

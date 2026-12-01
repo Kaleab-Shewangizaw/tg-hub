@@ -658,3 +658,117 @@
     flex-wrap: wrap;
   }
 }
+
+/* ─── Forwarded posts ────────────────────────────────────────────────────── */
+
+.fwd {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  font-size: 12px;
+  color: var(--mint);
+}
+.fwd svg {
+  flex: none;
+}
+.fwd > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.fwd b {
+  font-weight: 600;
+}
+.fwd-link {
+  color: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.pd-fwd {
+  font-size: 13px;
+  padding: 6px 10px;
+  border-radius: 999px;
+  background: var(--mint-soft);
+  width: fit-content;
+  max-width: 100%;
+}
+
+/* ─── Activity overview (like GitHub's) ──────────────────────────────────── */
+
+.ov {
+  display: grid;
+  grid-template-columns: minmax(0, 260px) minmax(0, 1fr);
+  align-items: center;
+  gap: 8px 28px;
+  margin: 0;
+}
+.ov-chart {
+  width: 100%;
+  max-width: 260px;
+  height: auto;
+  overflow: visible;
+}
+.ov-axis {
+  stroke: var(--line-2, var(--line));
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+.ov-shape {
+  fill: color-mix(in srgb, var(--accent) 22%, transparent);
+  stroke: var(--accent);
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+.ov-dot {
+  fill: var(--surface);
+  stroke: var(--accent);
+  stroke-width: 2;
+}
+.ov-pct {
+  font-size: 13px;
+  font-weight: 650;
+  fill: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+.ov-name {
+  font-size: 11px;
+  fill: var(--ink-3);
+}
+.ov-label.is-fwd .ov-pct {
+  fill: var(--mint);
+}
+.ov-legend {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, max-content));
+  gap: 8px 24px;
+  font-size: 13px;
+  color: var(--ink-3);
+}
+.ov-legend b {
+  color: var(--ink);
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+.ov-legend .is-fwd b {
+  color: var(--mint);
+}
+.ov-inline {
+  display: grid;
+  gap: 10px;
+  margin-top: 18px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+.ov-title {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+@media (max-width: 560px) {
+  .ov {
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: center;
+  }
+}

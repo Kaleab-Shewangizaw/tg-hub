@@ -37,9 +37,17 @@ export interface TgMessage {
   document?: unknown;
   poll?: { question: string };
   sticker?: unknown;
+  /** Set on forwarded messages (Bot API 7.0+). */
+  forward_origin?: TgMessageOrigin;
   /** Inline buttons on a message the bot sent. */
   reply_markup?: { inline_keyboard?: { text: string; url?: string; callback_data?: string }[][] };
 }
+
+export type TgMessageOrigin =
+  | { type: 'channel'; date: number; chat: TgChat; message_id: number; author_signature?: string }
+  | { type: 'chat'; date: number; sender_chat: TgChat }
+  | { type: 'user'; date: number; sender_user: TgUser }
+  | { type: 'hidden_user'; date: number; sender_user_name: string };
 
 export type TgReactionType =
   | { type: 'emoji'; emoji: string }

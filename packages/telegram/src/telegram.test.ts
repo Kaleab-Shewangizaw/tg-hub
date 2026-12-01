@@ -16,8 +16,37 @@ describe('parseUpdate', () => {
         kind: 'photo',
         textPreview: 'Hello world',
         url: 'https://t.me/fieldnotes/42',
+        forwardedFrom: null,
       },
     });
+  });
+
+  it('records where a forwarded post came from', () => {
+    const source = { id: -1009876543210, type: 'channel' as const, title: 'Morning Pages', username: 'morningpages' };
+    const fromChannel = parseUpdate({ update_id: 5, channel_post: { message_id: 43, date: 1772625600, chat, text: 'Worth reading', forward_origin: { type: 'channel', date: 1772620000, chat: source, message_id: 77 } } });
+    expect(fromChannel[0]).toMatchObject({ post: { forwardedFrom: { kind: 'channel', title: 'Morning Pages', username: 'morningpages', externalId: '-1009876543210', messageId: '77' } } });
+    const fromHidden = parseUpdate({ update_id: 6, channel_post: { message_id: 44, date: 1772625600, chat, text: 'hi', forward_origin: { type: 'hidden_user', date: 1772620000, sender_user_name: 'Ada' } } });
+    expect(fromHidden[0]).toMatchObject({ post: { forwardedFrom: { kind: 'hidden', title: 'Ada', username: null, externalId: null } } });
+  });
+
+  it('reads forwards from exports and MTProto history', () => {
+    const r = parseTelegramExport({
+      name: 'Field Notes',
+      type: 'public_channel',
+      id: 1234567890,
+      messages: [
+        { id: 1, type: 'message', date_unixtime: '1772625600', text: 'mine' },
+        { id: 2, type: 'message', date_unixtime: '1772625700', text: 'theirs', forwarded_from: 'Morning Pages', forwarded_from_id: 'channel9876543210', forwarded_from_username: 'morningpages', forwarded_message_id: 77 },
+        { id: 3, type: 'message', date_unixtime: '1772625800', text: 'a person', forwarded_from: 'Ada', forwarded_from_id: 'user42' },
+        { id: 4, type: 'message', date_unixtime: '1772625900', text: 'name only', forwarded_from: 'Someone Hidden' },
+      ],
+    });
+    expect(r.posts.map((p) => p.forwardedFrom)).toEqual([
+      null,
+      { kind: 'channel', title: 'Morning Pages', username: 'morningpages', externalId: '-1009876543210', messageId: '77' },
+      { kind: 'user', title: 'Ada', username: null, externalId: null, messageId: null },
+      { kind: 'hidden', title: 'Someone Hidden', username: null, externalId: null, messageId: null },
+    ]);
   });
 
   it('sums anonymous reaction counts and keeps the breakdown', () => {

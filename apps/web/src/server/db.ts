@@ -274,6 +274,8 @@ const MIGRATIONS: Migration[] = [
   },
   // 12: the linked Telegram account's public @username, shown in Settings.
   `ALTER TABLE users ADD COLUMN telegram_username TEXT;`,
+  // 13: where a forwarded post came from (JSON ForwardOrigin); NULL for posts written in the channel.
+  `ALTER TABLE posts ADD COLUMN forwarded_from TEXT;`,
 ];
 
 function migrate(db: DatabaseSync) {

@@ -1,4 +1,4 @@
-import type { ChannelRef, NormalizedPost, PostKind } from '@emberly/core';
+import type { ChannelRef, ForwardOrigin, NormalizedPost, PostKind } from '@emberly/core';
 import { preview, reactionsMetric } from './parse';
 
 /**
@@ -29,6 +29,12 @@ interface ExportMessage {
   /** Not in Telegram Desktop exports; filled in when history is fetched over MTProto. */
   views?: number;
   forwards?: number;
+  /** Forwarded posts: the source's name, and in newer exports its id ("channel123…", "user123…"). */
+  forwarded_from?: string | null;
+  forwarded_from_id?: string;
+  /** Filled in over MTProto only: the source's @username and the original post's id. */
+  forwarded_from_username?: string;
+  forwarded_message_id?: number;
 }
 
 interface ExportFile {
@@ -71,6 +77,19 @@ function kindOf(m: ExportMessage): PostKind {
   return flattenText(m.text) ? 'text' : 'other';
 }
 
+/** A forward's origin from an export message, or null when it wasn't forwarded. */
+function exportForwardOrigin(m: ExportMessage): ForwardOrigin | null {
+  if (m.forwarded_from === undefined && !m.forwarded_from_id) return null;
+  const id = m.forwarded_from_id ?? '';
+  const channel = /^channel(\d+)$/.exec(id);
+  const username = m.forwarded_from_username ?? null;
+  const title = m.forwarded_from || username || 'Someone';
+  if (channel) return { kind: 'channel', title, username, externalId: `-100${channel[1]}`, messageId: m.forwarded_message_id != null ? String(m.forwarded_message_id) : null };
+  if (/^user\d+$/.test(id)) return { kind: 'user', title, username, externalId: null, messageId: null };
+  // A name only: a hidden account, or an older export.
+  return { kind: m.forwarded_from ? 'hidden' : 'user', title, username, externalId: null, messageId: null };
+}
+
 const isCount = (n: unknown): n is number => typeof n === 'number' && Number.isFinite(n) && n >= 0;
 
 export function parseTelegramExport(json: unknown, importedAt = new Date()): ExportImportResult {
@@ -106,6 +125,7 @@ export function parseTelegramExport(json: unknown, importedAt = new Date()): Exp
         ...(isCount(m.views) ? { views: { value: m.views, observedAt: importedAt.toISOString() } } : {}),
         ...(isCount(m.forwards) ? { forwards: { value: m.forwards, observedAt: importedAt.toISOString() } } : {}),
       },
+      forwardedFrom: exportForwardOrigin(m),
     });
   }
 

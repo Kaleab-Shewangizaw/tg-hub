@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { formatLongDate, WEEKDAY_SHORT, type ActivityGrid as Grid, type DayPost, type GridCell, type PeriodStatus } from '@emberly/core';
+import { ForwardedFrom } from './ForwardedFrom';
 import { PostButton } from './PostDialog';
 import { PostStats } from './PostStats';
 import { kindLabel } from './postFormat';
@@ -224,6 +225,7 @@ function DayDetail({ cell, posts }: { cell: GridCell; posts: DayPost[] }) {
                 <time className="day-time">{p.time}</time>
                 <span className="day-text">
                   <span className="day-preview">{p.preview ?? kindLabel(p.kind)}</span>
+                  {p.forwardedFrom ? <ForwardedFrom from={p.forwardedFrom} /> : null}
                   {p.preview && p.kind !== 'text' ? <span className="faint small">{kindLabel(p.kind)}</span> : null}
                 </span>
                 <PostStats views={p.views} forwards={p.forwards} reactions={p.reactions} />
@@ -245,6 +247,7 @@ function DayDetail({ cell, posts }: { cell: GridCell; posts: DayPost[] }) {
                     reactionsAt: p.reactionsAt,
                     views: p.views,
                     forwards: p.forwards,
+                    forwardedFrom: p.forwardedFrom,
                     localDate: cell.date,
                     localTime: p.time,
                   }}

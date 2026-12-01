@@ -157,7 +157,7 @@ async function fetchHistory(channelId: string) {
       async (from, count) => {
         const ids = Array.from({ length: count }, (_, i) => new Api.InputMessageID({ id: from + i }));
         const res = await client.invoke(new Api.channels.GetMessages({ channel: input, id: ids }));
-        return 'messages' in res ? res.messages : [];
+        return 'messages' in res ? { messages: res.messages, peers: peerNames(res) } : [];
       },
       newestKnown,
       (found, to) => setStatus(channelId, { state: 'running', found, added: 0, scannedTo: to }),
@@ -204,7 +204,7 @@ type Metrics = NonNullable<ReturnType<typeof parseTelegramExport>['posts'][numbe
 
 /** Views, forwards and reactions per message id, parsed exactly as a history fetch would. */
 export function metricsFromMessages(messages: Api.TypeMessage[], observedAt = new Date()): Map<string, Metrics> {
-  const exported = messages.filter((m): m is Api.Message => m instanceof Api.Message).map(toExport);
+  const exported = messages.filter((m): m is Api.Message => m instanceof Api.Message).map((m) => toExport(m));
   const parsed = parseTelegramExport({ type: 'private_channel', id: 0, messages: exported }, observedAt);
   const out = new Map<string, Metrics>();
   for (const p of parsed.posts) if (p.metrics && Object.keys(p.metrics).length) out.set(p.externalId, p.metrics);
@@ -294,7 +294,8 @@ export async function checkMtprotoCredentials(apiId: string, apiHash: string): P
  * already know of and several batches in a row come back with nothing.
  */
 export async function scanMessages(
-  getBatch: (from: number, count: number) => Promise<Api.TypeMessage[]>,
+  /** A batch of messages, optionally with the names of the channels and people they mention (for forwards). */
+  getBatch: (from: number, count: number) => Promise<Api.TypeMessage[] | { messages: Api.TypeMessage[]; peers: PeerNames }>,
   newestKnown: number,
   onProgress: (found: number, scannedTo: number) => void = () => {},
   pauseMs = PAUSE_MS,
@@ -303,8 +304,10 @@ export async function scanMessages(
   let emptyRun = 0;
   let scannedTo = 0;
   for (let from = 1; from <= MAX_ID; from += BATCH) {
-    const list = await getBatch(from, BATCH);
-    messages.push(...list.filter((m): m is Api.Message => m instanceof Api.Message).map(toExport));
+    const batch = await getBatch(from, BATCH);
+    const list = Array.isArray(batch) ? batch : batch.messages;
+    const peers = Array.isArray(batch) ? undefined : batch.peers;
+    messages.push(...list.filter((m): m is Api.Message => m instanceof Api.Message).map((m) => toExport(m, peers)));
     scannedTo = from + BATCH - 1;
     emptyRun = list.some((m) => !(m instanceof Api.MessageEmpty)) ? 0 : emptyRun + 1;
     onProgress(messages.length, scannedTo);
@@ -329,10 +332,38 @@ export interface ExportMessage {
   reactions?: { type: string; emoji?: string; count: number }[];
   views?: number;
   forwards?: number;
+  forwarded_from?: string | null;
+  forwarded_from_id?: string;
+  forwarded_from_username?: string;
+  forwarded_message_id?: number;
 }
 
-export function toExport(m: Api.Message): ExportMessage {
+/** Names and @usernames of the channels and people a batch of messages mentions, by "channel123" / "user123". */
+export type PeerNames = Map<string, { title: string; username: string | null }>;
+
+export function peerNames(res: { chats?: Api.TypeChat[]; users?: Api.TypeUser[] }): PeerNames {
+  const out: PeerNames = new Map();
+  for (const c of res.chats ?? []) {
+    if (c instanceof Api.Channel || c instanceof Api.Chat) out.set(`channel${c.id}`, { title: c.title, username: c instanceof Api.Channel ? (c.username ?? null) : null });
+  }
+  for (const u of res.users ?? []) {
+    if (u instanceof Api.User) out.set(`user${u.id}`, { title: [u.firstName, u.lastName].filter(Boolean).join(' ') || u.username || 'Someone', username: u.username ?? null });
+  }
+  return out;
+}
+
+export function toExport(m: Api.Message, peers: PeerNames = new Map()): ExportMessage {
   const out: ExportMessage = { id: m.id, type: 'message', date_unixtime: String(m.date), text: m.message ?? '' };
+  const fwd = m.fwdFrom;
+  if (fwd) {
+    const from = fwd.fromId;
+    const id = from instanceof Api.PeerChannel ? `channel${from.channelId}` : from instanceof Api.PeerUser ? `user${from.userId}` : from instanceof Api.PeerChat ? `channel${from.chatId}` : undefined;
+    const known = id ? peers.get(id) : undefined;
+    out.forwarded_from = known?.title ?? fwd.fromName ?? null;
+    if (id) out.forwarded_from_id = id;
+    if (known?.username) out.forwarded_from_username = known.username;
+    if (fwd.channelPost) out.forwarded_message_id = fwd.channelPost;
+  }
   if (m.editDate) out.edited_unixtime = String(m.editDate);
 
   if (m.media instanceof Api.MessageMediaPhoto) out.photo = '(photo)';

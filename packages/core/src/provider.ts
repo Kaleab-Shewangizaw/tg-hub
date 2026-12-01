@@ -1,4 +1,4 @@
-import type { ConnectionStatus, MetricKey, MetricValue, PlatformId, PostKind } from './types';
+import type { ConnectionStatus, ForwardOrigin, MetricKey, MetricValue, PlatformId, PostKind } from './types';
 
 /**
  * The boundary every platform integration implements. The rest of the
@@ -32,6 +32,8 @@ export interface NormalizedPost {
   textPreview: string | null;
   url: string | null;
   metrics?: Partial<Record<MetricKey, MetricValue>>;
+  /** Set when the post is a forward from another channel or person. */
+  forwardedFrom?: ForwardOrigin | null;
 }
 
 export interface ChannelRef {

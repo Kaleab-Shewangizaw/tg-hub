@@ -1,6 +1,8 @@
 import { formatShortDate, type Channel, type DashboardModel, type MetricKey, type Post, type ProviderCapabilities } from '@emberly/core';
 import { ActivityGrid } from './ActivityGrid';
 import { IconFlame, IconHeart, IconInfo, IconLeaf, IconPause } from './icons';
+import { ActivityOverview } from './ActivityOverview';
+import { ForwardedFrom } from './ForwardedFrom';
 import { PostButton } from './PostDialog';
 import { PostStats } from './PostStats';
 import { ago, kindLabel } from './postFormat';
@@ -37,6 +39,16 @@ export function DashboardView({ model, capabilities, basePath, onYear }: Dashboa
           <ActivityGrid key={model.grid.range.start} grid={model.grid} dayPosts={model.dayPosts} weekGoals={model.weekGoals} today={model.today} />
           <YearList years={model.years} active={model.grid.year} href={basePath ?? undefined} onSelect={onYear} />
         </div>
+      </section>
+
+      <section className="panel dash-wide" aria-labelledby="overview-title">
+        <div className="panel-head">
+          <h2 className="panel-title" id="overview-title">
+            Activity overview
+          </h2>
+          <p className="panel-sub">{model.grid.year ? `In ${model.grid.year}` : 'In the last year'}</p>
+        </div>
+        <ActivityOverview overview={model.overview} />
       </section>
 
       <RecentPosts posts={model.recentPosts} capabilities={capabilities} />
@@ -174,6 +186,7 @@ export function RecentPosts({ posts, capabilities }: { posts: Post[]; capabiliti
               <>
                 <span className="post-text">
                   <span className="post-preview">{p.textPreview ?? kindLabel(p.kind)}</span>
+                  {p.forwardedFrom ? <ForwardedFrom from={p.forwardedFrom} /> : null}
                   <span className="faint small" suppressHydrationWarning>
                     {ago(p.publishedAt)}
                     {p.source === 'import' ? ' · imported' : p.source === 'simulated' ? ' · simulated' : ''}
@@ -198,6 +211,7 @@ export function RecentPosts({ posts, capabilities }: { posts: Post[]; capabiliti
                     reactionsAt: r?.observedAt ?? null,
                     views: p.metrics.views ?? null,
                     forwards: p.metrics.forwards ?? null,
+                    forwardedFrom: p.forwardedFrom ?? null,
                   }}
                 >
                   {body}
