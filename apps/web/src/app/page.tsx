@@ -5,6 +5,7 @@ import { HeroPlayground } from '@/components/landing/HeroPlayground';
 import { ScrollMedals } from '@/components/landing/ScrollMedals';
 import { ScrollSteps } from '@/components/landing/ScrollSteps';
 import { ScrollYear } from '@/components/landing/ScrollYear';
+import { SessionCta } from '@/components/SessionCta';
 import { ThemeToggle } from '@/components/ThemeToggle';
 
 // A fixed date keeps the landing page fully static.
@@ -57,12 +58,7 @@ export default function Landing() {
         </Link>
         <div className="lp-nav-cta">
           <ThemeToggle />
-          <Link href="/sign-in" className="btn btn-ghost btn-sm">
-            Sign in
-          </Link>
-          <Link href="/sign-up" className="btn btn-accent btn-sm">
-            Get started
-          </Link>
+          <SessionCta accent />
         </div>
       </header>
 

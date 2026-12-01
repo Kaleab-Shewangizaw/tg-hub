@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { Logo } from '@/components/icons';
+import { SessionCta } from '@/components/SessionCta';
 import { ThemeToggle } from '@/components/ThemeToggle';
 import { DemoDashboard } from './DemoDashboard';
 
@@ -20,12 +21,7 @@ export default function DemoPage() {
           </Link>
           <div className="topbar-right">
             <ThemeToggle />
-            <Link href="/sign-in" className="btn btn-ghost btn-sm">
-              Sign in
-            </Link>
-            <Link href="/sign-up" className="btn btn-sm">
-              Get started
-            </Link>
+            <SessionCta />
           </div>
         </div>
       </header>

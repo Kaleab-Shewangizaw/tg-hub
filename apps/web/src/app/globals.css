@@ -280,6 +280,20 @@ button {
   padding: 0 12px;
   font-size: 13px;
 }
+/* Header buttons outside the app: room held while the session is checked. */
+.session-cta-wait {
+  display: inline-block;
+  width: 168px;
+  height: 32px;
+}
+.session-cta-avatar {
+  display: inline-flex;
+  border-radius: 50%;
+}
+.session-cta-avatar:focus-visible {
+  outline: none;
+  box-shadow: var(--ring);
+}
 .btn-text {
   background: none;
   border: none;
