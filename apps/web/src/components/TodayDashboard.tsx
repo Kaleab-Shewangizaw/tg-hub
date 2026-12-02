@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { formatShortDate, type DashboardModel, type GridCell } from '@emberly/core';
+import { formatShortDate, type DashboardModel, type DayMilestone, type GridCell } from '@emberly/core';
 import { ActivityGrid } from './ActivityGrid';
 import { ChannelAvatar } from './ChannelAvatar';
 import { channelPath } from './channelPath';
@@ -24,7 +24,17 @@ export interface ChannelActivityRow {
  * opening the channel's page and its posts. Today's progress sits in the left
  * column (ProgressCard).
  */
-export function CenterDashboard({ model, basePath, channels }: { model: DashboardModel; basePath: string; channels: ChannelActivityRow[] }) {
+export function CenterDashboard({
+  model,
+  basePath,
+  channels,
+  milestones,
+}: {
+  model: DashboardModel;
+  basePath: string;
+  channels: ChannelActivityRow[];
+  milestones?: Record<string, DayMilestone[]>;
+}) {
   return (
     <div className="today-dash">
       <section className="panel" aria-labelledby="activity-title">
@@ -35,7 +45,7 @@ export function CenterDashboard({ model, basePath, channels }: { model: Dashboar
           <p className="panel-sub">{activitySummary(model)}</p>
         </div>
         <div className="ag-with-years">
-          <ActivityGrid key={model.grid.range.start} grid={model.grid} dayPosts={model.dayPosts} weekGoals={model.weekGoals} today={model.today} overview={model.overview} />
+          <ActivityGrid key={model.grid.range.start} grid={model.grid} dayPosts={model.dayPosts} weekGoals={model.weekGoals} today={model.today} overview={model.overview} channels={channels} milestones={milestones} />
           <YearList years={model.years} active={model.grid.year} href={basePath} />
         </div>
       </section>

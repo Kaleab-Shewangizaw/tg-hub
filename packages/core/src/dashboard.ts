@@ -23,6 +23,8 @@ import type { SettingsInput } from './validation';
  */
 export interface DayPost {
   id: string;
+  /** The channel it was posted in. */
+  channelId: string;
   /** Local time, HH:MM. */
   time: string;
   kind: Post['kind'];
@@ -44,6 +46,17 @@ export interface DayPost {
   source: Post['source'];
   /** Where the post was forwarded from, when it's a forward. */
   forwardedFrom: ForwardOrigin | null;
+}
+
+/**
+ * Days worth marking on an activity grid, besides posting: when the person
+ * joined Tally, when they connected a channel to Tally, and when a channel was
+ * created on Telegram. Keyed by local date by whoever builds them.
+ */
+export interface DayMilestone {
+  kind: 'joined' | 'connected' | 'created';
+  /** The channel, for "connected" and "created". */
+  channelId: string | null;
 }
 
 /**
@@ -132,6 +145,7 @@ export function buildDashboard(input: {
     if (date < grid.range.start || date > grid.range.end) continue;
     (dayPosts[date] ??= []).push({
       id: p.id,
+      channelId: p.channelId,
       time: `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`,
       kind: p.kind,
       ...(p.mediaCount ? { mediaCount: p.mediaCount } : {}),

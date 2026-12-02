@@ -1709,6 +1709,116 @@ details > summary::-webkit-details-marker {
   gap: 8px;
   font-size: 14px;
 }
+/* Days with a milestone (joined, connected, created) carry a small dot. */
+.ag-cell[data-milestone] {
+  position: relative;
+}
+.ag-cell[data-milestone]::after {
+  content: '';
+  position: absolute;
+  inset: 28%;
+  border-radius: 50%;
+  background: var(--amber);
+  pointer-events: none;
+}
+
+/* A day's milestones, each with its own little picture. */
+.ms-list {
+  list-style: none;
+  margin: 0 0 10px;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+.ms {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 14px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--line);
+  background: var(--surface-2);
+}
+.ms-figure {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+}
+.ms-figure svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.ms-figure .ms-fill {
+  fill: currentColor;
+  fill-opacity: 0.35;
+}
+.ms-figure.is-joined {
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+}
+.ms-figure.is-connected {
+  background: var(--mint-soft);
+  color: var(--mint);
+}
+.ms-figure.is-created {
+  background: var(--amber-soft);
+  color: var(--amber);
+}
+.ms-text {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.ms-text b {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ink);
+}
+.ms-text b a {
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-color: var(--line-2);
+  text-underline-offset: 3px;
+}
+
+/* A day's posts, one line per channel. */
+.day-channels {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 4px;
+}
+.day-channel {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  font-size: 14px;
+  color: var(--ink);
+  text-decoration: none;
+}
+a.day-channel:hover {
+  background: var(--surface-3);
+}
+.day-channel-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.day-channel-name {
+  font-weight: 600;
+}
+
 .day-empty {
   font-size: 13.5px;
   color: var(--ink-3);

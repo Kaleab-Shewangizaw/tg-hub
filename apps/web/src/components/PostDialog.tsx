@@ -212,7 +212,7 @@ function Reactions({ post, now }: { post: PostDetails; now: number }) {
     return (
       <section className="pd-reacts" aria-label="Reactions">
         <p className="day-empty">
-          {fresh ? 'No reactions yet. Telegram usually reports them within a few minutes.' : post.reactions === 0 ? 'This post has no reactions.' : 'No reactions recorded for this post.'}
+          {fresh ? 'No reactions yet.' : post.reactions === 0 ? 'This post has no reactions.' : 'No reactions recorded for this post.'}
         </p>
       </section>
     );

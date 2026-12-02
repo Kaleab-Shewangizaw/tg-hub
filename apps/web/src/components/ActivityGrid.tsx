@@ -1,19 +1,19 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { formatLongDate, WEEKDAY_SHORT, type ActivityGrid as Grid, type ActivityOverview as Overview, type DayPost, type GridCell, type PeriodStatus } from '@emberly/core';
+import Link from 'next/link';
+import { formatLongDate, WEEKDAY_SHORT, type ActivityGrid as Grid, type ActivityOverview as Overview, type DayMilestone, type DayPost, type GridCell, type PeriodStatus } from '@emberly/core';
 import { ActivityOverview } from './ActivityOverview';
-import { ForwardedFrom } from './ForwardedFrom';
-import { PostButton } from './PostDialog';
-import { PostStats } from './PostStats';
-import { kindLabel } from './postFormat';
+import { ChannelAvatar } from './ChannelAvatar';
+import { channelPath } from './channelPath';
 
 /**
  * Activity grid. Rows are weekdays, columns are weeks (newest right).
  *
  * Hovering a day shows a small tooltip ("3 posts on November 12"), like a
  * contribution graph. Clicking a day (or moving with the arrow keys) opens
- * that day's posts underneath. ARIA grid with a roving tab stop: Tab enters
+ * what happened that day underneath: posts per channel, and milestones
+ * (joined Tally, connected a channel, created one on Telegram). ARIA grid with a roving tab stop: Tab enters
  * once, arrows move, Home jumps to the first week, End back to today.
  */
 
@@ -24,12 +24,28 @@ interface Props {
   today: string;
   /** The mix of posts, drawn right under the grid like GitHub's activity overview. */
   overview?: Overview;
+  /** Channels the posts belong to, so a day can say "3 posts in Field Notes". */
+  channels?: GridChannel[];
+  /** Milestones by local date. */
+  milestones?: Record<string, DayMilestone[]>;
+}
+
+export interface GridChannel {
+  id: string;
+  title: string;
+  handle: string | null;
+  photoUrl: string | null;
 }
 
 const dayName = (iso: string, opts: Intl.DateTimeFormatOptions) => new Date(`${iso}T12:00:00Z`).toLocaleDateString('en-US', { timeZone: 'UTC', ...opts });
 
-function tipText(cell: GridCell): string {
+function tipText(cell: GridCell, milestones: DayMilestone[], channel: (id: string | null) => GridChannel | null): string {
   const on = dayName(cell.date, { month: 'long', day: 'numeric' });
+  const marks = milestones.map((m) => milestoneTitle(m, channel(m.channelId))).join(' · ');
+  return marks ? `${baseTip(cell, on)} · ${marks}` : baseTip(cell, on);
+}
+
+function baseTip(cell: GridCell, on: string): string {
   if (cell.state === 'untracked') return `Not tracked yet on ${on}`;
   if (cell.count > 0) return `${cell.count} post${cell.count === 1 ? '' : 's'} on ${on}${cell.goalMet ? ' · goal met' : ''}`;
   if (cell.state === 'paused') return `On a break on ${on}`;
@@ -50,8 +66,10 @@ function initialPosition(grid: Grid, today: string): { r: number; c: number } {
   return { r: 0, c: cols - 1 };
 }
 
-export function ActivityGrid({ grid, dayPosts, weekGoals, today, overview }: Props) {
+export function ActivityGrid({ grid, dayPosts, weekGoals, today, overview, channels = [], milestones = {} }: Props) {
   const cols = grid.weeks.length;
+  const byId = new Map(channels.map((c) => [c.id, c]));
+  const channel = (id: string | null) => (id ? (byId.get(id) ?? null) : null);
   const initial = initialPosition(grid, today);
 
   const [pos, setPos] = useState(initial);
@@ -71,7 +89,7 @@ export function ActivityGrid({ grid, dayPosts, weekGoals, today, overview }: Pro
     const r = el.getBoundingClientRect();
     const below = r.top - box.top < 40;
     const x = Math.min(Math.max(r.left + r.width / 2 - box.left, 90), box.width - 90);
-    setTip({ text: tipText(cell), x, y: below ? r.bottom - box.top + 8 : r.top - box.top - 8, below });
+    setTip({ text: tipText(cell, milestones[cell.date] ?? [], channel), x, y: below ? r.bottom - box.top + 8 : r.top - box.top - 8, below });
   };
 
   const selected = grid.weeks[pos.c]![pos.r]!;
@@ -150,6 +168,7 @@ export function ActivityGrid({ grid, dayPosts, weekGoals, today, overview }: Pro
                       data-state={cell.state}
                       data-goal={cell.goalMet ? 'met' : undefined}
                       data-today={cell.isToday || undefined}
+                      data-milestone={milestones[cell.date]?.length ? '' : undefined}
                       className={`ag-cell lv${cell.level}`}
                       onClick={() => setPos({ r, c })}
                       onMouseEnter={(e) => showTip(e.currentTarget, cell)}
@@ -176,7 +195,7 @@ export function ActivityGrid({ grid, dayPosts, weekGoals, today, overview }: Pro
       ) : null}
 
       <div className="ag-legend-row">
-        <p className="ag-hint">Click a day to see its posts</p>
+        <p className="ag-hint">Click a day to see what happened</p>
         <div className="ag-legend" aria-label={`Legend: no posts, ${grid.buckets.map((b) => b.label).join(', ')}. Outlined squares are rest days, striped are breaks.`}>
           <span>Less</span>
           {[0, 1, 2, 3, 4].map((l) => (
@@ -196,25 +215,76 @@ export function ActivityGrid({ grid, dayPosts, weekGoals, today, overview }: Pro
         </div>
       ) : null}
 
-      <DayDetail cell={selected} posts={dayPosts[selected.date] ?? []} />
+      <DayDetail cell={selected} posts={dayPosts[selected.date] ?? []} milestones={milestones[selected.date] ?? []} channel={channel} />
     </div>
   );
 }
 
-function DayDetail({ cell, posts }: { cell: GridCell; posts: DayPost[] }) {
+function milestoneTitle(m: DayMilestone, c: GridChannel | null): string {
+  const name = c?.title ?? 'a channel';
+  return m.kind === 'joined' ? 'Joined Tally' : m.kind === 'connected' ? `Connected ${name} to Tally` : `Created ${name} on Telegram`;
+}
+
+const MILESTONE_TEXT: Record<DayMilestone['kind'], string> = {
+  joined: 'The first day on Tally. Every square from here on is part of the story.',
+  connected: 'Tally started following this channel, and every post since counts here.',
+  created: 'The channel’s very first day on Telegram.',
+};
+
+/** A small picture for each kind of milestone. */
+function MilestoneFigure({ kind }: { kind: DayMilestone['kind'] }) {
+  return (
+    <span className={`ms-figure is-${kind}`} aria-hidden>
+      <svg viewBox="0 0 40 40" width="40" height="40">
+        {kind === 'joined' ? (
+          // A flag planted on a hill.
+          <>
+            <path d="M6 31c5-5 9-6 14-6s9 1 14 6" />
+            <path d="M18 25V9" />
+            <path d="M18 9h10l-3 4 3 4H18" className="ms-fill" />
+          </>
+        ) : kind === 'connected' ? (
+          // Two links joining.
+          <>
+            <path d="M17 23l6-6" />
+            <path d="M15 19l-3 3a4.2 4.2 0 0 0 6 6l3-3" />
+            <path d="M25 21l3-3a4.2 4.2 0 0 0-6-6l-3 3" />
+            <circle cx="30" cy="10" r="2" className="ms-fill" />
+          </>
+        ) : (
+          // A seedling: the channel's first day.
+          <>
+            <path d="M20 32V19" />
+            <path d="M20 21c0-5-4-8-9-8 0 5 4 8 9 8Z" className="ms-fill" />
+            <path d="M20 18c0-4 3-7 8-7 0 4-3 7-8 7Z" className="ms-fill" />
+            <path d="M12 32h16" />
+          </>
+        )}
+      </svg>
+    </span>
+  );
+}
+
+function DayDetail({ cell, posts, milestones, channel }: { cell: GridCell; posts: DayPost[]; milestones: DayMilestone[]; channel: (id: string | null) => GridChannel | null }) {
   const title = dayName(cell.date, { weekday: 'long', month: 'long', day: 'numeric' });
   const empty =
     cell.state === 'untracked'
       ? 'This was before tracking started.'
       : cell.state === 'paused'
-        ? 'A planned break. It doesn’t count against your streak.'
+        ? 'A planned break. It doesn’t count against the streak.'
         : cell.state === 'rest'
           ? 'A rest day. Nothing was expected.'
           : cell.isToday
             ? 'Nothing posted yet today.'
             : 'No posts this day.';
+
+  // Posts that day, one line per channel, busiest first.
+  const perChannel = new Map<string, number>();
+  for (const p of posts) perChannel.set(p.channelId, (perChannel.get(p.channelId) ?? 0) + 1);
+  const rows = [...perChannel].sort((a, b) => b[1] - a[1]);
+
   return (
-    <section className="day" aria-live="polite" aria-label={`Posts on ${title}`}>
+    <section className="day" aria-live="polite" aria-label={`What happened on ${title}`}>
       <header className="day-head">
         <h3>
           {title}
@@ -225,50 +295,59 @@ function DayDetail({ cell, posts }: { cell: GridCell; posts: DayPost[] }) {
           {cell.goalMet ? ' · goal met' : ''}
         </span>
       </header>
-      {posts.length === 0 ? (
-        <p className="day-empty">{empty}</p>
-      ) : (
-        <ol className="day-posts">
-          {posts.map((p) => {
-            const body = (
-              <>
-                <time className="day-time">{p.time}</time>
-                <span className="day-text">
-                  <span className="day-preview">{p.preview ?? kindLabel(p.kind, p.mediaCount)}</span>
-                  {p.forwardedFrom ? <ForwardedFrom from={p.forwardedFrom} /> : null}
-                  {p.preview && p.kind !== 'text' ? <span className="faint small">{kindLabel(p.kind, p.mediaCount)}</span> : null}
-                </span>
-                <PostStats views={p.views} forwards={p.forwards} reactions={p.reactions} />
-              </>
-            );
+
+      {milestones.length > 0 ? (
+        <ul className="ms-list">
+          {milestones.map((m, i) => {
+            const c = channel(m.channelId);
             return (
-              <li key={p.id}>
-                <PostButton
-                  className="day-post"
-                  post={{
-                    kind: p.kind,
-                    mediaCount: p.mediaCount,
-                    preview: p.preview,
-                    url: p.url,
-                    source: p.source,
-                    publishedAt: p.publishedAt,
-                    edited: p.edited,
-                    reactions: p.reactions,
-                    breakdown: p.reactionBreakdown,
-                    reactionsAt: p.reactionsAt,
-                    views: p.views,
-                    forwards: p.forwards,
-                    forwardedFrom: p.forwardedFrom,
-                    localDate: cell.date,
-                    localTime: p.time,
-                  }}
-                >
-                  {body}
-                </PostButton>
+              <li key={`${m.kind}:${m.channelId ?? ''}:${i}`} className={`ms is-${m.kind}`}>
+                <MilestoneFigure kind={m.kind} />
+                <span className="ms-text">
+                  <b>
+                    {m.kind === 'joined' ? (
+                      'Joined Tally'
+                    ) : (
+                      <>
+                        {m.kind === 'connected' ? 'Connected ' : 'Created '}
+                        {c ? <Link href={channelPath(c)}>{c.title}</Link> : 'a channel'}
+                        {m.kind === 'connected' ? ' to Tally' : ' on Telegram'}
+                      </>
+                    )}
+                  </b>
+                  <span className="small muted">{MILESTONE_TEXT[m.kind]}</span>
+                </span>
               </li>
             );
           })}
-        </ol>
+        </ul>
+      ) : null}
+
+      {rows.length === 0 ? (
+        milestones.length > 0 ? null : <p className="day-empty">{empty}</p>
+      ) : (
+        <ul className="day-channels">
+          {rows.map(([id, n]) => {
+            const c = channel(id);
+            const text = (
+              <>
+                {c ? <ChannelAvatar src={c.photoUrl} title={c.title} size={28} /> : null}
+                <span className="day-channel-text">
+                  <b>
+                    {n} {n === 1 ? 'post' : 'posts'}
+                  </b>
+                  {c ? (
+                    <>
+                      {' '}
+                      in <span className="day-channel-name">{c.title}</span>
+                    </>
+                  ) : null}
+                </span>
+              </>
+            );
+            return <li key={id}>{c ? <Link href={channelPath(c)} className="day-channel">{text}</Link> : <span className="day-channel">{text}</span>}</li>;
+          })}
+        </ul>
       )}
     </section>
   );

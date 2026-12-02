@@ -70,7 +70,7 @@ export function ChannelView({ c, capabilities, signedIn, path }: { c: ChannelPag
               <span className="panel-sub">Tracking since {formatShortDate(d.trackingStart)}</span>
             </div>
             <div className="ag-with-years">
-              <ActivityGrid key={d.grid.range.start} grid={d.grid} dayPosts={d.dayPosts} weekGoals={null} today={d.today} overview={d.overview} />
+              <ActivityGrid key={d.grid.range.start} grid={d.grid} dayPosts={d.dayPosts} weekGoals={null} today={d.today} overview={d.overview} channels={[{ id: c.id, title: c.title, handle: c.handle, photoUrl: c.photoUrl ?? null }]} milestones={c.milestones} />
               <YearList years={d.years} active={d.grid.year} href={path} />
             </div>
           </section>

@@ -297,6 +297,8 @@ const MIGRATIONS: Migration[] = [
   );
   CREATE INDEX post_members_post ON post_members(post_id);
   `,
+  // 15: when the channel was created on Telegram (its "channel created" service message), once known.
+  `ALTER TABLE channels ADD COLUMN tg_created_at TEXT;`,
 ];
 
 function migrate(db: DatabaseSync) {

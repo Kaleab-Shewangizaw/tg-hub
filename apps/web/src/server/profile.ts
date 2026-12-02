@@ -1,6 +1,7 @@
 import 'server-only';
-import { buildActivityGrid, buildDashboard, countPostsByDay, localDate, type ActivityGrid, type DashboardModel, type ProviderCapabilities } from '@emberly/core';
+import { buildActivityGrid, buildDashboard, countPostsByDay, localDate, type ActivityGrid, type DashboardModel, type DayMilestone, type ProviderCapabilities } from '@emberly/core';
 import { channelPhotos } from './channelPhotos';
+import { buildMilestones } from './milestones';
 import { withForwardLinks } from './forwards';
 import { capabilitiesFor } from './platforms';
 import { medalSettings } from './medals';
@@ -50,6 +51,8 @@ export interface PublicProfile {
   stars: number;
   channels: PublicChannel[];
   dashboard: DashboardModel;
+  /** Days to mark on the grid: joined Tally, connected or created a channel. */
+  milestones: Record<string, DayMilestone[]>;
   capabilities: ProviderCapabilities;
 }
 
@@ -117,6 +120,7 @@ export function loadPublicProfile(handle: string, viewer: repo.UserRecord | null
     stars: [...counts.values()].reduce((a, b) => a + b, 0),
     channels: [...ownChannels, ...helpChannels],
     dashboard,
+    milestones: buildMilestones({ timeZone: owner.settings.timeZone, joinedAt: isSystemUser(owner.id) ? null : owner.createdAt, channels }),
     capabilities: capabilitiesFor('telegram'),
   };
 }

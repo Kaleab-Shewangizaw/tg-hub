@@ -165,6 +165,20 @@ describe('parseTelegramExport', () => {
     expect(e).toMatchObject({ type: 'post_published', post: { groupId: 'm1', kind: 'photo' } });
   });
 
+  it('reads when the channel was created from its service message', () => {
+    const r = parseTelegramExport({
+      type: 'public_channel',
+      id: 1,
+      messages: [
+        { id: 1, type: 'service', date_unixtime: '1700000000', action: 'create_channel', text: '' },
+        { id: 2, type: 'message', date_unixtime: '1700000100', text: 'hello' },
+      ],
+    });
+    expect(r.createdAt).toBe(new Date(1_700_000_000_000).toISOString());
+    expect(r.posts).toHaveLength(1);
+    expect(parseTelegramExport({ type: 'public_channel', id: 1, messages: [] }).createdAt).toBeNull();
+  });
+
   it('rejects non-channel exports', () => {
     expect(() => parseTelegramExport({ type: 'personal_chat', id: 1, messages: [] })).toThrow(/not a channel/);
   });

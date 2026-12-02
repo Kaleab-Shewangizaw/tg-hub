@@ -202,6 +202,7 @@ export function importTelegramExport(user: repo.UserRecord, json: unknown): { ch
     if (repo.upsertPost(channel.id, post, 'import')) added += 1;
     else updated += 1;
   }
+  if (parsed.createdAt) repo.setTelegramCreatedAt(channel.id, parsed.createdAt);
   return { channelTitle: channel.title, added, updated, skipped: parsed.skipped };
 }
 

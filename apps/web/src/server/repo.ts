@@ -220,6 +220,8 @@ export function consumeLinkToken(tokenHash: string, platform: PlatformId): strin
 export interface ChannelRecord extends Channel {
   userId: string | null;
   addedByExternalUser: string | null;
+  /** When the channel was created on Telegram, once a history import or fetch has seen it. */
+  telegramCreatedAt: string | null;
 }
 
 function toChannel(r: Row): ChannelRecord {
@@ -237,7 +239,13 @@ function toChannel(r: Row): ChannelRecord {
     connectedAt: String(r.connected_at),
     lastEventAt: str(r.last_event_at),
     memberCount: r.member_count == null ? null : Number(r.member_count),
+    telegramCreatedAt: str(r.tg_created_at),
   };
+}
+
+/** Record when the channel was created on Telegram (kept once known). */
+export function setTelegramCreatedAt(channelId: string, iso: string) {
+  getDb().prepare('UPDATE channels SET tg_created_at = COALESCE(tg_created_at, ?) WHERE id = ?').run(iso, channelId);
 }
 
 export function listChannels(userId: string): ChannelRecord[] {
