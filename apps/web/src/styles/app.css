@@ -3051,12 +3051,6 @@ a.pchannel-title:hover {
   align-items: start;
   min-width: 0;
 }
-/* The banner (only when there is one) spans the middle and right columns;
-   without it, no empty row pushes those columns down. */
-.ov-body > .contrib-bar {
-  grid-column: 1 / -1;
-  margin: 0;
-}
 .ov-main {
   display: grid;
   gap: 16px;
