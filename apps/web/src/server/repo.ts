@@ -1012,6 +1012,22 @@ export function recentFollowers(userId: string, limit = 5): { user: ProfileSumma
   ).map((r) => ({ user: toSummary(r), at: String(r.followed_at) }));
 }
 
+/** Posts per channel published since `since`, and each channel's latest post (any time). */
+export function recentPostCounts(channelIds: string[], since: string): Map<string, { posts: number; lastPostAt: string | null }> {
+  const out = new Map<string, { posts: number; lastPostAt: string | null }>();
+  if (channelIds.length === 0) return out;
+  const marks = channelIds.map(() => '?').join(',');
+  const rows = getDb()
+    .prepare(
+      `SELECT channel_id, SUM(CASE WHEN published_at >= ? THEN 1 ELSE 0 END) AS n, MAX(published_at) AS last
+       FROM posts WHERE channel_id IN (${marks}) GROUP BY channel_id`,
+    )
+    .all(since, ...channelIds) as Row[];
+  for (const id of channelIds) out.set(id, { posts: 0, lastPostAt: null });
+  for (const r of rows) out.set(String(r.channel_id), { posts: Number(r.n ?? 0), lastPostAt: str(r.last) });
+  return out;
+}
+
 /** Which of `userIds` the viewer follows. */
 export function followedAmong(viewerId: string, userIds: string[]): Set<string> {
   if (userIds.length === 0) return new Set();

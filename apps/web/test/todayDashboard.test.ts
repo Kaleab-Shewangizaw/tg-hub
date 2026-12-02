@@ -2,9 +2,8 @@ import { createElement } from 'react';
 import { renderToString } from 'react-dom/server';
 import { buildDashboard, generateDemoData } from '@emberly/core';
 import { describe, expect, it } from 'vitest';
-import { CenterDashboard, ProgressCard } from '@/components/TodayDashboard';
+import { CenterDashboard, OverviewCard, ProgressCard } from '@/components/TodayDashboard';
 
-const capabilities = { metrics: ['reactions', 'views', 'forwards'], historyImport: true } as never;
 const now = '2026-10-29T16:00:00Z';
 const demo = generateDemoData(now, 'UTC');
 const model = buildDashboard({ posts: demo.posts, channels: [demo.channel], schedule: demo.schedule, now });
@@ -18,9 +17,22 @@ describe('dashboard pieces', () => {
     expect(html).toContain('href="https://t.me/demo"');
   });
 
-  it('center: the year of activity and recent posts', () => {
-    const html = renderToString(createElement(CenterDashboard, { model, capabilities, basePath: '/dashboard' }));
+  it('center: the year of activity, then one line per channel opening its page', () => {
+    const channels = [
+      { id: 'c1', title: 'Quiet', handle: null, photoUrl: null, posts: 1, lastPostAt: '2026-10-20T10:00:00Z' },
+      { id: 'c2', title: 'Busy', handle: 'busy', photoUrl: null, posts: 12, lastPostAt: '2026-10-29T10:00:00Z' },
+    ];
+    const html = renderToString(createElement(CenterDashboard, { model, basePath: '/dashboard', channels }));
     expect(html).toContain('Activity');
-    expect(html).toContain('Recent posts');
+    expect(html).not.toContain('Activity overview');
+    expect(html).toContain('href="/c/busy"');
+    expect(html).toContain('href="/c/c1"');
+    expect(html.indexOf('Busy')).toBeLessThan(html.indexOf('Quiet'));
+    expect(html.replace(/<!-- -->/g, "")).toMatch(/12 posts/);
+  });
+
+  it('right: the activity overview chart on its own', () => {
+    const html = renderToString(createElement(OverviewCard, { model }));
+    expect(html).toContain('Activity overview');
   });
 });

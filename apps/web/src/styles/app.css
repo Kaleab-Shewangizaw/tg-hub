@@ -2928,6 +2928,54 @@ a.pchannel-title:hover {
   color: var(--mint);
 }
 
+/* Middle column: recent activity, one line per channel. */
+.recent-channels {
+  list-style: none;
+  margin: 0 -10px;
+  padding: 0;
+  display: grid;
+  gap: 2px;
+}
+.recent-channel {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding: 10px;
+  border-radius: var(--radius-sm);
+  color: var(--ink);
+  text-decoration: none;
+}
+.recent-channel:hover {
+  background: var(--surface-2);
+}
+.recent-channel-text {
+  display: grid;
+  min-width: 0;
+  font-size: 14px;
+}
+.recent-channel-text > span:first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.recent-channel-name {
+  font-weight: 600;
+}
+.recent-channel-go {
+  color: var(--ink-3);
+}
+.recent-channel:hover .recent-channel-go {
+  color: var(--ink);
+}
+
+/* Right column: the activity overview chart, sized for the column. */
+.ov-card .ov {
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: center;
+  gap: 12px;
+}
+
 /* Left column: today at a glance. */
 .progress-card {
   display: grid;

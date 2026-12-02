@@ -1,16 +1,31 @@
 import Link from 'next/link';
-import { formatShortDate, type DashboardModel, type GridCell, type ProviderCapabilities } from '@emberly/core';
+import { formatShortDate, type DashboardModel, type GridCell } from '@emberly/core';
 import { ActivityGrid } from './ActivityGrid';
-import { activitySummary, RecentPosts } from './Dashboard';
-import { IconCheck, IconFlame, IconLeaf, IconPause, IconTelegram } from './icons';
+import { ActivityOverview } from './ActivityOverview';
+import { ChannelAvatar } from './ChannelAvatar';
+import { channelPath } from './channelPath';
+import { activitySummary } from './Dashboard';
+import { ago } from './postFormat';
+import { IconCheck, IconChevron, IconFlame, IconLeaf, IconPause, IconTelegram } from './icons';
 import { YearList } from './YearList';
+
+export interface ChannelActivityRow {
+  id: string;
+  title: string;
+  handle: string | null;
+  photoUrl: string | null;
+  /** Posts in the last 30 days. */
+  posts: number;
+  lastPostAt: string | null;
+}
 
 /**
  * The dashboard's wide middle column: the year of activity (with day details
- * and the year switcher), then recent posts. Today's progress sits in the
- * left column (ProgressCard).
+ * and the year switcher), then recent activity as one line per channel, each
+ * opening the channel's page and its posts. Today's progress sits in the left
+ * column (ProgressCard), the activity overview chart in the right.
  */
-export function CenterDashboard({ model, capabilities, basePath }: { model: DashboardModel; capabilities: ProviderCapabilities; basePath: string }) {
+export function CenterDashboard({ model, basePath, channels }: { model: DashboardModel; basePath: string; channels: ChannelActivityRow[] }) {
   return (
     <div className="today-dash">
       <section className="panel" aria-labelledby="activity-title">
@@ -21,12 +36,61 @@ export function CenterDashboard({ model, capabilities, basePath }: { model: Dash
           <p className="panel-sub">{activitySummary(model)}</p>
         </div>
         <div className="ag-with-years">
-          <ActivityGrid key={model.grid.range.start} grid={model.grid} dayPosts={model.dayPosts} weekGoals={model.weekGoals} today={model.today} overview={model.overview} />
+          <ActivityGrid key={model.grid.range.start} grid={model.grid} dayPosts={model.dayPosts} weekGoals={model.weekGoals} today={model.today} />
           <YearList years={model.years} active={model.grid.year} href={basePath} />
         </div>
       </section>
-      <RecentPosts posts={model.recentPosts} capabilities={capabilities} />
+      <RecentActivity channels={channels} />
     </div>
+  );
+}
+
+/** Recent activity: how much each channel posted lately; a line opens the channel's page. */
+function RecentActivity({ channels }: { channels: ChannelActivityRow[] }) {
+  const rows = [...channels].sort((a, b) => b.posts - a.posts || (b.lastPostAt ?? '').localeCompare(a.lastPostAt ?? ''));
+  return (
+    <section className="panel" aria-labelledby="recent-h">
+      <div className="panel-head">
+        <h2 className="panel-title" id="recent-h">
+          Recent activity
+        </h2>
+        <p className="panel-sub">Last 30 days</p>
+      </div>
+      <ul className="recent-channels">
+        {rows.map((c) => (
+          <li key={c.id}>
+            <Link href={channelPath(c)} className="recent-channel">
+              <ChannelAvatar src={c.photoUrl} title={c.title} size={32} />
+              <span className="recent-channel-text">
+                <span>
+                  <b>
+                    {c.posts.toLocaleString('en-US')} {c.posts === 1 ? 'post' : 'posts'}
+                  </b>{' '}
+                  in <span className="recent-channel-name">{c.title}</span>
+                </span>
+                <span className="faint small" suppressHydrationWarning>
+                  {c.lastPostAt ? `Last post ${ago(c.lastPostAt)}` : 'No posts yet'}
+                </span>
+              </span>
+              <IconChevron size={16} className="recent-channel-go" />
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+/** Right column: the mix of posts (written, forwarded, media, polls) over the grid's range. */
+export function OverviewCard({ model }: { model: DashboardModel }) {
+  return (
+    <section className="panel ov-card" aria-labelledby="ovc-h">
+      <div className="ov-side-head">
+        <h2 id="ovc-h">Activity overview</h2>
+        <span className="faint small">{model.grid.year ?? 'Last year'}</span>
+      </div>
+      <ActivityOverview overview={model.overview} />
+    </section>
   );
 }
 
