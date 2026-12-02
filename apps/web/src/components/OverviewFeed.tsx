@@ -9,8 +9,9 @@ import { ago, kindLabel } from './postFormat';
 import { FollowButton } from './SocialButtons';
 
 /**
- * Dashboard → What's new: posts that took off (more than 20 reactions) from
- * creators you follow and channels you starred, and who followed you lately.
+ * Dashboard → What's new: posts that took off (20 reactions or more) in your
+ * channels, channels you starred and creators you follow, and who followed
+ * you lately.
  */
 export function OverviewFeed({ feed }: { feed: Feed }) {
   return (
@@ -21,7 +22,7 @@ export function OverviewFeed({ feed }: { feed: Feed }) {
 
       {feed.posts.length === 0 ? (
         <p className="feed-empty small muted">
-          Posts with more than {POPULAR_REACTIONS} reactions from <Link href="/explore">creators you follow</Link> and channels you star show up here.
+          Posts with {POPULAR_REACTIONS} or more reactions in your channels, channels you star and <Link href="/explore">creators you follow</Link> show up here.
         </p>
       ) : (
         <ol className="feed-list">
@@ -32,6 +33,7 @@ export function OverviewFeed({ feed }: { feed: Feed }) {
                 <Link href={channelPath(p.channel)} className="feed-strong">
                   {p.channel.title}
                 </Link>
+                {p.yours ? <span className="feed-yours">Your channel</span> : null}
                 <time className="faint small" dateTime={p.at} suppressHydrationWarning>
                   · {ago(p.at)}
                 </time>

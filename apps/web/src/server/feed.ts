@@ -4,8 +4,9 @@ import { channelPhotos } from './channelPhotos';
 import * as repo from './repo';
 
 /**
- * The dashboard's "What's new": posts that took off (more than 20 reactions)
- * from creators you follow and channels you starred, in the last 30 days,
+ * The dashboard's "What's new": posts that took off (20 reactions or more)
+ * in your own channels, channels you starred and creators you follow, in the
+ * last 30 days,
  * and the few people who followed you most recently.
  */
 
@@ -31,6 +32,8 @@ export interface PopularPost {
   mediaCount: number;
   url: string | null;
   reactions: number;
+  /** Posted in one of your own channels. */
+  yours: boolean;
 }
 export interface Feed {
   posts: PopularPost[];
@@ -45,7 +48,7 @@ export function loadFeed(viewer: repo.UserRecord, now = new Date()): Feed {
   const channels = new Map(records.map((c) => [c.id, { id: c.id, title: c.title, handle: c.handle, photoUrl: photos.get(c.id) ?? null }]));
   const posts = rows.flatMap((r) => {
     const channel = channels.get(r.channelId);
-    return channel ? [{ at: r.publishedAt, channel, preview: r.textPreview, postKind: r.kind as PostKind, mediaCount: r.mediaCount, url: r.url, reactions: r.reactions }] : [];
+    return channel ? [{ at: r.publishedAt, channel, preview: r.textPreview, postKind: r.kind as PostKind, mediaCount: r.mediaCount, url: r.url, reactions: r.reactions, yours: r.yours }] : [];
   });
 
   const recent = repo.recentFollowers(viewer.id, 5);

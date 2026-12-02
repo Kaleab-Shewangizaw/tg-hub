@@ -1008,8 +1008,9 @@ export function listStarredChannels(userId: string): ChannelRecord[] {
 
 // ─── Overview: What's new ───────────────────────────────────────────────────
 //
-// Two things only: posts that took off (more than `minReactions` reactions)
-// in channels the person starred or that people they follow run, and the
+// Two things only: posts that took off (`minReactions` reactions or more) in
+// the person's own channels, channels they starred, or channels people they
+// follow run; and the
 // few people who followed them most recently. Only public, unsuspended
 // people, and channels whose page opens.
 
@@ -1021,17 +1022,23 @@ export interface PopularPostRow {
   mediaCount: number;
   url: string | null;
   reactions: number;
+  /** In one of the viewer's own channels. */
+  yours: boolean;
 }
 
 export function popularPostsFor(userId: string, since: string, minReactions: number, limit = 10): PopularPostRow[] {
   const rows = getDb()
     .prepare(
-      `SELECT p.channel_id, p.published_at, p.text_preview, p.kind, p.media_count, p.url,
+      `SELECT p.channel_id, p.published_at, p.text_preview, p.kind, p.media_count, p.url, c.user_id = ?1 AS yours,
          CAST(json_extract(p.metrics_json, '$.reactions.value') AS INTEGER) AS reactions
        FROM posts p JOIN channels c ON c.id = p.channel_id JOIN users o ON o.id = c.user_id
-       WHERE p.published_at >= ?2 AND c.user_id <> ?1 AND o.profile_public = 1 AND o.suspended_at IS NULL
-         AND CAST(json_extract(p.metrics_json, '$.reactions.value') AS INTEGER) > ?3
-         AND (c.id IN (SELECT channel_id FROM channel_stars WHERE user_id = ?1) OR c.user_id IN (SELECT followee_id FROM follows WHERE follower_id = ?1))
+       WHERE p.published_at >= ?2
+         AND CAST(json_extract(p.metrics_json, '$.reactions.value') AS INTEGER) >= ?3
+         AND (
+           c.user_id = ?1
+           OR (o.profile_public = 1 AND o.suspended_at IS NULL
+               AND (c.id IN (SELECT channel_id FROM channel_stars WHERE user_id = ?1) OR c.user_id IN (SELECT followee_id FROM follows WHERE follower_id = ?1)))
+         )
        ORDER BY p.published_at DESC LIMIT ?4`,
     )
     .all(userId, since, minReactions, limit) as Row[];
@@ -1043,6 +1050,7 @@ export function popularPostsFor(userId: string, since: string, minReactions: num
     mediaCount: Number(r.media_count ?? 1),
     url: str(r.url),
     reactions: Number(r.reactions),
+    yours: Number(r.yours) === 1,
   }));
 }
 

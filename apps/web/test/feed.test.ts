@@ -7,7 +7,7 @@ process.env.DATA_DIR = mkdtempSync(path.join(os.tmpdir(), 'tally-feed-'));
 delete process.env.TELEGRAM_BOT_TOKEN;
 
 describe("Dashboard: What's new", () => {
-  it('shows posts past 20 reactions from people you follow and channels you star, and your 5 newest followers', async () => {
+  it('shows posts with 20+ reactions from your channels, people you follow and channels you star, and your 5 newest followers', async () => {
     const repo = await import('@/server/repo');
     const { loadFeed } = await import('@/server/feed');
     let n = 0;
@@ -37,11 +37,11 @@ describe("Dashboard: What's new", () => {
     repo.starChannel(me.id, hidden.id);
 
     post(adas.id, '1', 1, 45); // followed creator, popular
-    post(adas.id, '2', 2, 20); // exactly 20: not "more than 20"
+    post(adas.id, '2', 2, 20); // exactly 20 counts
     post(bos.id, '1', 3, 21); // starred channel, popular
     post(strangers.id, '1', 1, 500); // nobody I follow or starred
     post(hidden.id, '1', 1, 500); // owner is private
-    post(mine.id, '1', 1, 500); // my own
+    post(mine.id, '1', 1.5, 500); // my own channel shows too
     post(adas.id, '3', 24 * 40, 999); // too old
 
     // Seven followers: only the five newest show; private ones never.
@@ -54,7 +54,8 @@ describe("Dashboard: What's new", () => {
     repo.follow(me.id, fans[6]!.id);
 
     const feed = loadFeed(me, now);
-    expect(feed.posts.map((p) => `${p.channel.title}:${p.reactions}`)).toEqual(['Ada Channel:45', 'Bo Channel:21']);
+    expect(feed.posts.map((p) => `${p.channel.title}:${p.reactions}`)).toEqual(['Ada Channel:45', 'Mine:500', 'Ada Channel:20', 'Bo Channel:21']);
+    expect(feed.posts.map((p) => p.yours)).toEqual([false, true, false, false]);
     expect(feed.followers.map((f) => f.name)).toEqual(['Fan 6', 'Fan 5', 'Fan 4', 'Fan 3', 'Fan 2']);
     expect(feed.followers[0]!.followsBack).toBe(true);
     expect(feed.followers[1]!.followsBack).toBe(false);

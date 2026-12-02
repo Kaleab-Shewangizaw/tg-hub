@@ -3592,6 +3592,15 @@ a.pchannel-title:hover {
 .feed-post-foot a:hover {
   color: var(--ink);
 }
+.feed-yours {
+  flex: none;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--accent-ink);
+  background: var(--accent-soft);
+}
 .feed-hot {
   display: inline-flex;
   align-items: center;
