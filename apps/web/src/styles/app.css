@@ -3047,23 +3047,22 @@ a.pchannel-title:hover {
 }
 .ov-body {
   display: grid;
-  grid-template-areas: 'banner' 'main' 'rail';
   gap: 24px;
   align-items: start;
   min-width: 0;
 }
+/* The banner (only when there is one) spans the middle and right columns;
+   without it, no empty row pushes those columns down. */
 .ov-body > .contrib-bar {
-  grid-area: banner;
+  grid-column: 1 / -1;
   margin: 0;
 }
 .ov-main {
-  grid-area: main;
   display: grid;
   gap: 16px;
   min-width: 0;
 }
 .ov-rail {
-  grid-area: rail;
   display: grid;
   gap: 16px;
   min-width: 0;
@@ -3073,14 +3072,6 @@ a.pchannel-title:hover {
   .ov {
     grid-template-columns: 300px minmax(0, 1fr);
   }
-  .ov-side {
-    position: sticky;
-    top: 87px;
-    max-height: calc(100dvh - 104px);
-    overflow-x: hidden;
-    overflow-y: auto;
-    scrollbar-width: thin;
-  }
 }
 @media (min-width: 1280px) {
   .ov {
@@ -3088,7 +3079,6 @@ a.pchannel-title:hover {
   }
   .ov-body {
     grid-template-columns: minmax(0, 1fr) 340px;
-    grid-template-areas: 'banner banner' 'main rail';
   }
 }
 
