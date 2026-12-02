@@ -959,6 +959,68 @@ export function listStarredChannels(userId: string): ChannelRecord[] {
   ).map(toChannel);
 }
 
+// ─── Overview feed ("What's new") ───────────────────────────────────────────
+//
+// Raw events since `since` around one person: what the people they follow
+// did, new posts in channels they starred or that those people run, and what
+// happened to them (new followers, stars on their channels). Only public,
+// unsuspended people show up, and only channels whose page opens. Shaping and
+// grouping happen in feed.ts.
+
+export interface FeedRows {
+  posts: { channelId: string; publishedAt: string; textPreview: string | null; kind: string; mediaCount: number }[];
+  stars: { actorId: string; channelId: string; at: string }[];
+  follows: { actorId: string; targetId: string; at: string }[];
+  channels: { actorId: string; channelId: string; at: string }[];
+}
+
+export function feedRows(userId: string, since: string, limit = 60): FeedRows {
+  const db = getDb();
+  // A person who can appear in someone else's feed.
+  const visible = (alias: string) => `${alias}.profile_public = 1 AND ${alias}.suspended_at IS NULL`;
+  const followees = 'SELECT followee_id FROM follows WHERE follower_id = ?1';
+  const posts = db
+    .prepare(
+      `SELECT p.channel_id, p.published_at, p.text_preview, p.kind, p.media_count FROM posts p
+       JOIN channels c ON c.id = p.channel_id JOIN users o ON o.id = c.user_id
+       WHERE p.published_at >= ?2 AND c.user_id <> ?1 AND ${visible('o')}
+         AND (c.id IN (SELECT channel_id FROM channel_stars WHERE user_id = ?1) OR c.user_id IN (${followees}))
+       ORDER BY p.published_at DESC LIMIT ?3`,
+    )
+    .all(userId, since, limit * 4) as Row[];
+  const stars = db
+    .prepare(
+      `SELECT s.user_id, s.channel_id, s.created_at FROM channel_stars s
+       JOIN users a ON a.id = s.user_id JOIN channels c ON c.id = s.channel_id JOIN users o ON o.id = c.user_id
+       WHERE s.created_at >= ?2 AND s.user_id <> ?1 AND ${visible('a')} AND (o.id = ?1 OR ${visible('o')})
+         AND (s.user_id IN (${followees}) OR c.user_id = ?1)
+       ORDER BY s.created_at DESC LIMIT ?3`,
+    )
+    .all(userId, since, limit) as Row[];
+  const follows = db
+    .prepare(
+      `SELECT f.follower_id, f.followee_id, f.created_at FROM follows f
+       JOIN users a ON a.id = f.follower_id JOIN users t ON t.id = f.followee_id
+       WHERE f.created_at >= ?2 AND f.follower_id <> ?1 AND ${visible('a')} AND (t.id = ?1 OR ${visible('t')})
+         AND (f.follower_id IN (${followees}) OR f.followee_id = ?1)
+       ORDER BY f.created_at DESC LIMIT ?3`,
+    )
+    .all(userId, since, limit) as Row[];
+  const channels = db
+    .prepare(
+      `SELECT c.user_id, c.id, c.connected_at FROM channels c JOIN users o ON o.id = c.user_id
+       WHERE c.connected_at >= ?2 AND ${visible('o')} AND c.user_id IN (${followees})
+       ORDER BY c.connected_at DESC LIMIT ?3`,
+    )
+    .all(userId, since, limit) as Row[];
+  return {
+    posts: posts.map((r) => ({ channelId: String(r.channel_id), publishedAt: String(r.published_at), textPreview: str(r.text_preview), kind: String(r.kind), mediaCount: Number(r.media_count ?? 1) })),
+    stars: stars.map((r) => ({ actorId: String(r.user_id), channelId: String(r.channel_id), at: String(r.created_at) })),
+    follows: follows.map((r) => ({ actorId: String(r.follower_id), targetId: String(r.followee_id), at: String(r.created_at) })),
+    channels: channels.map((r) => ({ actorId: String(r.user_id), channelId: String(r.id), at: String(r.connected_at) })),
+  };
+}
+
 /** Which of `userIds` the viewer follows. */
 export function followedAmong(viewerId: string, userIds: string[]): Set<string> {
   if (userIds.length === 0) return new Set();

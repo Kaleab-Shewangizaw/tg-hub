@@ -5,11 +5,15 @@ import { formatLongDate, zonedParts } from '@emberly/core';
 import { ChannelStatusChip } from '@/components/ChannelStatus';
 import { channelPath } from '@/components/channelPath';
 import { DashboardView } from '@/components/Dashboard';
+import { OverviewFeed } from '@/components/OverviewFeed';
+import { OverviewSidebar } from '@/components/OverviewSidebar';
 import { IconArrow, IconInfo, IconTelegram } from '@/components/icons';
 import { DashboardSkeleton } from '@/components/Skeletons';
 import { parseYear } from '@/components/YearList';
 import { requireUser } from '@/server/auth';
+import { channelPhotos } from '@/server/channelPhotos';
 import { loadContributedDashboard, loadDashboard } from '@/server/dashboard';
+import { loadFeed } from '@/server/feed';
 import * as repo from '@/server/repo';
 
 export const metadata: Metadata = { title: 'Overview' };
@@ -40,6 +44,21 @@ async function Overview({ searchParams }: { searchParams: Promise<Record<string,
 
   // Channels someone else connected that this person helps run: shown like their own, tagged Contributor.
   const helping = repo.listContributedChannels(user.id);
+
+  // GitHub-style frame: your channels and stars on the left, "What's new" under the dashboard.
+  const starredAll = repo.listStarredChannels(user.id);
+  const sideRecords = [...channels, ...helping.map((h) => h.channel), ...starredAll.slice(0, 6)];
+  const photos = channelPhotos(sideRecords);
+  const side = (c: { id: string; title: string; handle: string | null }, contributor = false) => ({ id: c.id, title: c.title, handle: c.handle, photoUrl: photos.get(c.id) ?? null, contributor });
+  const frame = (content: React.ReactNode) => (
+    <div className="ov">
+      <OverviewSidebar channels={[...channels.map((c) => side(c)), ...helping.map((h) => side(h.channel, true))]} starred={starredAll.slice(0, 6).map((c) => side(c))} starCount={starredAll.length} />
+      <div className="ov-main">
+        {content}
+        <OverviewFeed items={loadFeed(user, now)} />
+      </div>
+    </div>
+  );
   const wanted = typeof view === 'string' ? view : null;
   const helpView =
     helping.length > 0 && (channels.length === 0 || (wanted && wanted !== 'mine'))
@@ -64,7 +83,7 @@ async function Overview({ searchParams }: { searchParams: Promise<Record<string,
 
   if (helpView) {
     const d = helpView.payload.dashboard;
-    return (
+    return frame(
       <>
         {channels.length === 0 ? (
           <p className="contrib-bar" role="note">
@@ -100,12 +119,12 @@ async function Overview({ searchParams }: { searchParams: Promise<Record<string,
         </div>
         {tabs}
         <DashboardView model={d} capabilities={helpView.payload.capabilities} basePath={`/app?view=${helpView.channel.id}`} />
-      </>
+      </>,
     );
   }
 
   if (channels.length === 0) {
-    return (
+    return frame(
       <div className="onboard rise">
         <span className="onboard-icon">
           <IconTelegram size={22} />
@@ -120,13 +139,13 @@ async function Overview({ searchParams }: { searchParams: Promise<Record<string,
             Explore the demo
           </Link>
         </div>
-      </div>
+      </div>,
     );
   }
 
   const attention = channels.find((c) => c.status === 'needs_attention' || c.status === 'pending');
 
-  return (
+  return frame(
     <>
       <div className="page-head rise">
         <div>
@@ -164,6 +183,6 @@ async function Overview({ searchParams }: { searchParams: Promise<Record<string,
 
       {tabs}
       <DashboardView model={dashboard} capabilities={data.capabilities} basePath="/app" />
-    </>
+    </>,
   );
 }
