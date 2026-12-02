@@ -100,7 +100,16 @@ async function onStart(chatId: number, from: TgUser, id: string) {
   const who = user
     ? `Sign in to Tally as <b>${esc(user.name)}</b> (@${esc(user.handle)})?`
     : `Create a Tally account for <b>${esc(nameOf(from))}</b> and sign in?\n\nTally will use your Telegram name${from.username ? ', @username' : ''} and profile photo. You can change them later.`;
-  await send(chatId, `${who}\n\n⚠️ Only confirm if <b>you</b> just pressed “Continue with Telegram” on the Tally website. Never confirm a link someone sent you.`, [
+  // A sign-in link works for whoever confirms it, so a link someone else
+  // started and passed on would hand them this account. Say so plainly.
+  const warning = [
+    '⚠️ <b>Only confirm if you started this yourself</b>: you pressed “Continue with Telegram” on the Tally website a moment ago, on your own device.',
+    '',
+    `If someone sent you this link or asked you to open it, press <b>Cancel</b>. Confirming would sign <b>them</b> in to ${user ? 'your Tally account' : 'a Tally account made from your Telegram'}, where they could see and change everything.`,
+    '',
+    'Tally never asks you to confirm a sign-in for someone else.',
+  ].join('\n');
+  await send(chatId, `${who}\n\n${warning}`, [
     [
       { text: '✅ Confirm', data: `${CB_PREFIX}ok:${id}` },
       { text: 'Cancel', data: `${CB_PREFIX}no:${id}` },
