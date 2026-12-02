@@ -174,7 +174,7 @@ export function RecentPosts({ posts, capabilities }: { posts: Post[]; capabiliti
             const body = (
               <>
                 <span className="post-text">
-                  <span className="post-preview">{p.textPreview ?? kindLabel(p.kind)}</span>
+                  <span className="post-preview">{p.textPreview ?? kindLabel(p.kind, p.mediaCount)}</span>
                   {p.forwardedFrom ? <ForwardedFrom from={p.forwardedFrom} /> : null}
                   <span className="faint small" suppressHydrationWarning>
                     {ago(p.publishedAt)}
@@ -190,6 +190,7 @@ export function RecentPosts({ posts, capabilities }: { posts: Post[]; capabiliti
                   className="post-row"
                   post={{
                     kind: p.kind,
+                    mediaCount: p.mediaCount,
                     preview: p.textPreview,
                     url: p.url,
                     source: p.source,

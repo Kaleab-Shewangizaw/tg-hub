@@ -34,6 +34,11 @@ export interface NormalizedPost {
   metrics?: Partial<Record<MetricKey, MetricValue>>;
   /** Set when the post is a forward from another channel or person. */
   forwardedFrom?: ForwardOrigin | null;
+  /**
+   * Set on the items of an album (several photos, videos or files sent
+   * together). Items sharing a group id are stored as one post.
+   */
+  groupId?: string | null;
 }
 
 export interface ChannelRef {

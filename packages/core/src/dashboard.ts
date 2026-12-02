@@ -26,6 +26,8 @@ export interface DayPost {
   /** Local time, HH:MM. */
   time: string;
   kind: Post['kind'];
+  /** Items in the post when it's an album (2 or more); absent otherwise. */
+  mediaCount?: number;
   preview: string | null;
   /** Reaction total, or null when none have been recorded. */
   reactions: number | null;
@@ -132,6 +134,7 @@ export function buildDashboard(input: {
       id: p.id,
       time: `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`,
       kind: p.kind,
+      ...(p.mediaCount ? { mediaCount: p.mediaCount } : {}),
       preview: p.textPreview,
       reactions: p.metrics.reactions?.value ?? null,
       reactionBreakdown: p.metrics.reactions?.breakdown ?? [],

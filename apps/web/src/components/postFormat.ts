@@ -17,7 +17,17 @@ const KIND_LABELS: Record<PostKind, string> = {
   other: 'Post',
 };
 
-export function kindLabel(kind: PostKind): string {
+/** Albums by what they hold. Telegram only mixes photos with videos, and such albums are stored as photos. */
+const ALBUM_LABELS: Partial<Record<PostKind, (n: number) => string>> = {
+  photo: (n) => `Album · ${n} items`,
+  video: (n) => `Album · ${n} videos`,
+  document: (n) => `${n} files`,
+  audio: (n) => `${n} audio files`,
+};
+
+/** "Photo", "Poll", … or, for an album, "Album · 4 items" / "3 files". */
+export function kindLabel(kind: PostKind, mediaCount?: number): string {
+  if (mediaCount && mediaCount > 1) return ALBUM_LABELS[kind]?.(mediaCount) ?? `${KIND_LABELS[kind]} · ${mediaCount} items`;
   return KIND_LABELS[kind];
 }
 

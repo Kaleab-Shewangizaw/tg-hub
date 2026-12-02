@@ -9,6 +9,8 @@ import { ago, kindLabel } from './postFormat';
 /** What the post dialog shows. Built from a dashboard Post or a DayPost. */
 export interface PostDetails {
   kind: PostKind;
+  /** Items in the post when it's an album. */
+  mediaCount?: number;
   preview: string | null;
   url: string | null;
   source: DataSource;
@@ -66,7 +68,7 @@ function PostDialog({ post, onClose }: { post: PostDetails; onClose: () => void 
     post.localDate && post.localTime
       ? `${formatLongDate(post.localDate)} at ${post.localTime}`
       : new Date(post.publishedAt).toLocaleString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false });
-  const kind = kindLabel(post.kind);
+  const kind = kindLabel(post.kind, post.mediaCount);
   const source = SOURCE_LABEL[post.source];
 
   return (

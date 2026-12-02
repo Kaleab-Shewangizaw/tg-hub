@@ -240,6 +240,11 @@ export function metricsFromMessages(messages: Api.TypeMessage[], observedAt = ne
   return out;
 }
 
+/** Message ids that belong to an album, with Telegram's album id. */
+export function albumItems(messages: Api.TypeMessage[]): { externalId: string; groupId: string }[] {
+  return messages.filter((m): m is Api.Message => m instanceof Api.Message && !!m.groupedId).map((m) => ({ externalId: String(m.id), groupId: m.groupedId!.toString() }));
+}
+
 /** Fetch these message ids in batches of 100 and return their metrics. */
 export async function collectMetrics(ids: number[], getBatch: (ids: number[]) => Promise<Api.TypeMessage[]>, pauseMs = PAUSE_MS): Promise<Map<string, Metrics>> {
   const out = new Map<string, Metrics>();
@@ -283,11 +288,15 @@ async function refreshMetrics(since: string | null, opts: { silent: boolean }) {
       if (ids.length === 0) continue;
       try {
         const input = await resolveChannel(client, channel.externalId.replace(/^-100/, ''));
+        const albums: { externalId: string; groupId: string }[] = [];
         const metrics = await collectMetrics(ids, async (batch) => {
           const res = await client.invoke(new Api.channels.GetMessages({ channel: input, id: batch.map((id) => new Api.InputMessageID({ id })) }));
-          return 'messages' in res ? res.messages : [];
+          const messages = 'messages' in res ? res.messages : [];
+          albums.push(...albumItems(messages));
+          return messages;
         });
-        let changed = 0;
+        // Albums stored as separate posts (before Tally grouped them) become one post.
+        let changed = repo.groupStoredMessages(channel.id, albums);
         for (const [externalId, m] of metrics) if (repo.mergePostMetrics(channel.id, externalId, m)) changed += 1;
         if (changed && channel.userId) owners.add(channel.userId);
       } catch (e) {
@@ -365,6 +374,7 @@ export interface ExportMessage {
   forwarded_from_id?: string;
   forwarded_from_username?: string;
   forwarded_message_id?: number;
+  grouped_id?: string;
 }
 
 /** Names and @usernames of the channels and people a batch of messages mentions, by "channel123" / "user123". */
@@ -394,6 +404,7 @@ export function toExport(m: Api.Message, peers: PeerNames = new Map()): ExportMe
     if (fwd.channelPost) out.forwarded_message_id = fwd.channelPost;
   }
   if (m.editDate) out.edited_unixtime = String(m.editDate);
+  if (m.groupedId) out.grouped_id = m.groupedId.toString();
 
   if (m.media instanceof Api.MessageMediaPhoto) out.photo = '(photo)';
   else if (m.voice) Object.assign(out, { media_type: 'voice_message', file: '(voice)' });

@@ -35,6 +35,8 @@ interface ExportMessage {
   /** Filled in over MTProto only: the source's @username and the original post's id. */
   forwarded_from_username?: string;
   forwarded_message_id?: number;
+  /** Not in Telegram Desktop exports: the album id, filled in over MTProto. */
+  grouped_id?: string;
 }
 
 interface ExportFile {
@@ -90,6 +92,41 @@ function exportForwardOrigin(m: ExportMessage): ForwardOrigin | null {
   return { kind: m.forwarded_from ? 'hidden' : 'user', title, username, externalId: null, messageId: null };
 }
 
+/** Which album items can share an album: Telegram mixes photos with videos, but files and music only with their own kind. */
+const ALBUM_FAMILY: Partial<Record<PostKind, string>> = { photo: 'visual', video: 'visual', document: 'document', audio: 'audio' };
+
+/**
+ * Album ids by message id. Over MTProto we get Telegram's own ids. Telegram
+ * Desktop exports leave them out, so there an album is recognised the way it
+ * looks: media of one family with consecutive ids, sent in the same second.
+ */
+function albumIds(messages: ExportMessage[]): Map<number, string> {
+  const out = new Map<number, string>();
+  if (messages.some((m) => m.grouped_id)) {
+    for (const m of messages) if (m.grouped_id) out.set(m.id, m.grouped_id);
+    return out;
+  }
+  let prev: ExportMessage | null = null;
+  for (const m of messages) {
+    const family = ALBUM_FAMILY[kindOf(m)];
+    if (
+      prev &&
+      family &&
+      m.type === 'message' &&
+      m.id === prev.id + 1 &&
+      m.date_unixtime === prev.date_unixtime &&
+      family === ALBUM_FAMILY[kindOf(prev)] &&
+      (m.forwarded_from ?? null) === (prev.forwarded_from ?? null)
+    ) {
+      const id = out.get(prev.id) ?? `export:${prev.id}`;
+      out.set(prev.id, id);
+      out.set(m.id, id);
+    }
+    prev = m.type === 'message' ? m : null;
+  }
+  return out;
+}
+
 const isCount = (n: unknown): n is number => typeof n === 'number' && Number.isFinite(n) && n >= 0;
 
 export function parseTelegramExport(json: unknown, importedAt = new Date()): ExportImportResult {
@@ -103,6 +140,7 @@ export function parseTelegramExport(json: unknown, importedAt = new Date()): Exp
   if (typeof data.id !== 'number') throw new ExportFormatError('The export is missing the channel id.');
 
   const posts: NormalizedPost[] = [];
+  const albums = albumIds(data.messages);
   let skipped = 0;
   for (const m of data.messages) {
     const ts = Number(m.date_unixtime);
@@ -126,6 +164,7 @@ export function parseTelegramExport(json: unknown, importedAt = new Date()): Exp
         ...(isCount(m.forwards) ? { forwards: { value: m.forwards, observedAt: importedAt.toISOString() } } : {}),
       },
       forwardedFrom: exportForwardOrigin(m),
+      ...(albums.has(m.id) ? { groupId: albums.get(m.id) } : {}),
     });
   }
 

@@ -276,6 +276,27 @@ const MIGRATIONS: Migration[] = [
   `ALTER TABLE users ADD COLUMN telegram_username TEXT;`,
   // 13: where a forwarded post came from (JSON ForwardOrigin); NULL for posts written in the channel.
   `ALTER TABLE posts ADD COLUMN forwarded_from TEXT;`,
+  // 14: albums. Telegram sends an album's photos, videos or files as separate
+  // messages; they're stored as one post (group_id, media_count) with one
+  // post_members row per message, so edits and reactions on any of them land.
+  `
+  ALTER TABLE posts ADD COLUMN group_id TEXT;
+  ALTER TABLE posts ADD COLUMN media_count INTEGER NOT NULL DEFAULT 1;
+  CREATE INDEX posts_group ON posts(channel_id, group_id);
+  CREATE TABLE post_members (
+    channel_id TEXT NOT NULL,
+    external_id TEXT NOT NULL,
+    post_id TEXT NOT NULL REFERENCES posts(id) ON DELETE CASCADE,
+    published_at TEXT NOT NULL,
+    edited_at TEXT,
+    kind TEXT NOT NULL,
+    text_preview TEXT,
+    url TEXT,
+    metrics_json TEXT NOT NULL DEFAULT '{}',
+    PRIMARY KEY (channel_id, external_id)
+  );
+  CREATE INDEX post_members_post ON post_members(post_id);
+  `,
 ];
 
 function migrate(db: DatabaseSync) {

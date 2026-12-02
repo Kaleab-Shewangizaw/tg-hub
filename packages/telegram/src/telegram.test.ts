@@ -132,6 +132,39 @@ describe('parseTelegramExport', () => {
     expect(result.posts[1]).toMatchObject({ kind: 'photo', metrics: {} });
   });
 
+  it('groups album items: by Telegram’s id when present, else media of one kind sent in the same second', () => {
+    const t = '1772625600';
+    const desktop = parseTelegramExport({
+      type: 'public_channel',
+      id: 1,
+      messages: [
+        { id: 1, type: 'message', date_unixtime: t, photo: 'a.jpg', text: 'trip' },
+        { id: 2, type: 'message', date_unixtime: t, media_type: 'video_file', file: 'b.mp4', text: '' },
+        { id: 3, type: 'message', date_unixtime: t, file: 'c.pdf', text: '' }, // a file can't join a photo album
+        { id: 4, type: 'message', date_unixtime: t, file: 'd.pdf', text: '' },
+        { id: 5, type: 'message', date_unixtime: t, text: 'just text' },
+        { id: 6, type: 'message', date_unixtime: '1772625700', photo: 'e.jpg', text: '' },
+      ],
+    });
+    expect(desktop.posts.map((p) => p.groupId ?? null)).toEqual(['export:1', 'export:1', 'export:3', 'export:3', null, null]);
+
+    const mtproto = parseTelegramExport({
+      type: 'private_channel',
+      id: 1,
+      messages: [
+        { id: 7, type: 'message', date_unixtime: t, photo: '(photo)', text: '', grouped_id: '555' },
+        { id: 8, type: 'message', date_unixtime: t, photo: '(photo)', text: '' }, // same second, but Telegram says it's not in the album
+      ],
+    });
+    expect(mtproto.posts.map((p) => p.groupId ?? null)).toEqual(['555', null]);
+  });
+
+  it('reads album ids from bot updates', () => {
+    const chat = { id: -100, type: 'channel' as const, title: 'C' };
+    const [e] = parseUpdate({ update_id: 1, channel_post: { message_id: 3, date: 1, chat, photo: [{}], media_group_id: 'm1' } });
+    expect(e).toMatchObject({ type: 'post_published', post: { groupId: 'm1', kind: 'photo' } });
+  });
+
   it('rejects non-channel exports', () => {
     expect(() => parseTelegramExport({ type: 'personal_chat', id: 1, messages: [] })).toThrow(/not a channel/);
   });

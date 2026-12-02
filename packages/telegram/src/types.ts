@@ -37,6 +37,8 @@ export interface TgMessage {
   document?: unknown;
   poll?: { question: string };
   sticker?: unknown;
+  /** Shared by the messages of an album, which Telegram sends one by one. */
+  media_group_id?: string;
   /** Set on forwarded messages (Bot API 7.0+). */
   forward_origin?: TgMessageOrigin;
   /** Inline buttons on a message the bot sent. */

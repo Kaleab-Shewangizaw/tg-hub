@@ -234,9 +234,9 @@ function DayDetail({ cell, posts }: { cell: GridCell; posts: DayPost[] }) {
               <>
                 <time className="day-time">{p.time}</time>
                 <span className="day-text">
-                  <span className="day-preview">{p.preview ?? kindLabel(p.kind)}</span>
+                  <span className="day-preview">{p.preview ?? kindLabel(p.kind, p.mediaCount)}</span>
                   {p.forwardedFrom ? <ForwardedFrom from={p.forwardedFrom} /> : null}
-                  {p.preview && p.kind !== 'text' ? <span className="faint small">{kindLabel(p.kind)}</span> : null}
+                  {p.preview && p.kind !== 'text' ? <span className="faint small">{kindLabel(p.kind, p.mediaCount)}</span> : null}
                 </span>
                 <PostStats views={p.views} forwards={p.forwards} reactions={p.reactions} />
               </>
@@ -247,6 +247,7 @@ function DayDetail({ cell, posts }: { cell: GridCell; posts: DayPost[] }) {
                   className="day-post"
                   post={{
                     kind: p.kind,
+                    mediaCount: p.mediaCount,
                     preview: p.preview,
                     url: p.url,
                     source: p.source,

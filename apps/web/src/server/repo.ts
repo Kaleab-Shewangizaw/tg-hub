@@ -307,6 +307,7 @@ function toPost(r: Row): Post {
     source: r.source as DataSource,
     metrics: JSON.parse(String(r.metrics_json)) as Post['metrics'],
     forwardedFrom: r.forwarded_from ? (JSON.parse(String(r.forwarded_from)) as Post['forwardedFrom']) : null,
+    ...(Number(r.media_count) > 1 ? { mediaCount: Number(r.media_count) } : {}),
   };
 }
 
@@ -353,6 +354,9 @@ export function findChannelByRef(ref: string): ChannelRecord | null {
 
 export function upsertPost(channelId: string, post: NormalizedPost, source: DataSource): boolean {
   const db = getDb();
+  // An item of an album we already hold (an edit, a re-import) updates that album.
+  const member = db.prepare('SELECT post_id FROM post_members WHERE channel_id = ? AND external_id = ?').get(channelId, post.externalId) as Row | undefined;
+  if (post.groupId || member) return savepoint(() => upsertAlbumItem(channelId, post, source, member ? String(member.post_id) : null));
   const existing = db.prepare('SELECT id, metrics_json FROM posts WHERE channel_id = ? AND external_id = ?').get(channelId, post.externalId) as Row | undefined;
   if (existing) {
     const metrics = { ...(JSON.parse(String(existing.metrics_json)) as object), ...(post.metrics ?? {}) };
@@ -386,9 +390,207 @@ export function upsertPost(channelId: string, post: NormalizedPost, source: Data
   return true;
 }
 
+// ─── Albums ─────────────────────────────────────────────────────────────────
+//
+// Telegram sends an album (photos, videos or files sent together) as one
+// message per item, sharing a group id. Tally stores it as one post, as
+// Telegram shows it: one row in `posts` with a row per item in
+// `post_members`. The post's id, time, caption, kind and metrics are derived
+// from its items (see recomputeAlbum).
+
+type Metrics = Partial<Record<MetricKey, MetricValue>>;
+
+/** Run album writes atomically, whether or not the caller is already in a transaction. */
+function savepoint<T>(fn: () => T): T {
+  const db = getDb();
+  db.exec('SAVEPOINT album');
+  try {
+    const result = fn();
+    db.exec('RELEASE album');
+    return result;
+  } catch (e) {
+    db.exec('ROLLBACK TO album');
+    db.exec('RELEASE album');
+    throw e;
+  }
+}
+
+/** The post that holds this message: an album it's an item of, or its own post. */
+function postHolding(channelId: string, externalId: string): Row | undefined {
+  return getDb()
+    .prepare(
+      `SELECT * FROM posts WHERE id = COALESCE(
+         (SELECT post_id FROM post_members WHERE channel_id = ? AND external_id = ?),
+         (SELECT id FROM posts WHERE channel_id = ? AND external_id = ?))`,
+    )
+    .get(channelId, externalId, channelId, externalId) as Row | undefined;
+}
+
+/** A post that was stored on its own becomes the first item of an album. */
+function ensureItems(post: Row) {
+  getDb()
+    .prepare(
+      `INSERT OR IGNORE INTO post_members (channel_id, external_id, post_id, published_at, edited_at, kind, text_preview, url, metrics_json)
+       SELECT channel_id, external_id, id, published_at, edited_at, kind, text_preview, url, metrics_json FROM posts
+       WHERE id = ? AND NOT EXISTS (SELECT 1 FROM post_members WHERE post_id = ?)`,
+    )
+    .run(String(post.id), String(post.id));
+}
+
+/** Group ids Tally made up for an import without them; Telegram's real id replaces one. */
+const isGuessedGroup = (id: unknown) => typeof id !== 'string' || id.startsWith('export:');
+
+/**
+ * Put message `externalId`, if stored, into album `groupId`, moving it out of
+ * any post it was in. Returns the album's post id, or null when neither the
+ * album nor the message is stored yet.
+ */
+function joinAlbum(channelId: string, externalId: string, groupId: string): string | null {
+  const db = getDb();
+  const album = db.prepare('SELECT * FROM posts WHERE channel_id = ? AND group_id = ?').get(channelId, groupId) as Row | undefined;
+  const holder = postHolding(channelId, externalId);
+  if (!album) {
+    if (!holder) return null;
+    // The first item we see: its post becomes the album, unless it's already in a real one.
+    if (!isGuessedGroup(holder.group_id)) return String(holder.id);
+    ensureItems(holder);
+    db.prepare('UPDATE posts SET group_id = ? WHERE id = ?').run(groupId, String(holder.id));
+    return String(holder.id);
+  }
+  ensureItems(album);
+  if (holder && holder.id !== album.id) {
+    ensureItems(holder);
+    db.prepare('UPDATE post_members SET post_id = ? WHERE channel_id = ? AND external_id = ?').run(String(album.id), channelId, externalId);
+    // Fix up the post it left first, so the two never claim the same message id.
+    recomputeAlbum(String(holder.id));
+    recomputeAlbum(String(album.id));
+  }
+  return String(album.id);
+}
+
+function upsertAlbumItem(channelId: string, post: NormalizedPost, source: DataSource, memberOf: string | null): boolean {
+  const db = getDb();
+  let postId = post.groupId ? joinAlbum(channelId, post.externalId, post.groupId) : memberOf;
+  let isNew = false;
+  if (!postId) {
+    postId = randomUUID();
+    isNew = true;
+    db.prepare(
+      `INSERT INTO posts (id, channel_id, external_id, published_at, edited_at, kind, text_preview, url, source, metrics_json, forwarded_from, group_id)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, '{}', ?, ?)`,
+    ).run(
+      postId,
+      channelId,
+      post.externalId,
+      post.publishedAt,
+      post.editedAt ?? null,
+      post.kind,
+      post.textPreview,
+      post.url,
+      source,
+      post.forwardedFrom ? JSON.stringify(post.forwardedFrom) : null,
+      post.groupId ?? null,
+    );
+  } else if (post.forwardedFrom) {
+    db.prepare('UPDATE posts SET forwarded_from = COALESCE(forwarded_from, ?) WHERE id = ?').run(JSON.stringify(post.forwardedFrom), postId);
+  }
+  const prev = db.prepare('SELECT metrics_json FROM post_members WHERE channel_id = ? AND external_id = ?').get(channelId, post.externalId) as Row | undefined;
+  const metrics = { ...(prev ? (JSON.parse(String(prev.metrics_json)) as Metrics) : {}), ...(post.metrics ?? {}) };
+  db.prepare(
+    `INSERT INTO post_members (channel_id, external_id, post_id, published_at, edited_at, kind, text_preview, url, metrics_json)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+     ON CONFLICT (channel_id, external_id) DO UPDATE SET
+       post_id = excluded.post_id, edited_at = COALESCE(excluded.edited_at, edited_at), kind = excluded.kind,
+       text_preview = excluded.text_preview, url = COALESCE(excluded.url, url), metrics_json = excluded.metrics_json`,
+  ).run(channelId, post.externalId, postId, post.publishedAt, post.editedAt ?? null, post.kind, post.textPreview, post.url, JSON.stringify(metrics));
+  recomputeAlbum(postId);
+  return isNew;
+}
+
+/**
+ * An album's totals across its items. Every item carries the album's views,
+ * so take the highest; reactions sit on individual items, so add them up.
+ */
+export function albumMetrics(items: Metrics[]): Metrics {
+  const out: Metrics = {};
+  for (const m of items) {
+    for (const [key, v] of Object.entries(m) as [MetricKey, MetricValue][]) {
+      const cur = out[key];
+      if (!cur) {
+        out[key] = { ...v, ...(v.breakdown ? { breakdown: v.breakdown.map((b) => ({ ...b })) } : {}) };
+        continue;
+      }
+      const observedAt = v.observedAt > cur.observedAt ? v.observedAt : cur.observedAt;
+      if (key === 'reactions') {
+        const byLabel = new Map((cur.breakdown ?? []).map((b) => [b.label, b.count]));
+        for (const b of v.breakdown ?? []) byLabel.set(b.label, (byLabel.get(b.label) ?? 0) + b.count);
+        const breakdown = [...byLabel].map(([label, count]) => ({ label, count })).sort((a, b) => b.count - a.count);
+        out[key] = { value: cur.value + v.value, ...(breakdown.length ? { breakdown } : {}), observedAt };
+      } else {
+        out[key] = { value: Math.max(cur.value, v.value), observedAt };
+      }
+    }
+  }
+  return out;
+}
+
+/** Re-derive an album post from its items; an album left with no items is deleted. */
+function recomputeAlbum(postId: string) {
+  const db = getDb();
+  const items = db.prepare('SELECT * FROM post_members WHERE post_id = ? ORDER BY CAST(external_id AS INTEGER)').all(postId) as Row[];
+  if (items.length === 0) {
+    db.prepare('DELETE FROM posts WHERE id = ?').run(postId);
+    return;
+  }
+  const first = items[0]!;
+  const kinds = new Set(items.map((i) => String(i.kind)));
+  // Telegram only mixes photos with videos; such an album counts as photos.
+  const kind = kinds.size === 1 ? String(first.kind) : 'photo';
+  const edited = items.map((i) => str(i.edited_at)).filter((x): x is string => !!x).sort().at(-1) ?? null;
+  db.prepare(
+    `UPDATE posts SET external_id = ?, published_at = ?, edited_at = COALESCE(?, edited_at), kind = ?, text_preview = ?,
+       url = COALESCE(?, url), metrics_json = ?, media_count = ? WHERE id = ?`,
+  ).run(
+    String(first.external_id),
+    items.map((i) => String(i.published_at)).sort()[0]!,
+    edited,
+    kind,
+    // The caption, which Telegram keeps on whichever item it was typed under.
+    items.map((i) => str(i.text_preview)).find((t) => !!t) ?? null,
+    str(first.url) ?? items.map((i) => str(i.url)).find((u) => !!u) ?? null,
+    JSON.stringify(albumMetrics(items.map((i) => JSON.parse(String(i.metrics_json)) as Metrics))),
+    items.length,
+    postId,
+  );
+}
+
+/**
+ * Regroup stored messages into albums, for posts stored before Tally knew
+ * about albums. `items` pairs message ids with Telegram's album id.
+ */
+export function groupStoredMessages(channelId: string, items: { externalId: string; groupId: string }[]): number {
+  let moved = 0;
+  for (const { externalId, groupId } of items) {
+    const before = postHolding(channelId, externalId);
+    if (!before || before.group_id === groupId) continue;
+    savepoint(() => joinAlbum(channelId, externalId, groupId));
+    moved += 1;
+  }
+  return moved;
+}
+
 /** Merge metric values into a stored post. Returns false if the post is unknown. */
 export function mergePostMetrics(channelId: string, externalId: string, metrics: Partial<Record<MetricKey, MetricValue>>): boolean {
   const db = getDb();
+  const item = db.prepare('SELECT post_id, metrics_json FROM post_members WHERE channel_id = ? AND external_id = ?').get(channelId, externalId) as Row | undefined;
+  if (item) {
+    const merged = { ...(JSON.parse(String(item.metrics_json)) as object), ...metrics };
+    savepoint(() => {
+      db.prepare('UPDATE post_members SET metrics_json = ? WHERE channel_id = ? AND external_id = ?').run(JSON.stringify(merged), channelId, externalId);
+      recomputeAlbum(String(item.post_id));
+    });
+    return true;
+  }
   const r = db.prepare('SELECT id, metrics_json FROM posts WHERE channel_id = ? AND external_id = ?').get(channelId, externalId) as Row | undefined;
   if (!r) return false;
   const merged = { ...(JSON.parse(String(r.metrics_json)) as object), ...metrics };
@@ -421,16 +623,26 @@ export function listLiveTelegramChannels(): ChannelRecord[] {
 
 /** Message ids of a channel's posts, oldest first; only those published at or after `since` when given. */
 export function listPostMessageIds(channelId: string, since: string | null = null): number[] {
-  const rows = (
-    since
-      ? getDb().prepare('SELECT external_id FROM posts WHERE channel_id = ? AND published_at >= ? ORDER BY published_at').all(channelId, since)
-      : getDb().prepare('SELECT external_id FROM posts WHERE channel_id = ? ORDER BY published_at').all(channelId)
-  ) as Row[];
-  return rows.map((r) => Number(r.external_id)).filter((n) => Number.isInteger(n) && n > 0);
+  // Every item of an album too: each has its own views and reactions.
+  const rows = getDb()
+    .prepare(
+      `SELECT external_id FROM posts WHERE channel_id = ? AND published_at >= ?
+       UNION SELECT external_id FROM post_members WHERE channel_id = ? AND published_at >= ?`,
+    )
+    .all(channelId, since ?? '', channelId, since ?? '') as Row[];
+  return rows
+    .map((r) => Number(r.external_id))
+    .filter((n) => Number.isInteger(n) && n > 0)
+    .sort((a, b) => a - b);
 }
 
 export function maxExternalPostId(channelId: string): number {
-  const r = getDb().prepare('SELECT MAX(CAST(external_id AS INTEGER)) AS m FROM posts WHERE channel_id = ?').get(channelId) as Row;
+  const r = getDb()
+    .prepare(
+      `SELECT MAX(m) AS m FROM (SELECT MAX(CAST(external_id AS INTEGER)) AS m FROM posts WHERE channel_id = ?
+       UNION ALL SELECT MAX(CAST(external_id AS INTEGER)) FROM post_members WHERE channel_id = ?)`,
+    )
+    .get(channelId, channelId) as Row;
   return Number(r.m ?? 0);
 }
 

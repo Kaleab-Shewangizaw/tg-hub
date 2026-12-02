@@ -79,6 +79,8 @@ export interface Post {
   metrics: Partial<Record<MetricKey, MetricValue>>;
   /** Set when the post was forwarded from somewhere else rather than written here. */
   forwardedFrom?: ForwardOrigin | null;
+  /** How many photos, videos or files the post holds when it's an album (2 or more); absent otherwise. */
+  mediaCount?: number;
 }
 
 export type ConnectionStatus =

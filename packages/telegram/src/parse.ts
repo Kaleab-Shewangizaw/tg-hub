@@ -41,6 +41,7 @@ function normalizePost(m: TgMessage): NormalizedPost {
     textPreview: preview(m.text ?? m.caption ?? m.poll?.question),
     url: postUrl(m.chat, m.message_id),
     forwardedFrom: forwardOrigin(m.forward_origin),
+    ...(m.media_group_id ? { groupId: m.media_group_id } : {}),
   };
 }
 
