@@ -69,6 +69,16 @@ describe('history over MTProto', () => {
     expect(messages.map((m) => m.id)).toEqual([150]);
   });
 
+  it('reads when a channel was created from its first service message', async () => {
+    const { channelCreatedAt, scanMessages } = await import('@/server/history');
+    const created = new Api.MessageService({ id: 1, peerId: peer, date: 1_600_000_000, action: new Api.MessageActionChannelCreate({ title: 'Field Notes' }) });
+    expect(channelCreatedAt([created, msg(2)])).toBe(new Date(1_600_000_000_000).toISOString());
+    expect(channelCreatedAt([msg(2)])).toBeNull();
+    const scan = await scanMessages(async (from) => (from === 1 ? [created, msg(2)] : []), 2, () => {}, 0);
+    expect(scan.createdAt).toBe(new Date(1_600_000_000_000).toISOString());
+    expect(scan.messages.map((m) => m.id)).toEqual([2]);
+  });
+
   it('uses the limits an admin set, and 0 turns a wait off', async () => {
     const { historyNextAllowedAt, historyLimits, setHistoryLimits, DEFAULT_HISTORY_LIMITS } = await import('@/server/history');
     const now = Date.parse('2026-12-01T12:00:00Z');

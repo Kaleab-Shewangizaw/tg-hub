@@ -286,9 +286,17 @@ async function refreshMetrics(since: string | null, opts: { silent: boolean }) {
     const owners = new Set<string>();
     for (const channel of channels) {
       const ids = repo.listPostMessageIds(channel.id, since);
-      if (ids.length === 0) continue;
+      // The daily run also learns when channels were created, from their first message.
+      const wantCreated = since === null && !channel.telegramCreatedAt;
+      if (ids.length === 0 && !wantCreated) continue;
       try {
         const input = await resolveChannel(client, channel.externalId.replace(/^-100/, ''));
+        if (wantCreated) {
+          const res = await client.invoke(new Api.channels.GetMessages({ channel: input, id: [new Api.InputMessageID({ id: 1 })] }));
+          const createdAt = channelCreatedAt('messages' in res ? res.messages : []);
+          if (createdAt) repo.setTelegramCreatedAt(channel.id, createdAt);
+        }
+        if (ids.length === 0) continue;
         const albums: { externalId: string; groupId: string }[] = [];
         const metrics = await collectMetrics(ids, async (batch) => {
           const res = await client.invoke(new Api.channels.GetMessages({ channel: input, id: batch.map((id) => new Api.InputMessageID({ id })) }));
@@ -328,6 +336,12 @@ export async function checkMtprotoCredentials(apiId: string, apiHash: string): P
   }
 }
 
+/** When a channel was created, from its "channel created" service message (usually message 1). */
+export function channelCreatedAt(messages: Api.TypeMessage[]): string | null {
+  const created = messages.find((m): m is Api.MessageService => m instanceof Api.MessageService && m.action instanceof Api.MessageActionChannelCreate);
+  return created ? new Date(created.date * 1000).toISOString() : null;
+}
+
 /**
  * Walk message ids 1, 2, 3… in batches. Stop once past the newest post we
  * already know of and several batches in a row come back with nothing.
@@ -349,8 +363,7 @@ export async function scanMessages(
     const list = Array.isArray(batch) ? batch : batch.messages;
     const peers = Array.isArray(batch) ? undefined : batch.peers;
     messages.push(...list.filter((m): m is Api.Message => m instanceof Api.Message).map((m) => toExport(m, peers)));
-    const created = list.find((m): m is Api.MessageService => m instanceof Api.MessageService && m.action instanceof Api.MessageActionChannelCreate);
-    if (created) createdAt ??= new Date(created.date * 1000).toISOString();
+    createdAt ??= channelCreatedAt(list);
     scannedTo = from + BATCH - 1;
     emptyRun = list.some((m) => !(m instanceof Api.MessageEmpty)) ? 0 : emptyRun + 1;
     onProgress(messages.length, scannedTo);
