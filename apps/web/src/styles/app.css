@@ -3093,11 +3093,11 @@ a.pchannel-title:hover {
     background: color-mix(in srgb, var(--surface) 55%, var(--bg));
   }
   .ov-body {
-    padding: 32px 32px 48px;
+    padding: 24px 24px 48px;
     gap: 24px;
   }
   .main:has(> .ov) > .site-foot {
-    margin: 0 32px 24px calc(340px + 32px);
+    margin: 0 24px 24px calc(340px + 24px);
   }
 }
 /* Wide screens: the right column beside a wide center, both from the top. */
@@ -3105,10 +3105,7 @@ a.pchannel-title:hover {
   .ov-body {
     grid-template-columns: minmax(0, 1fr) 320px;
     grid-template-areas: 'banner banner' 'main rail';
-    column-gap: 32px;
-    max-width: 1400px;
-    margin: 0 auto;
-    width: 100%;
+    column-gap: 24px;
   }
 }
 @media (min-width: 1600px) {
@@ -3116,7 +3113,7 @@ a.pchannel-title:hover {
     grid-template-columns: 360px minmax(0, 1fr);
   }
   .main:has(> .ov) > .site-foot {
-    margin-left: calc(360px + 32px);
+    margin-left: calc(360px + 24px);
   }
 }
 
