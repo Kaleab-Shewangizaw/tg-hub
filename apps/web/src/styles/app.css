@@ -3797,9 +3797,34 @@ a.cc-title:hover {
   font-weight: 550;
   font-size: 14px;
 }
+/* Same look as the creator cards on Explore: a tinted panel, rounded squares
+   with even gaps. The squares stretch to fill the card's width. */
+.cc-grid {
+  padding: 12px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+}
 .cc-grid .gp {
-  --c: 9px;
-  --g: 2px;
+  --g: 3px;
+  grid-auto-columns: minmax(0, 1fr);
+  justify-content: stretch;
+}
+.cc-grid .gp-col {
+  grid-template-rows: repeat(7, auto);
+}
+.cc-grid .gp-cell {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1;
+}
+/* Fewer, still-readable weeks on phones. */
+@media (max-width: 639px) {
+  .cc-grid .gp {
+    --g: 2px;
+  }
+  .cc-grid .gp-col:nth-last-child(n + 23) {
+    display: none;
+  }
 }
 
 /* Inline links in running text */

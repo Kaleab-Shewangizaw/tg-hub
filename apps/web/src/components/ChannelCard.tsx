@@ -69,7 +69,7 @@ export function ChannelCard({ c, index, signedIn, byline, tag }: { c: ChannelCar
       </dl>
 
       <div className="cc-grid">
-        <GridPreview grid={c.grid} weeks={26} />
+        <GridPreview grid={c.grid} weeks={36} />
       </div>
       <p className="faint small">{lastPost(c.lastPostAt)}</p>
     </li>
