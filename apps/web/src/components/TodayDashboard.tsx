@@ -1,7 +1,6 @@
 import Link from 'next/link';
 import { formatShortDate, type DashboardModel, type GridCell } from '@emberly/core';
 import { ActivityGrid } from './ActivityGrid';
-import { ActivityOverview } from './ActivityOverview';
 import { ChannelAvatar } from './ChannelAvatar';
 import { channelPath } from './channelPath';
 import { activitySummary } from './Dashboard';
@@ -23,7 +22,7 @@ export interface ChannelActivityRow {
  * The dashboard's wide middle column: the year of activity (with day details
  * and the year switcher), then recent activity as one line per channel, each
  * opening the channel's page and its posts. Today's progress sits in the left
- * column (ProgressCard), the activity overview chart in the right.
+ * column (ProgressCard).
  */
 export function CenterDashboard({ model, basePath, channels }: { model: DashboardModel; basePath: string; channels: ChannelActivityRow[] }) {
   return (
@@ -36,7 +35,7 @@ export function CenterDashboard({ model, basePath, channels }: { model: Dashboar
           <p className="panel-sub">{activitySummary(model)}</p>
         </div>
         <div className="ag-with-years">
-          <ActivityGrid key={model.grid.range.start} grid={model.grid} dayPosts={model.dayPosts} weekGoals={model.weekGoals} today={model.today} />
+          <ActivityGrid key={model.grid.range.start} grid={model.grid} dayPosts={model.dayPosts} weekGoals={model.weekGoals} today={model.today} overview={model.overview} />
           <YearList years={model.years} active={model.grid.year} href={basePath} />
         </div>
       </section>
@@ -77,19 +76,6 @@ function RecentActivity({ channels }: { channels: ChannelActivityRow[] }) {
           </li>
         ))}
       </ul>
-    </section>
-  );
-}
-
-/** Right column: the mix of posts (written, forwarded, media, polls) over the grid's range. */
-export function OverviewCard({ model }: { model: DashboardModel }) {
-  return (
-    <section className="panel ov-card" aria-labelledby="ovc-h">
-      <div className="ov-side-head">
-        <h2 id="ovc-h">Activity overview</h2>
-        <span className="faint small">{model.grid.year ?? 'Last year'}</span>
-      </div>
-      <ActivityOverview overview={model.overview} />
     </section>
   );
 }

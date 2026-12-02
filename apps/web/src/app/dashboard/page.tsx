@@ -6,7 +6,7 @@ import { ChannelStatusChip } from '@/components/ChannelStatus';
 import { channelPath } from '@/components/channelPath';
 import { OverviewFeed } from '@/components/OverviewFeed';
 import { LeftSidebar, WhoToFollow } from '@/components/OverviewSidebar';
-import { CenterDashboard, OverviewCard, ProgressCard } from '@/components/TodayDashboard';
+import { CenterDashboard, ProgressCard } from '@/components/TodayDashboard';
 import { IconArrow, IconInfo, IconTelegram } from '@/components/icons';
 import { DashboardSkeleton } from '@/components/Skeletons';
 import { parseYear } from '@/components/YearList';
@@ -58,15 +58,14 @@ async function Overview({ searchParams }: { searchParams: Promise<Record<string,
     const counts = repo.recentPostCounts(list.map((c) => c.id), since);
     return list.map((c) => ({ id: c.id, title: c.title, handle: c.handle, photoUrl: photos.get(c.id) ?? null, posts: counts.get(c.id)?.posts ?? 0, lastPostAt: counts.get(c.id)?.lastPostAt ?? null }));
   };
-  const frame = (content: React.ReactNode, opts: { progress?: React.ReactNode; banner?: React.ReactNode; overview?: React.ReactNode } = {}) => (
+  const frame = (content: React.ReactNode, opts: { progress?: React.ReactNode; banner?: React.ReactNode } = {}) => (
     <>
       {opts.banner}
       <div className="dboard">
         <LeftSidebar progress={opts.progress} channels={[...channels.map((c) => side(c)), ...helping.map((h) => side(h.channel, true))]} starred={starredShown.map((c) => side(c))} starCount={starredAll.length} />
         <div className="ov-body">
           <div className="ov-main">{content}</div>
-          <aside className="ov-rail" aria-label="Activity overview, what’s new and who to follow">
-            {opts.overview}
+          <aside className="ov-rail" aria-label="What’s new and who to follow">
             <OverviewFeed feed={loadFeed(user, now)} />
             <WhoToFollow people={whoToFollow(user)} />
           </aside>
@@ -133,7 +132,6 @@ async function Overview({ searchParams }: { searchParams: Promise<Record<string,
       </>,
       {
         progress: <ProgressCard model={d} {...postFrom([helpView.channel])} />,
-        overview: <OverviewCard model={d} />,
         banner:
           channels.length === 0 ? (
             <p className="contrib-bar" role="note">
@@ -208,6 +206,6 @@ async function Overview({ searchParams }: { searchParams: Promise<Record<string,
       {tabs}
       <CenterDashboard model={dashboard} basePath="/dashboard" channels={activityRows(repo.listChannels(user.id))} />
     </>,
-    { progress: <ProgressCard model={dashboard} {...postFrom(channels)} />, overview: <OverviewCard model={dashboard} /> },
+    { progress: <ProgressCard model={dashboard} {...postFrom(channels)} /> },
   );
 }

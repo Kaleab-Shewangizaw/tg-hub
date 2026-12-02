@@ -2969,13 +2969,6 @@ a.pchannel-title:hover {
   color: var(--ink);
 }
 
-/* Right column: the activity overview chart, sized for the column. */
-.ov-card .ov {
-  grid-template-columns: minmax(0, 1fr);
-  justify-items: center;
-  gap: 12px;
-}
-
 /* Left column: today at a glance. */
 .progress-card {
   display: grid;

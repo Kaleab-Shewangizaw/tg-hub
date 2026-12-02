@@ -711,12 +711,22 @@
 
 /* ─── Activity overview (like GitHub's) ──────────────────────────────────── */
 
+/* Numbers on the left, the chart on the right side of the panel. */
 .ov {
   display: grid;
-  grid-template-columns: minmax(0, 260px) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr) minmax(0, 260px);
   align-items: center;
   gap: 8px 28px;
   margin: 0;
+}
+.ov > .ov-chart {
+  grid-column: 2;
+  grid-row: 1;
+  justify-self: end;
+}
+.ov > .ov-legend {
+  grid-column: 1;
+  grid-row: 1;
 }
 .ov-chart {
   width: 100%;
@@ -784,5 +794,11 @@
   .ov {
     grid-template-columns: minmax(0, 1fr);
     justify-items: center;
+  }
+  .ov > .ov-chart,
+  .ov > .ov-legend {
+    grid-column: auto;
+    grid-row: auto;
+    justify-self: center;
   }
 }
