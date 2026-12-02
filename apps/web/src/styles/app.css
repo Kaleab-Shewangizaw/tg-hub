@@ -2788,6 +2788,18 @@ a.pchannel-title:hover {
   border-radius: var(--radius-sm);
   background: var(--surface-2);
 }
+/* The panel is the same shade as an empty day in dark mode, so lift empty
+   days (and the faintest level) to stay visible on it. Light mode only needs
+   empty days a touch darker. */
+.xcard-grid,
+.cc-grid {
+  --g0: #2a2a30;
+  --g1: #1c3a72;
+}
+:root[data-theme='light'] :is(.xcard-grid, .cc-grid) {
+  --g0: #e1e1e6;
+  --g1: #c9dcff;
+}
 .xcard-grid .gp {
   --c: 9px;
   --g: 3px;
