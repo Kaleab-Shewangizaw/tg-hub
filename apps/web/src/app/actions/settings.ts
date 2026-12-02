@@ -2,8 +2,9 @@
 
 import { refresh } from 'next/cache';
 import { settingsSchema } from '@emberly/core';
-import { setPassword } from '@/server/accounts';
-import { requireUser, startWebSession } from '@/server/auth';
+import { redirect } from 'next/navigation';
+import { deleteOwnAccount, setPassword } from '@/server/accounts';
+import { endWebSession, requireUser, startWebSession } from '@/server/auth';
 import { saveSettings, setNotifyMedals } from '@/server/repo';
 
 export type SaveSettingsResult = { ok: true } | { ok: false; error: string };
@@ -38,4 +39,15 @@ export async function setPasswordAction(_prev: PasswordFormState, fd: FormData):
   await startWebSession(user.id);
   refresh();
   return { ok: true, error: null };
+}
+
+export type DeleteAccountState = { error: string | null; field?: 'confirm' | 'password' };
+
+/** Settings → Delete account. Signs out and goes home once the account is gone. */
+export async function deleteAccountAction(_prev: DeleteAccountState, fd: FormData): Promise<DeleteAccountState> {
+  const user = await requireUser();
+  const r = await deleteOwnAccount(user, { confirm: String(fd.get('confirm') ?? ''), password: String(fd.get('password') ?? '') });
+  if (!r.ok) return { error: r.error, field: r.field };
+  await endWebSession();
+  redirect('/');
 }

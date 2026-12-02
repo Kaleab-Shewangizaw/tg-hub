@@ -67,3 +67,32 @@ describe('setting a password in Settings', () => {
     expect(repo.getPasswordHash(made.user.id)).not.toBeNull();
   });
 });
+
+describe('deleting your own account', () => {
+  it('needs the handle and password, then removes the account with its channels and sessions', async () => {
+    const repo = await import('@/server/repo');
+    const { deleteOwnAccount, signUp, signIn } = await import('@/server/accounts');
+    const made = await signUp({ name: 'Del', email: 'del@example.com', password: 'correct-horse-battery', timeZone: 'UTC' }, '203.0.113.80');
+    if (!made.ok) throw new Error(made.error);
+    const u = repo.getUser(made.user.id)!;
+    const c = repo.upsertChannel({ platform: 'telegram', externalId: '-1009901', title: 'Doomed', handle: null, status: 'active', statusDetail: null, source: 'live', userId: u.id })!;
+    expect(await deleteOwnAccount(u, { confirm: 'someone-else', password: 'correct-horse-battery' })).toMatchObject({ ok: false, field: 'confirm' });
+    expect(await deleteOwnAccount(u, { confirm: u.handle, password: 'nope' })).toMatchObject({ ok: false, field: 'password' });
+    expect(repo.getUser(u.id)).not.toBeNull();
+    expect(await deleteOwnAccount(u, { confirm: `@${u.handle.toUpperCase()}`, password: 'correct-horse-battery' })).toEqual({ ok: true });
+    expect(repo.getUser(u.id)).toBeNull();
+    expect(repo.getChannel(c.id)).toBeNull();
+    expect(await signIn({ login: 'del@example.com', password: 'correct-horse-battery' }, '203.0.113.81')).toMatchObject({ ok: false });
+  });
+
+  it('lets a Telegram account go with just its handle, but never the last admin', async () => {
+    const repo = await import('@/server/repo');
+    const { deleteOwnAccount } = await import('@/server/accounts');
+    const tg = repo.createTelegramUser({ telegramUserId: '9901', name: 'Tg Del', username: null, handleSeed: 'tgdel', settings: repo.defaultSettings('UTC') });
+    for (const a of repo.adminListUsers({ filter: 'admins', limit: 100 }).rows) repo.setUserRole(a.id, 'user');
+    repo.setUserRole(tg.id, 'admin');
+    expect(await deleteOwnAccount(repo.getUser(tg.id)!, { confirm: tg.handle, password: '' })).toMatchObject({ ok: false });
+    repo.setUserRole(tg.id, 'user');
+    expect(await deleteOwnAccount(repo.getUser(tg.id)!, { confirm: tg.handle, password: '' })).toEqual({ ok: true });
+  });
+});

@@ -4,6 +4,7 @@ import { burnPasswordCheck, hashPassword, verifyPassword } from './auth';
 import { findAccountByIdentifier, isEmail, parseTelegramUsername } from './identifier';
 import { check, consume, LIMITS } from './rateLimit';
 import * as repo from './repo';
+import { deleteImage } from './uploads';
 
 export type FieldErrors = Partial<Record<string, string>>;
 export type AccountResult = { ok: true; user: repo.UserRecord } | { ok: false; error: string; fieldErrors?: FieldErrors; rateLimited?: true };
@@ -80,5 +81,30 @@ export async function setPassword(user: repo.UserRecord, input: { current: strin
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? 'Choose another password.', field: 'password' };
   repo.setPasswordHash(user.id, await hashPassword(parsed.data));
   repo.revokeUserSessions(user.id);
+  return { ok: true };
+}
+
+export type DeleteAccountResult = { ok: true } | { ok: false; error: string; field?: 'confirm' | 'password' };
+
+/**
+ * Settings → Delete account. Asks for the handle (and the password, when the
+ * account has one; wrong ones count like sign-in attempts). Removes the
+ * account with its channels, posts, follows, stars and sessions. The last
+ * admin can't leave the server without one.
+ */
+export async function deleteOwnAccount(user: repo.UserRecord, input: { confirm: string; password: string }): Promise<DeleteAccountResult> {
+  if (input.confirm.trim().replace(/^@/, '').toLowerCase() !== user.handle.toLowerCase()) return { ok: false, error: `Type ${user.handle} to confirm.`, field: 'confirm' };
+  const hash = repo.getPasswordHash(user.id);
+  if (hash) {
+    const limited = check(LIMITS.signInAccount(user.id));
+    if (!limited.ok) return { ok: false, error: limited.message, field: 'password' };
+    if (!input.password || !(await verifyPassword(input.password, hash))) {
+      consume(LIMITS.signInAccount(user.id));
+      return { ok: false, error: 'That isn’t your password.', field: 'password' };
+    }
+  }
+  if (user.role === 'admin' && repo.countAdmins() <= 1) return { ok: false, error: 'You’re the only admin. Make someone else an admin first, so the server isn’t left without one.' };
+  deleteImage(user.avatarUrl);
+  repo.deleteUser(user.id);
   return { ok: true };
 }

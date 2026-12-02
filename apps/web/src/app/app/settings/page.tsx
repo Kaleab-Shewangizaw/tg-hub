@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { Suspense } from 'react';
 import { runRemindersNowAction } from '@/app/actions/channels';
+import { DeleteAccount } from '@/components/DeleteAccount';
 import { MadeBy } from '@/components/MadeBy';
 import { MedalMessagesToggle } from '@/components/NotifyToggle';
 import { PasswordSettings } from '@/components/PasswordSettings';
@@ -147,6 +148,10 @@ async function Settings() {
           <MadeBy />
         </p>
       </section>
+
+      <div className="settings">
+        <DeleteAccount handle={user.handle} hasPassword={repo.getPasswordHash(user.id) != null} channels={repo.listChannels(user.id).length} />
+      </div>
     </div>
   );
 }

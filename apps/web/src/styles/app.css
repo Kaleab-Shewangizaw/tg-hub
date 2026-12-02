@@ -3485,6 +3485,19 @@ a.pchannel-title:hover {
   background: var(--accent-hover);
 }
 
+/* Settings → Delete account: a button that unfolds the confirm form. */
+.del-card > summary {
+  list-style: none;
+  width: fit-content;
+  margin: 14px 16px;
+}
+.del-card > summary::-webkit-details-marker {
+  display: none;
+}
+.del-card[open] > summary {
+  display: none;
+}
+
 /* ─── Year switcher (beside the activity grid) ───────────────────────────── */
 
 .ag-cell.is-outside {

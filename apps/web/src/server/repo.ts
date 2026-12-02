@@ -1230,6 +1230,10 @@ export function adminUpdateUser(userId: string, input: { name: string; email: st
 }
 
 /** Deletes the account and everything it owns (sessions, channels, posts, follows). */
+export function countAdmins(): number {
+  return Number((getDb().prepare("SELECT COUNT(*) AS n FROM users WHERE role = 'admin' AND suspended_at IS NULL").get() as Row).n);
+}
+
 export function deleteUser(userId: string) {
   getDb().prepare('DELETE FROM users WHERE id = ?').run(userId);
 }
