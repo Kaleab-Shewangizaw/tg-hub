@@ -33,6 +33,16 @@ export async function MadeBy({ className = '' }: { className?: string }) {
   );
 }
 
+/** The site footer's small credit on the far right: "Built by" and the Kal_X mark, linking to the Built by link. */
+export async function BuiltBy() {
+  const url = await creatorUrl();
+  return (
+    <a href={url} target="_blank" rel="noopener" className="site-foot-built" aria-label={`Built by ${CREATOR_NAME}`} title={CREATOR_NAME}>
+      Built by <KalMark size={14} />
+    </a>
+  );
+}
+
 /** "Kaleab [Kal_X]" in running text, not a link; `mark` adds the Kal_X logo before it. */
 export function CreatorName({ mark = false }: { mark?: boolean }) {
   return (

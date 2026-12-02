@@ -78,6 +78,20 @@
 .site-foot-links a:hover {
   color: var(--ink);
 }
+.site-foot-built {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+  color: var(--ink-3);
+  text-decoration: none;
+}
+.site-foot-built:hover {
+  color: var(--ink);
+}
+.site-foot-built .kal-mark {
+  flex: none;
+}
 .site-foot-theme {
   display: inline-flex;
   align-items: center;
