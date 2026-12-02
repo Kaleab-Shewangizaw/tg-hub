@@ -39,3 +39,27 @@ describe('Explore search', () => {
     expect(repo.searchPeople('example.com')).toEqual([]);
   });
 });
+
+describe('Explore creators', () => {
+  it('lists contributors next to owners, with their channels’ activity, but never the Tally account', async () => {
+    const repo = await import('@/server/repo');
+    const { loadExplore } = await import('@/server/profile');
+    const make = (email: string, name: string) => repo.createUser({ email, name, passwordHash: 'x', settings: repo.defaultSettings('UTC') })!;
+    const owner = make('owner-x@example.com', 'Owner X');
+    const helper = make('helper-x@example.com', 'Helper X');
+    const loner = make('loner-x@example.com', 'Loner X');
+    repo.linkTelegramAccount(helper.id, { id: '7001', name: 'Helper', username: null });
+    repo.linkTelegramAccount(loner.id, { id: '7002', name: 'Loner', username: null });
+    const c = repo.upsertChannel({ platform: 'telegram', externalId: '-1007001', title: 'Shared', handle: null, status: 'active', statusDetail: null, source: 'live', userId: owner.id })!;
+    repo.replaceChannelAdmins(c.id, [{ telegramUserId: '7001', role: 'administrator' }]);
+    repo.upsertPost(c.id, { externalId: '1', publishedAt: new Date().toISOString(), kind: 'text', textPreview: 'hi', url: null }, 'live');
+
+    const cards = loadExplore(null);
+    const byName = new Map(cards.map((x) => [x.name, x]));
+    expect(byName.get('Owner X')).toMatchObject({ contributorOf: null });
+    expect(byName.get('Helper X')).toMatchObject({ contributorOf: 1 });
+    expect(byName.get('Helper X')!.grid.totals.posts).toBe(1);
+    expect(byName.has('Loner X')).toBe(false);
+    expect(cards.some((x) => x.id === 'tally')).toBe(false);
+  });
+});

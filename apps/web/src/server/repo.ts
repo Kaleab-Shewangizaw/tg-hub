@@ -839,16 +839,27 @@ export function listFollowing(userId: string, limit = 100): ProfileSummary[] {
 }
 
 /** Public creators who have at least one channel, most followed first. */
-export function listPublicProfiles(limit = 24): ProfileSummary[] {
+/**
+ * Public people for Explore: channel owners, and contributors (people who help
+ * run, as Telegram admins, a channel someone with a public profile connected).
+ * Never the Tally account, which helps run every channel.
+ */
+export function listPublicProfiles(limit = 24): (ProfileSummary & { ownsChannel: boolean })[] {
   return (
     getDb()
       .prepare(
-        `SELECT ${SUMMARY_COLUMNS} FROM users u
-         WHERE u.profile_public = 1 AND u.suspended_at IS NULL AND EXISTS (SELECT 1 FROM channels c WHERE c.user_id = u.id)
-         ORDER BY followers DESC, posts DESC, u.created_at DESC LIMIT ?`,
+        `SELECT * FROM (
+           SELECT ${SUMMARY_COLUMNS},
+             EXISTS (SELECT 1 FROM channels c WHERE c.user_id = u.id) AS owns,
+             EXISTS (SELECT 1 FROM channel_admins a JOIN channels c ON c.id = a.channel_id JOIN users o ON o.id = c.user_id
+                     WHERE a.telegram_user_id = u.telegram_user_id AND o.id <> u.id AND o.profile_public = 1 AND o.suspended_at IS NULL) AS helps
+           FROM users u
+           WHERE u.profile_public = 1 AND u.suspended_at IS NULL AND u.id <> ?
+         ) WHERE owns OR helps
+         ORDER BY followers DESC, posts DESC LIMIT ?`,
       )
-      .all(limit) as Row[]
-  ).map(toSummary);
+      .all(TALLY_USER_ID, limit) as Row[]
+  ).map((r) => ({ ...toSummary(r), ownsChannel: Number(r.owns) === 1 }));
 }
 
 // ─── Search (Explore) ───────────────────────────────────────────────────────

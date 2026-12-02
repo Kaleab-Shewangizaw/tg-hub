@@ -126,17 +126,33 @@ export interface ExploreCard extends repo.ProfileSummary {
   grid: DashboardModel['grid'];
   viewerFollows: boolean;
   isViewer: boolean;
+  /** Set for people who only help run channels: how many. Their grid is those channels' activity. */
+  contributorOf: number | null;
 }
 
-/** Creators to discover, each with a small activity preview. */
+/** Creators to discover, each with a small activity preview: channel owners and contributors. */
 export function loadExplore(viewer: repo.UserRecord | null, now = new Date()): ExploreCard[] {
   const people = repo.listPublicProfiles(24);
   const followed = viewer ? repo.followedAmong(viewer.id, people.map((p) => p.id)) : new Set<string>();
-  return people.flatMap((p) => {
-    const owner = repo.getUser(p.id);
-    if (!owner) return [];
-    const d = buildDashboard({ posts: repo.listPostsForUser(p.id), channels: repo.listChannels(p.id), schedule: owner.settings, now });
-    return [{ ...p, streak: { current: d.streaks.current, unit: d.streaks.unit }, grid: d.grid, viewerFollows: followed.has(p.id), isViewer: viewer?.id === p.id }];
+  return people.flatMap(({ ownsChannel, ...p }) => {
+    const person = repo.getUser(p.id);
+    if (!person) return [];
+    let d;
+    let contributorOf: number | null = null;
+    if (ownsChannel) {
+      d = buildDashboard({ posts: repo.listPostsForUser(p.id), channels: repo.listChannels(p.id), schedule: person.settings, now });
+    } else {
+      // Same channels their profile lists: connected by someone whose profile is public.
+      const helping = repo.listContributedChannels(p.id).filter((h) => {
+        const by = h.channel.userId ? repo.getUser(h.channel.userId) : null;
+        return by && by.profilePublic && !by.suspendedAt;
+      });
+      if (helping.length === 0) return [];
+      contributorOf = helping.length;
+      const channels = helping.map((h) => h.channel);
+      d = buildDashboard({ posts: channels.flatMap((c) => repo.listPostsForChannel(c.id)), channels, schedule: person.settings, now });
+    }
+    return [{ ...p, streak: { current: d.streaks.current, unit: d.streaks.unit }, grid: d.grid, viewerFollows: followed.has(p.id), isViewer: viewer?.id === p.id, contributorOf }];
   });
 }
 

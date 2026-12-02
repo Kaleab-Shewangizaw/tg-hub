@@ -137,7 +137,10 @@ async function Creators() {
               <Link href={`/u/${c.handle}`} className="xcard-link">
                 {c.name}
               </Link>
-              <span className="faint small">@{c.handle}</span>
+              <span className="faint small">
+                @{c.handle}
+                {c.contributorOf ? <span className="chip chip-accent xcard-tag">Contributor</span> : null}
+              </span>
             </div>
             {c.isViewer ? <span className="chip">You</span> : <FollowButton handle={c.handle} following={c.viewerFollows} signedIn={!!viewer} size="sm" />}
           </div>
@@ -155,7 +158,7 @@ async function Creators() {
             <span>
               {c.followers} {c.followers === 1 ? 'follower' : 'followers'}
             </span>
-            <span>{c.posts} posts</span>
+            {c.contributorOf ? <span>Helps run {c.contributorOf === 1 ? 'a channel' : `${c.contributorOf} channels`}</span> : <span>{c.posts} posts</span>}
           </p>
         </li>
       ))}
