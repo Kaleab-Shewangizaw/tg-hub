@@ -3023,12 +3023,12 @@ a.pchannel-title:hover {
    header; the rest of the window holds a wide center and a right column. The
    dashboard ignores the site's centred 1080px column. */
 
-.main:has(> .ov) {
+.is-dashboard > .main {
   max-width: none;
   padding: 0 0 104px;
   gap: 0;
 }
-.shell:has(.ov) .topbar-inner {
+.is-dashboard .topbar-inner {
   max-width: none;
 }
 .ov {
@@ -3070,16 +3070,16 @@ a.pchannel-title:hover {
   gap: 16px;
   min-width: 0;
 }
-.main:has(> .ov) > .site-foot {
+.is-dashboard > .main > .site-foot {
   margin: 32px 20px 0;
 }
 
 @media (min-width: 1024px) {
-  .main:has(> .ov) {
+  .is-dashboard > .main {
     padding-bottom: 0;
   }
   .ov {
-    grid-template-columns: 340px minmax(0, 1fr);
+    grid-template-columns: 360px minmax(0, 1fr);
   }
   .ov-side {
     position: sticky;
@@ -3088,7 +3088,7 @@ a.pchannel-title:hover {
     overflow-x: hidden;
     overflow-y: auto;
     scrollbar-width: thin;
-    padding: 24px 24px 32px;
+    padding: 16px 24px 32px;
     border-right: 1px solid var(--line);
     background: color-mix(in srgb, var(--surface) 55%, var(--bg));
   }
@@ -3096,8 +3096,8 @@ a.pchannel-title:hover {
     padding: 24px 24px 48px;
     gap: 24px;
   }
-  .main:has(> .ov) > .site-foot {
-    margin: 0 24px 24px calc(340px + 24px);
+  .is-dashboard > .main > .site-foot {
+    margin: 0 24px 24px calc(360px + 24px);
   }
 }
 /* Wide screens: the right column beside a wide center, both from the top. */
@@ -3110,10 +3110,10 @@ a.pchannel-title:hover {
 }
 @media (min-width: 1600px) {
   .ov {
-    grid-template-columns: 360px minmax(0, 1fr);
+    grid-template-columns: 380px minmax(0, 1fr);
   }
-  .main:has(> .ov) > .site-foot {
-    margin-left: calc(360px + 24px);
+  .is-dashboard > .main > .site-foot {
+    margin-left: calc(380px + 24px);
   }
 }
 
