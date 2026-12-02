@@ -141,8 +141,20 @@ export function linkTelegramAccount(userId: string, telegram: { id: string; name
   if (me.telegram_user_id != null && String(me.telegram_user_id) !== telegram.id) return 'already-linked';
   const owner = db.prepare('SELECT id FROM users WHERE telegram_user_id = ? AND id <> ?').get(telegram.id, userId) as Row | undefined;
   if (owner) return 'taken';
+  releaseTelegramUsername(telegram.username, userId);
   db.prepare('UPDATE users SET telegram_user_id = ?, telegram_name = ?, telegram_username = ? WHERE id = ?').run(telegram.id, telegram.name, telegram.username ?? '', userId);
   return 'linked';
+}
+
+/**
+ * Telegram usernames can be changed and then taken by someone else. When an
+ * account shows up with an @username another account still has stored, that
+ * one is out of date: clear it, so the username only ever finds its current
+ * owner (for sign-in and password reset).
+ */
+function releaseTelegramUsername(username: string | null, keepUserId: string) {
+  if (!username) return;
+  getDb().prepare("UPDATE users SET telegram_username = '' WHERE telegram_username = ? COLLATE NOCASE AND id <> ?").run(username, keepUserId);
 }
 
 /** The account linked to this Telegram @username (without the @; any case). Never the Tally account. */
@@ -153,6 +165,7 @@ export function getUserByTelegramUsername(username: string): UserRecord | null {
 
 /** Refresh the stored name and @username of an already-linked Telegram account. `username` '' means "they have none". */
 export function setTelegramIdentity(userId: string, name: string, username: string) {
+  releaseTelegramUsername(username, userId);
   getDb().prepare('UPDATE users SET telegram_name = ?, telegram_username = ? WHERE id = ? AND telegram_user_id IS NOT NULL').run(name, username, userId);
 }
 
@@ -1472,6 +1485,7 @@ export function createTelegramUser(input: { telegramUserId: string; name: string
   const id = randomUUID();
   const handle = uniqueHandle(input.handleSeed, (h) => handleTaken(h));
   transaction(() => {
+    releaseTelegramUsername(input.username, id);
     getDb()
       .prepare('INSERT INTO users (id, email, name, password_hash, settings_json, created_at, handle, telegram_user_id, telegram_name, telegram_username) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
       .run(id, `telegram-${input.telegramUserId}@telegram.invalid`, input.name, '!', JSON.stringify(input.settings), nowIso(), handle, input.telegramUserId, input.name, input.username ?? '');

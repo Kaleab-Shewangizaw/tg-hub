@@ -27,6 +27,25 @@ describe('linking Telegram is one-time', () => {
     expect(repo.getUserByTelegramId('42')!.id).toBe(first.id);
   });
 
+  it('moves an @username to whoever has it now, so an old owner never keeps it', async () => {
+    const repo = await import('@/server/repo');
+    const make = (email: string) => repo.createUser({ email, name: email, passwordHash: 'x', settings: repo.defaultSettings('UTC') })!;
+    const old = make('old-owner@example.com');
+    repo.linkTelegramAccount(old.id, { id: '600', name: 'Old', username: 'fieldnotes' });
+    // They changed it on Telegram and someone else took it, then linked that account.
+    const fresh = make('new-owner@example.com');
+    repo.linkTelegramAccount(fresh.id, { id: '601', name: 'New', username: 'FieldNotes' });
+    expect(repo.getUser(old.id)!.telegramUsername).toBeFalsy();
+    expect(repo.getUserByTelegramUsername('fieldnotes')!.id).toBe(fresh.id);
+    // The same when it shows up on a refresh, or on a new Telegram sign-up.
+    repo.setTelegramIdentity(old.id, 'Old', 'fieldnotes');
+    expect(repo.getUserByTelegramUsername('fieldnotes')!.id).toBe(old.id);
+    expect(repo.getUser(fresh.id)!.telegramUsername).toBeFalsy();
+    const signedUp = repo.createTelegramUser({ telegramUserId: '602', name: 'Third', username: 'fieldnotes', handleSeed: 'third', settings: repo.defaultSettings('UTC') });
+    expect(repo.getUserByTelegramUsername('fieldnotes')!.id).toBe(signedUp.id);
+    expect(repo.getUser(old.id)!.telegramUsername).toBeFalsy();
+  });
+
   it('refuses the bot link for a Telegram account that is already taken, and says why', async () => {
     const repo = await import('@/server/repo');
     const { randomToken, sha256 } = await import('@/server/auth');
