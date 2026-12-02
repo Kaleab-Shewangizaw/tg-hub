@@ -65,6 +65,8 @@ export type InboundEvent =
    * `durationSec` is set when it ended.
    */
   | { type: 'live_stream'; channel: ChannelRef; messageId: string; at: string; phase: 'started' | 'ended'; durationSec: number | null }
+  /** The channel's photo was changed or removed. */
+  | { type: 'channel_photo_changed'; channel: ChannelRef }
   /** `username`: the person's public @username on the platform, without the @, if they have one. */
   | { type: 'account_link_requested'; externalUserId: string; displayName: string; username: string | null; linkToken: string };
 

@@ -11,11 +11,12 @@ import { deleteImage, saveImage } from './uploads';
  * /media/channels/. Telegram's file_unique_id tells us when it changed, so
  * a refresh only downloads a new image when the channel's photo is new.
  *
- * Refreshed at most once a day per channel, in the background when a page
- * that shows the channel is viewed, and right after a channel is connected.
+ * Refreshed right away when Telegram says the photo changed (the channel's
+ * "new photo" message), right after a channel is connected, and otherwise at
+ * most once an hour in the background when a page shows the channel.
  */
 
-const STALE_MS = 24 * 60 * 60_000;
+const STALE_MS = 60 * 60_000;
 const key = (channelId: string) => `channelPhoto.${channelId}`;
 const g = globalThis as unknown as { __tallyPhotoRefresh?: Set<string> };
 const inFlight = (g.__tallyPhotoRefresh ??= new Set());

@@ -30,7 +30,7 @@ vi.mock('@/server/platforms', () => ({
 }));
 vi.mock('@/server/botSettings', async (orig) => ({ ...(await orig<typeof import('@/server/botSettings')>()), telegramMode: () => 'live' }));
 vi.mock('@/server/history', () => ({ historyStatus: () => ({ state: 'done' }), startHistoryFetch: () => {} }));
-vi.mock('@/server/channelPhotos', () => ({ channelPhotos: () => new Map(), refreshChannelPhoto: async () => null }));
+vi.mock('@/server/channelPhotos', () => ({ channelPhotos: () => new Map(), refreshChannelPhoto: vi.fn(async () => null) }));
 
 describe('adding a channel you removed, or a private one', () => {
   it('lists unclaimed channels the bot is in that you manage, and adds one', async () => {
@@ -80,5 +80,18 @@ describe('adding a channel you removed, or a private one', () => {
     await handleTelegramUpdate(forward(7002, 999) as never, 'live');
     expect(sent.at(-1)!.text).toContain('link this Telegram account to Tally first');
     expect(repo.findChannel('telegram', '-1003')!.userId).toBe(u.id);
+  });
+});
+
+describe('channel photo changes', () => {
+  it('fetches the new photo as soon as Telegram says it changed', async () => {
+    const photos = await import('@/server/channelPhotos');
+    const repo = await import('@/server/repo');
+    const { handleTelegramUpdate } = await import('@/server/telegram');
+    repo.upsertChannel({ platform: 'telegram', externalId: '-1009', title: 'Photo Ch', handle: null, status: 'active', statusDetail: null, source: 'live' });
+    const before = vi.mocked(photos.refreshChannelPhoto).mock.calls.length;
+    await handleTelegramUpdate({ update_id: 8001, channel_post: { message_id: 3, date: 1, chat: { id: -1009, type: 'channel', title: 'Photo Ch' }, new_chat_photo: [{}] } } as never, 'live');
+    const calls = vi.mocked(photos.refreshChannelPhoto).mock.calls.slice(before);
+    expect(calls.map(([c]) => c.externalId)).toContain('-1009');
   });
 });

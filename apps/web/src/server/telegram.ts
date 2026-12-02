@@ -97,6 +97,14 @@ export async function handleTelegramUpdate(update: TgUpdate, source: 'live' | 's
     e.type === 'post_published' || e.type === 'post_edited' ? [e.channel.externalId] : e.type === 'metrics_updated' ? [e.channelExternalId] : [],
   );
   if (touched.length) await checkMedalsSafely(repo.ownersOfChannels('telegram', [...new Set(touched)]));
+  // A new or removed channel photo: fetch it now rather than at the next hourly check.
+  if (source === 'live') {
+    for (const e of events) {
+      if (e.type !== 'channel_photo_changed') continue;
+      const c = repo.findChannel('telegram', e.channel.externalId);
+      if (c) await refreshChannelPhoto(c).catch((err) => console.error('[channel-photo] refresh after change failed', c.id, err instanceof Error ? err.message : err));
+    }
+  }
   // A channel that just became tracked (bot added by a linked account, or claimed on linking): fetch its past posts.
   if (source === 'live') {
     const added = events.flatMap((e) => (e.type === 'channel_access_changed' && e.status === 'active' ? [repo.findChannel('telegram', e.channel.externalId)] : []));

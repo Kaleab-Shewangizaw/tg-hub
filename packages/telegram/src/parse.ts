@@ -139,6 +139,7 @@ export function parseUpdate(update: TgUpdate): InboundEvent[] {
   if (cp && cp.chat.type === 'channel') {
     const live = liveStreamEvent(cp);
     if (live) events.push(live);
+    if (cp.new_chat_photo || cp.delete_chat_photo) events.push({ type: 'channel_photo_changed', channel: channelRef(cp.chat) });
     else if (!isServiceMessage(cp)) events.push({ type: 'post_published', channel: channelRef(cp.chat), post: normalizePost(cp) });
   }
   if (update.edited_channel_post && update.edited_channel_post.chat.type === 'channel') {

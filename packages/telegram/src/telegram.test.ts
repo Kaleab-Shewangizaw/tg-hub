@@ -205,6 +205,16 @@ describe('parseTelegramExport', () => {
     expect(parseUpdate({ update_id: 4, channel_post: { message_id: 10, date: 5000, chat, new_chat_title: 'D' } })).toEqual([]);
   });
 
+  it('turns a new or removed channel photo into a photo-changed event, not a post', () => {
+    const chat = { id: -100, type: 'channel' as const, title: 'C' };
+    expect(parseUpdate({ update_id: 5, channel_post: { message_id: 11, date: 5000, chat, new_chat_photo: [{}] } })).toEqual([
+      { type: 'channel_photo_changed', channel: { externalId: '-100', title: 'C', handle: null } },
+    ]);
+    expect(parseUpdate({ update_id: 6, channel_post: { message_id: 12, date: 5000, chat, delete_chat_photo: true } })).toEqual([
+      { type: 'channel_photo_changed', channel: { externalId: '-100', title: 'C', handle: null } },
+    ]);
+  });
+
   it('rejects non-channel exports', () => {
     expect(() => parseTelegramExport({ type: 'personal_chat', id: 1, messages: [] })).toThrow(/not a channel/);
   });
