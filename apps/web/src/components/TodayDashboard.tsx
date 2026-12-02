@@ -6,8 +6,9 @@ import { IconCheck, IconFlame, IconHeart, IconLeaf, IconPause, IconTelegram } fr
 import { YearList } from './YearList';
 
 /**
- * The signed-in Overview, "today first": what to do today, how this week is
- * going, the year at a glance, then recent posts beside what's new.
+ * The signed-in Overview's middle column, "today first": what to do today,
+ * how this week is going, the year at a glance, then recent posts. (What's
+ * new sits in the page's right column.)
  */
 export function TodayDashboard({
   model,
@@ -15,7 +16,6 @@ export function TodayDashboard({
   basePath,
   telegramUrl,
   channelTitle,
-  feed,
 }: {
   model: DashboardModel;
   capabilities: ProviderCapabilities;
@@ -23,7 +23,6 @@ export function TodayDashboard({
   /** A t.me link to post from, when the channel is public. */
   telegramUrl: string | null;
   channelTitle: string | null;
-  feed: React.ReactNode;
 }) {
   const week = model.grid.weeks.find((w) => w.some((c) => c.isToday)) ?? null;
   return (
@@ -44,10 +43,7 @@ export function TodayDashboard({
         </div>
       </section>
 
-      <div className="today-split">
-        <RecentPosts posts={model.recentPosts} capabilities={capabilities} />
-        {feed}
-      </div>
+      <RecentPosts posts={model.recentPosts} capabilities={capabilities} />
     </div>
   );
 }

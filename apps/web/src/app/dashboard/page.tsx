@@ -5,7 +5,7 @@ import { formatLongDate, zonedParts } from '@emberly/core';
 import { ChannelStatusChip } from '@/components/ChannelStatus';
 import { channelPath } from '@/components/channelPath';
 import { OverviewFeed } from '@/components/OverviewFeed';
-import { OverviewSidebar } from '@/components/OverviewSidebar';
+import { OverviewSidebar, WhoToFollow } from '@/components/OverviewSidebar';
 import { TodayDashboard } from '@/components/TodayDashboard';
 import { IconArrow, IconInfo, IconTelegram } from '@/components/icons';
 import { DashboardSkeleton } from '@/components/Skeletons';
@@ -13,7 +13,7 @@ import { parseYear } from '@/components/YearList';
 import { requireUser } from '@/server/auth';
 import { channelPhotos } from '@/server/channelPhotos';
 import { loadContributedDashboard, loadDashboard } from '@/server/dashboard';
-import { loadFeed } from '@/server/feed';
+import { loadFeed, whoToFollow } from '@/server/feed';
 import * as repo from '@/server/repo';
 
 export const metadata: Metadata = { title: 'Overview' };
@@ -47,18 +47,19 @@ async function Overview({ searchParams }: { searchParams: Promise<Record<string,
 
   // GitHub-style frame: your channels and stars on the left, "What's new" under the dashboard.
   const starredAll = repo.listStarredChannels(user.id);
-  const sideRecords = [...channels, ...helping.map((h) => h.channel), ...starredAll.slice(0, 6)];
+  const sideRecords = [...channels, ...helping.map((h) => h.channel), ...starredAll.slice(0, 8)];
   const photos = channelPhotos(sideRecords);
   const side = (c: { id: string; title: string; handle: string | null }, contributor = false) => ({ id: c.id, title: c.title, handle: c.handle, photoUrl: photos.get(c.id) ?? null, contributor });
-  const feed = <OverviewFeed items={loadFeed(user, now)} />;
-  // `feedInside`: the dashboard places the feed itself (beside recent posts).
-  const frame = (content: React.ReactNode, feedInside = true) => (
+  // GitHub-style: channels and stars on the left, the dashboard in the middle,
+  // What's new and people to follow on the right.
+  const frame = (content: React.ReactNode) => (
     <div className="ov">
-      <OverviewSidebar channels={[...channels.map((c) => side(c)), ...helping.map((h) => side(h.channel, true))]} starred={starredAll.slice(0, 6).map((c) => side(c))} starCount={starredAll.length} />
-      <div className="ov-main">
-        {content}
-        {feedInside ? null : feed}
-      </div>
+      <OverviewSidebar channels={[...channels.map((c) => side(c)), ...helping.map((h) => side(h.channel, true))]} starred={starredAll.slice(0, 8).map((c) => side(c))} starCount={starredAll.length} />
+      <div className="ov-main">{content}</div>
+      <aside className="ov-rail" aria-label="What’s new">
+        <OverviewFeed items={loadFeed(user, now)} />
+        <WhoToFollow people={whoToFollow(user)} />
+      </aside>
     </div>
   );
   const postFrom = (list: { title: string; handle: string | null }[]) => {
@@ -124,7 +125,7 @@ async function Overview({ searchParams }: { searchParams: Promise<Record<string,
           </div>
         </div>
         {tabs}
-        <TodayDashboard model={d} capabilities={helpView.payload.capabilities} basePath={`/dashboard?view=${helpView.channel.id}`} feed={feed} {...postFrom([helpView.channel])} />
+        <TodayDashboard model={d} capabilities={helpView.payload.capabilities} basePath={`/dashboard?view=${helpView.channel.id}`} {...postFrom([helpView.channel])} />
       </>,
     );
   }
@@ -146,7 +147,6 @@ async function Overview({ searchParams }: { searchParams: Promise<Record<string,
           </Link>
         </div>
       </div>,
-      false,
     );
   }
 
@@ -189,7 +189,7 @@ async function Overview({ searchParams }: { searchParams: Promise<Record<string,
       ) : null}
 
       {tabs}
-      <TodayDashboard model={dashboard} capabilities={data.capabilities} basePath="/dashboard" feed={feed} {...postFrom(channels)} />
+      <TodayDashboard model={dashboard} capabilities={data.capabilities} basePath="/dashboard" {...postFrom(channels)} />
     </>,
   );
 }

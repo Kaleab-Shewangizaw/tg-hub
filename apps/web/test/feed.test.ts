@@ -57,3 +57,20 @@ describe("Overview: What's new", () => {
     expect([...feed].sort((a, b) => b.at.localeCompare(a.at))).toEqual(feed);
   });
 });
+
+describe('Creators to follow', () => {
+  it('suggests public creators you don’t follow yet, never yourself', async () => {
+    const repo = await import('@/server/repo');
+    const { whoToFollow } = await import('@/server/feed');
+    const make = (email: string, name: string) => repo.createUser({ email, name, passwordHash: 'x', settings: repo.defaultSettings('UTC') })!;
+    const me = make('wtf-me@example.com', 'Viewer');
+    const followed = make('wtf-a@example.com', 'Already');
+    const fresh = make('wtf-b@example.com', 'Fresh');
+    for (const u of [me, followed, fresh]) repo.upsertChannel({ platform: 'telegram', externalId: `-1006${u.id.slice(0, 6)}`, title: u.name, handle: null, status: 'active', statusDetail: null, source: 'live', userId: u.id });
+    repo.follow(me.id, followed.id);
+    const names = whoToFollow(me, 10).map((p) => p.name);
+    expect(names).toContain('Fresh');
+    expect(names).not.toContain('Already');
+    expect(names).not.toContain('Viewer');
+  });
+});

@@ -3034,44 +3034,119 @@ a.pchannel-title:hover {
   color: var(--mint);
 }
 
-.today-split {
-  display: grid;
-  gap: 16px;
-  align-items: start;
-}
-@media (min-width: 1180px) {
-  .today-split {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
 /* ─── Overview: GitHub-style frame ───────────────────────────────────────── */
 
+/* The dashboard gets more room than other pages, for its two side columns. */
+.main:has(> .ov),
+.shell:has(.ov) .topbar-inner {
+  max-width: 1480px;
+}
 .ov {
   display: grid;
-  gap: 28px;
+  gap: 24px;
   align-items: start;
+  grid-template-areas: 'side' 'main' 'rail';
+}
+.ov-side {
+  grid-area: side;
+  display: grid;
+  gap: 24px;
 }
 .ov-main {
+  grid-area: main;
   display: grid;
   gap: 22px;
   min-width: 0;
 }
-/* On narrow screens the sidebar follows the dashboard. */
-.ov-side {
-  order: 2;
+.ov-rail {
+  grid-area: rail;
   display: grid;
-  gap: 24px;
+  gap: 16px;
+  min-width: 0;
 }
+/* Laptops: channels and stars on the left; What's new under the dashboard. */
 @media (min-width: 1024px) {
   .ov {
     grid-template-columns: 220px minmax(0, 1fr);
+    grid-template-areas: 'side main' 'side rail';
   }
-  .ov-side {
-    order: 0;
+}
+/* Wide screens: GitHub's three columns. */
+@media (min-width: 1280px) {
+  .ov {
+    grid-template-columns: 230px minmax(0, 1fr) 320px;
+    grid-template-areas: 'side main rail';
+    gap: 28px;
+  }
+}
+@media (min-width: 1024px) {
+  .ov-side,
+  .ov-rail {
     position: sticky;
     top: 86px;
+    max-height: calc(100dvh - 104px);
+    overflow-y: auto;
+    scrollbar-width: thin;
   }
+}
+
+/* The right column's What's new: tighter than a full-width panel. */
+@media (min-width: 1280px) {
+  .ov-rail .feed {
+    padding: 16px;
+  }
+  .ov-rail .feed .panel-sub {
+    display: none;
+  }
+  .ov-rail .feed-item {
+    gap: 10px;
+    padding: 10px 0;
+  }
+  .ov-rail .feed-item .avatar-u,
+  .ov-rail .feed-item .channel-avatar {
+    width: 26px !important;
+    height: 26px !important;
+  }
+  .ov-rail .feed-body {
+    padding-top: 2px;
+    font-size: 13px;
+  }
+  .ov-rail .feed-item {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+  .ov-rail .feed-time {
+    grid-column: 2;
+    padding-top: 0;
+    margin-top: -4px;
+  }
+}
+.ov-suggest {
+  padding: 16px;
+}
+.ov-suggest-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 12px;
+}
+.ov-suggest-list li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+}
+.ov-suggest-name {
+  display: grid;
+  min-width: 0;
+  font-size: 13.5px;
+  color: var(--ink);
+  text-decoration: none;
+}
+.ov-suggest-name > * {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .ov-side-head {
   display: flex;
@@ -3114,6 +3189,39 @@ a.pchannel-title:hover {
   margin-left: auto;
   font-size: 11px;
   color: var(--accent-ink);
+}
+
+/* Phones and tablets: channels and stars sit on top as rows you swipe. */
+@media (max-width: 1023px) {
+  .ov-side {
+    gap: 12px;
+  }
+  .ov-side > section {
+    display: grid;
+    gap: 6px;
+  }
+  .ov-side-list {
+    display: flex;
+    gap: 8px;
+    overflow-x: auto;
+    scrollbar-width: none;
+    margin: 0 -20px;
+    padding: 0 20px 2px;
+  }
+  .ov-side-list::-webkit-scrollbar {
+    display: none;
+  }
+  .ov-side-list a {
+    margin: 0;
+    padding: 6px 12px 6px 6px;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: var(--surface);
+    white-space: nowrap;
+  }
+  .ov-side-list .ov-side-name {
+    max-width: 180px;
+  }
 }
 
 .feed-list {

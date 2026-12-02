@@ -86,3 +86,13 @@ export function loadFeed(viewer: repo.UserRecord, now = new Date(), limit = 30):
 
   return items.sort((a, b) => (a.at < b.at ? 1 : a.at > b.at ? -1 : 0)).slice(0, limit);
 }
+
+/** A few creators the viewer doesn't follow yet, most followed first (Explore's order). */
+export function whoToFollow(viewer: repo.UserRecord, limit = 3): FeedPerson[] {
+  const candidates = repo.listPublicProfiles(limit + 20).filter((p) => p.id !== viewer.id);
+  const followed = repo.followedAmong(viewer.id, candidates.map((p) => p.id));
+  return candidates
+    .filter((p) => !followed.has(p.id))
+    .slice(0, limit)
+    .map((p) => ({ name: p.name, handle: p.handle, avatarUrl: p.avatarUrl }));
+}
