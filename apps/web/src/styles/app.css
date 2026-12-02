@@ -1797,15 +1797,16 @@ details > summary::-webkit-details-marker {
   --ms-sky-b: #fff6e6;
 }
 .ms.is-live {
-  --ms-sky-a: #1c0b1f;
-  --ms-sky-b: #3a1030;
-  --ms-1: #f472b6;
+  --ms-sky-a: #0e0b2a;
+  --ms-sky-b: #241a5c;
+  --ms-1: #22d3ee;
   --ms-2: #e5484d;
-  --ms-3: #fde2ec;
+  --ms-3: #e0e7ff;
 }
 :root[data-theme='light'] .ms.is-live {
-  --ms-sky-a: #ffd9e6;
-  --ms-sky-b: #fff3f7;
+  --ms-sky-a: #dcd9ff;
+  --ms-sky-b: #f4f3ff;
+  --ms-1: #0891b2;
 }
 /* The sky is the picture's background gradient; its rect only sets the size. */
 .ms-sky {
@@ -1936,13 +1937,13 @@ details > summary::-webkit-details-marker {
   stroke-linecap: round;
 }
 :root[data-theme='light'] .ms-stand {
-  stroke: #6b2140;
+  stroke: #3b2f8f;
 }
 .ms-mic {
   fill: var(--ms-3);
 }
 :root[data-theme='light'] .ms-mic {
-  fill: #6b2140;
+  fill: #3b2f8f;
 }
 .ms-grille {
   fill: none;
