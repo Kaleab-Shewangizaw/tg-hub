@@ -2828,69 +2828,13 @@ a.pchannel-title:hover {
   display: grid;
   gap: 16px;
 }
-.today-card {
-  display: grid;
-  gap: 20px;
-  padding: 24px;
-  border-radius: var(--radius);
-  border: 1px solid var(--line);
-  background:
-    radial-gradient(120% 140% at 0% 0%, color-mix(in srgb, var(--accent) 10%, transparent), transparent 55%),
-    var(--surface);
-  box-shadow: var(--shadow-sm);
-}
-.today-card.is-met {
-  background:
-    radial-gradient(120% 140% at 0% 0%, color-mix(in srgb, var(--mint) 12%, transparent), transparent 55%),
-    var(--surface);
-}
-@container ovmain (min-width: 620px) {
-  .today-card {
-    grid-template-columns: minmax(0, 1fr) auto;
-    align-items: center;
-  }
-}
-.today-goal {
-  display: flex;
-  gap: 18px;
-  align-items: center;
-  min-width: 0;
-}
-.today-goal-text {
-  display: grid;
-  gap: 4px;
-  min-width: 0;
-}
-.today-when {
-  font-size: 12.5px;
-  font-weight: 600;
-  letter-spacing: 0.02em;
-  text-transform: uppercase;
-  color: var(--ink-3);
-}
-.today-headline {
-  font-size: clamp(18px, 2.4vw, 22px);
-  font-weight: 650;
-  line-height: 1.25;
-  color: var(--ink);
-}
-.today-sub {
-  font-size: 13.5px;
-  color: var(--ink-2);
-}
-.today-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-top: 10px;
-}
 .today-ring {
   position: relative;
   flex: none;
   display: grid;
   place-items: center;
-  width: 72px;
-  height: 72px;
+  width: 48px;
+  height: 48px;
 }
 .today-ring svg {
   position: absolute;
@@ -2898,7 +2842,7 @@ a.pchannel-title:hover {
 }
 .today-ring circle {
   fill: none;
-  stroke-width: 7;
+  stroke-width: 5;
 }
 .today-ring-track {
   stroke: var(--surface-3);
@@ -2913,7 +2857,7 @@ a.pchannel-title:hover {
 }
 .today-ring-label {
   position: relative;
-  font-size: 15px;
+  font-size: 12.5px;
   font-weight: 650;
   font-variant-numeric: tabular-nums;
   color: var(--ink);
@@ -2926,79 +2870,36 @@ a.pchannel-title:hover {
   background: var(--surface-2);
   color: var(--ink-3);
 }
-.today-stats {
-  display: flex;
-  gap: 10px;
-  margin: 0;
-}
-.today-stats > div {
-  min-width: 120px;
-  padding: 12px 14px;
-  border-radius: var(--radius-sm);
-  background: var(--surface-2);
-}
-.today-stats dt {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  font-size: 12.5px;
-  color: var(--ink-3);
-}
-.today-stats dd {
-  margin: 0;
-}
-.today-stats .is-hot dt {
-  color: #d9711a;
-}
-.today-num {
-  font-size: 24px;
-  font-weight: 650;
-  font-variant-numeric: tabular-nums;
-  color: var(--ink);
-}
-@container ovmain (max-width: 619px) {
-  .today-stats > div {
-    flex: 1;
-    min-width: 0;
-  }
-}
-
 .week-days {
   list-style: none;
   margin: 0;
   padding: 0;
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
-  gap: 8px;
+  gap: 5px;
 }
 .week-day {
   display: grid;
   justify-items: center;
-  gap: 6px;
+  gap: 4px;
 }
 .week-name {
-  font-size: 12px;
+  font-size: 10.5px;
   color: var(--ink-3);
 }
 .week-day.is-today .week-name {
   color: var(--ink);
-  font-weight: 600;
+  font-weight: 650;
 }
 .week-sq {
-  display: grid;
-  place-items: center;
   width: 100%;
-  max-width: 56px;
+  max-width: 24px;
   aspect-ratio: 1;
-  border-radius: 10px;
+  border-radius: 5px;
   background: var(--g0);
-  font-size: 14px;
-  font-weight: 650;
-  font-variant-numeric: tabular-nums;
-  color: #fff;
 }
 :root:not([data-theme='light']) .week-sq.lv0 {
-  background: #26262b;
+  background: #2a2a30;
 }
 .week-sq.lv1 {
   background: var(--g1);
@@ -3020,19 +2921,88 @@ a.pchannel-title:hover {
 .week-sq[data-state='paused'].lv0 {
   background: var(--slate-soft);
 }
-:root[data-theme='light'] .week-sq.lv1,
-:root[data-theme='light'] .week-sq.lv2 {
-  color: var(--ink);
-}
 .week-day.is-today .week-sq {
-  box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--accent);
+  box-shadow: 0 0 0 2px var(--surface), 0 0 0 3.5px var(--accent);
 }
-.week-mark {
-  height: 8px;
-  line-height: 8px;
-  font-size: 18px;
+.week-day.is-met .week-name {
   color: var(--mint);
 }
+
+/* Left column: today at a glance. */
+.progress-card {
+  display: grid;
+  gap: 10px;
+  padding: 16px;
+  border-radius: var(--radius);
+  border: 1px solid var(--line);
+  background:
+    radial-gradient(140% 120% at 0% 0%, color-mix(in srgb, var(--accent) 9%, transparent), transparent 60%),
+    var(--surface);
+}
+.progress-card.is-met {
+  background:
+    radial-gradient(140% 120% at 0% 0%, color-mix(in srgb, var(--mint) 11%, transparent), transparent 60%),
+    var(--surface);
+}
+.progress-top {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+.progress-text {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.today-when {
+  margin: 0;
+  font-size: 11px;
+  font-weight: 650;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+}
+.progress-headline {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--ink);
+}
+.progress-sub,
+.progress-streak {
+  margin: 0;
+  font-size: 13px;
+  color: var(--ink-2);
+}
+.progress-streak {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.progress-streak.is-hot svg {
+  color: #d9711a;
+}
+.progress-week {
+  display: grid;
+  gap: 6px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+.progress-week-head {
+  display: flex;
+  justify-content: space-between;
+  margin: 0;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink-2);
+}
+.progress-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
 
 /* ─── Dashboard: three columns, like GitHub ──────────────────────────────── */
 
@@ -3054,7 +3024,6 @@ a.pchannel-title:hover {
 }
 .ov-main {
   grid-area: main;
-  container: ovmain / inline-size;
   display: grid;
   gap: 16px;
   min-width: 0;
@@ -3069,7 +3038,7 @@ a.pchannel-title:hover {
    and the side columns stay in view while the middle scrolls. */
 @media (min-width: 1024px) {
   .ov {
-    grid-template-columns: 200px minmax(0, 1fr) 300px;
+    grid-template-columns: 240px minmax(0, 1fr) 280px;
     grid-template-areas: 'side main rail';
     gap: 24px;
   }
@@ -3084,7 +3053,7 @@ a.pchannel-title:hover {
 }
 @media (min-width: 1280px) {
   .ov {
-    grid-template-columns: 230px minmax(0, 1fr) 340px;
+    grid-template-columns: 260px minmax(0, 1fr) 320px;
     gap: 28px;
   }
 }
@@ -3100,51 +3069,6 @@ a.pchannel-title:hover {
 }
 .ov-more:hover {
   text-decoration: underline;
-}
-
-/* Right column: your channels with their activity. */
-.ov-channel-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  gap: 14px;
-}
-.ov-channel-list li {
-  display: grid;
-  gap: 8px;
-}
-.ov-channel-list li + li {
-  padding-top: 14px;
-  border-top: 1px solid var(--line);
-}
-.ov-channel-head {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-  font-size: 13.5px;
-}
-.ov-channel-grid {
-  padding: 10px;
-  border-radius: var(--radius-sm);
-  background: var(--surface-2);
-  --g0: #2a2a30;
-  --g1: #1c3a72;
-}
-:root[data-theme='light'] .ov-channel-grid {
-  --g0: #e1e1e6;
-  --g1: #c9dcff;
-}
-.ov-channel-grid .gp {
-  --g: 3px;
-  grid-auto-columns: minmax(0, 1fr);
-  justify-content: stretch;
-}
-.ov-channel-grid .gp-cell {
-  width: 100%;
-  height: auto;
-  aspect-ratio: 1;
 }
 
 /* Right column: who to follow, the way X lays it out. */

@@ -5,8 +5,8 @@ import { formatLongDate, zonedParts } from '@emberly/core';
 import { ChannelStatusChip } from '@/components/ChannelStatus';
 import { channelPath } from '@/components/channelPath';
 import { OverviewFeed } from '@/components/OverviewFeed';
-import { StarredSidebar, WhoToFollow, YourChannels } from '@/components/OverviewSidebar';
-import { TodayDashboard } from '@/components/TodayDashboard';
+import { LeftSidebar, WhoToFollow } from '@/components/OverviewSidebar';
+import { CenterDashboard, ProgressCard } from '@/components/TodayDashboard';
 import { IconArrow, IconInfo, IconTelegram } from '@/components/icons';
 import { DashboardSkeleton } from '@/components/Skeletons';
 import { parseYear } from '@/components/YearList';
@@ -14,7 +14,6 @@ import { requireUser } from '@/server/auth';
 import { channelPhotos } from '@/server/channelPhotos';
 import { loadContributedDashboard, loadDashboard } from '@/server/dashboard';
 import { loadFeed, whoToFollow } from '@/server/feed';
-import { channelCards } from '@/server/profile';
 import * as repo from '@/server/repo';
 
 export const metadata: Metadata = { title: 'Overview' };
@@ -46,23 +45,25 @@ async function Overview({ searchParams }: { searchParams: Promise<Record<string,
   // Channels someone else connected that this person helps run: shown like their own, tagged Contributor.
   const helping = repo.listContributedChannels(user.id);
 
-  // Three columns, like GitHub: starred channels on the left, today in the
-  // middle, your channels' activity, what's new and who to follow on the right.
+  // Three columns, like GitHub: your progress, channels and stars on the
+  // left; the year and recent posts in the wide middle; what's new and who
+  // to follow on the right. A banner, when there is one, spans all three.
   const starredAll = repo.listStarredChannels(user.id);
   const starredShown = starredAll.slice(0, 10);
-  const photos = channelPhotos(starredShown);
-  const helpingIds = new Set(helping.map((h) => h.channel.id));
-  const railChannels = channelCards([...repo.listChannels(user.id), ...helping.map((h) => h.channel)], user, now).map((c) => ({ ...c, contributor: helpingIds.has(c.id) }));
-  const frame = (content: React.ReactNode) => (
-    <div className="ov">
-      <StarredSidebar starred={starredShown.map((c) => ({ id: c.id, title: c.title, handle: c.handle, photoUrl: photos.get(c.id) ?? null }))} starCount={starredAll.length} />
-      <div className="ov-main">{content}</div>
-      <aside className="ov-rail" aria-label="Your channels and what’s new">
-        <YourChannels channels={railChannels} profileHref={`/u/${user.handle}`} />
-        <OverviewFeed feed={loadFeed(user, now)} />
-        <WhoToFollow people={whoToFollow(user)} />
-      </aside>
-    </div>
+  const photos = channelPhotos([...repo.listChannels(user.id), ...helping.map((h) => h.channel), ...starredShown]);
+  const side = (c: { id: string; title: string; handle: string | null }, contributor = false) => ({ id: c.id, title: c.title, handle: c.handle, photoUrl: photos.get(c.id) ?? null, contributor });
+  const frame = (content: React.ReactNode, opts: { progress?: React.ReactNode; banner?: React.ReactNode } = {}) => (
+    <>
+      {opts.banner}
+      <div className="ov">
+        <LeftSidebar progress={opts.progress} channels={[...channels.map((c) => side(c)), ...helping.map((h) => side(h.channel, true))]} starred={starredShown.map((c) => side(c))} starCount={starredAll.length} />
+        <div className="ov-main">{content}</div>
+        <aside className="ov-rail" aria-label="What’s new and who to follow">
+          <OverviewFeed feed={loadFeed(user, now)} />
+          <WhoToFollow people={whoToFollow(user)} />
+        </aside>
+      </div>
+    </>
   );
   const postFrom = (list: { title: string; handle: string | null }[]) => {
     const c = list.find((x) => x.handle);
@@ -94,14 +95,6 @@ async function Overview({ searchParams }: { searchParams: Promise<Record<string,
     const d = helpView.payload.dashboard;
     return frame(
       <>
-        {channels.length === 0 ? (
-          <p className="contrib-bar" role="note">
-            <span>
-              You’re seeing <b>{helpView.channel.title}</b>, a channel you help run.
-            </span>
-            <Link href="/dashboard/channels">Add your own channel →</Link>
-          </p>
-        ) : null}
         <div className="page-head rise">
           <div>
             <p className="eyebrow">{formatLongDate(d.today).replace(/, \d{4}$/, '')}</p>
@@ -127,8 +120,20 @@ async function Overview({ searchParams }: { searchParams: Promise<Record<string,
           </div>
         </div>
         {tabs}
-        <TodayDashboard model={d} capabilities={helpView.payload.capabilities} {...postFrom([helpView.channel])} />
+        <CenterDashboard model={d} capabilities={helpView.payload.capabilities} basePath={`/dashboard?view=${helpView.channel.id}`} />
       </>,
+      {
+        progress: <ProgressCard model={d} {...postFrom([helpView.channel])} />,
+        banner:
+          channels.length === 0 ? (
+            <p className="contrib-bar" role="note">
+              <span>
+                You’re seeing <b>{helpView.channel.title}</b>, a channel you help run.
+              </span>
+              <Link href="/dashboard/channels">Add your own channel →</Link>
+            </p>
+          ) : null,
+      },
     );
   }
 
@@ -191,7 +196,8 @@ async function Overview({ searchParams }: { searchParams: Promise<Record<string,
       ) : null}
 
       {tabs}
-      <TodayDashboard model={dashboard} capabilities={data.capabilities} {...postFrom(channels)} />
+      <CenterDashboard model={dashboard} capabilities={data.capabilities} basePath="/dashboard" />
     </>,
+    { progress: <ProgressCard model={dashboard} {...postFrom(channels)} /> },
   );
 }
