@@ -200,7 +200,7 @@ export function ProfileView({ p, signedIn }: { p: PublicProfile; signedIn: boole
             <span className="panel-sub">Tracking since {formatShortDate(d.trackingStart)}</span>
           </div>
           <div className="ag-with-years">
-            <ActivityGrid key={d.grid.range.start} grid={d.grid} dayPosts={d.dayPosts} weekGoals={d.weekGoals} today={d.today} overview={d.overview} channels={p.channels} milestones={p.milestones} />
+            <ActivityGrid key={d.grid.range.start} grid={d.grid} dayPosts={d.dayPosts} weekGoals={d.weekGoals} today={d.today} overview={d.overview} channels={p.channels} milestones={d.milestones} />
             <YearList years={d.years} active={d.grid.year} href={`/u/${p.handle}`} />
           </div>
         </section>

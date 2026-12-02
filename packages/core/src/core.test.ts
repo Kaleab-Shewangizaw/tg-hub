@@ -3,6 +3,7 @@ import {
   addDays,
   buildActivityGrid,
   buildDashboard,
+  contributionsFrom,
   computeStreaks,
   countPostsByDay,
   currentProgress,
@@ -319,3 +320,28 @@ describe('demo data', () => {
     expect(dash.medals.some((m) => m.earned)).toBe(true);
   });
 });
+
+describe('contributions besides posts', () => {
+  it('colours the days someone joined, created a channel or went live, even before tracking, without touching goals', () => {
+    const now = '2026-10-29T16:00:00Z';
+    const demo = generateDemoData(now, 'UTC');
+    const created = '2022-08-14';
+    const model = buildDashboard({
+      posts: demo.posts,
+      channels: [demo.channel],
+      schedule: demo.schedule,
+      now,
+      year: 2022,
+      milestones: { [created]: [{ kind: 'created', channelId: 'c' }, { kind: 'live', channelId: 'c', durationSec: 600 }], '2022-08-15': [{ kind: 'connected', channelId: 'c' }] },
+    });
+    const cell = model.grid.weeks.flat().find((c) => c.date === created)!;
+    expect(cell).toMatchObject({ count: 0, extra: 2, state: 'active', goalMet: false });
+    expect(cell.level).toBeGreaterThan(0);
+    // Connecting a channel isn't a contribution.
+    expect(model.grid.weeks.flat().find((c) => c.date === '2022-08-15')!.extra).toBe(0);
+    expect(model.years).toContain(2022);
+    expect(model.milestones[created]).toHaveLength(2);
+    expect(contributionsFrom(model.milestones).get(created)).toBe(2);
+  });
+});
+

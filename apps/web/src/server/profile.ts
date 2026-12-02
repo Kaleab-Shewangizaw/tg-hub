@@ -1,5 +1,5 @@
 import 'server-only';
-import { buildActivityGrid, buildDashboard, countPostsByDay, localDate, type ActivityGrid, type DashboardModel, type DayMilestone, type ProviderCapabilities } from '@emberly/core';
+import { buildActivityGrid, buildDashboard, contributionsFrom, countPostsByDay, localDate, type ActivityGrid, type DashboardModel, type ProviderCapabilities } from '@emberly/core';
 import { channelPhotos } from './channelPhotos';
 import { buildMilestones } from './milestones';
 import { withForwardLinks } from './forwards';
@@ -51,8 +51,6 @@ export interface PublicProfile {
   stars: number;
   channels: PublicChannel[];
   dashboard: DashboardModel;
-  /** Days to mark on the grid: joined Tally, connected or created a channel. */
-  milestones: Record<string, DayMilestone[]>;
   capabilities: ProviderCapabilities;
 }
 
@@ -65,7 +63,8 @@ export function loadPublicProfile(handle: string, viewer: repo.UserRecord | null
 
   const channels = repo.listChannels(owner.id);
   const posts = withForwardLinks(repo.listPostsForUser(owner.id));
-  const dashboard = buildDashboard({ posts, channels, schedule: owner.settings, now, year, stars: repo.starTimesForOwner(owner.id), medalSettings: medalSettings() });
+  const milestones = buildMilestones({ timeZone: owner.settings.timeZone, joinedAt: isSystemUser(owner.id) ? null : owner.createdAt, channels, liveStreams: repo.listLiveStreams(channels.map((c) => c.id)) });
+  const dashboard = buildDashboard({ posts, channels, schedule: owner.settings, now, year, stars: repo.starTimesForOwner(owner.id), medalSettings: medalSettings(), milestones });
   const { counts, mine } = repo.channelStars(
     channels.map((c) => c.id),
     viewer?.id ?? null,
@@ -120,7 +119,6 @@ export function loadPublicProfile(handle: string, viewer: repo.UserRecord | null
     stars: [...counts.values()].reduce((a, b) => a + b, 0),
     channels: [...ownChannels, ...helpChannels],
     dashboard,
-    milestones: buildMilestones({ timeZone: owner.settings.timeZone, joinedAt: isSystemUser(owner.id) ? null : owner.createdAt, channels, liveStreams: repo.listLiveStreams(channels.map((c) => c.id)) }),
     capabilities: capabilitiesFor('telegram'),
   };
 }
@@ -144,7 +142,9 @@ export function loadExplore(viewer: repo.UserRecord | null, now = new Date()): E
     let d;
     let contributorOf: number | null = null;
     if (ownsChannel) {
-      d = buildDashboard({ posts: repo.listPostsForUser(p.id), channels: repo.listChannels(p.id), schedule: person.settings, now });
+      const own = repo.listChannels(p.id);
+      const milestones = buildMilestones({ timeZone: person.settings.timeZone, joinedAt: person.createdAt, channels: own, liveStreams: repo.listLiveStreams(own.map((c) => c.id)) });
+      d = buildDashboard({ posts: repo.listPostsForUser(p.id), channels: own, schedule: person.settings, now, milestones });
     } else {
       // Same channels their profile lists: connected by someone whose profile is public.
       const helping = repo.listContributedChannels(p.id).filter((h) => {
@@ -256,7 +256,13 @@ export function channelCards(channels: repo.ChannelRecord[], viewer: repo.UserRe
         since,
         lastPostAt: st?.lastPostAt ?? null,
         owner: { name: owner.name, handle: owner.handle },
-        grid: buildActivityGrid({ counts: countPostsByDay(repo.listPostsForChannel(c.id), tz), schedule: owner.settings, today: localDate(now, tz), trackingStart: localDate(since, tz) }),
+        grid: buildActivityGrid({
+          counts: countPostsByDay(repo.listPostsForChannel(c.id), tz),
+          extra: contributionsFrom(buildMilestones({ timeZone: tz, channels: [c], liveStreams: repo.listLiveStreams([c.id]) })),
+          schedule: owner.settings,
+          today: localDate(now, tz),
+          trackingStart: localDate(since, tz),
+        }),
       },
     ];
   });

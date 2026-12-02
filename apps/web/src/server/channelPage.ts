@@ -1,5 +1,5 @@
 import 'server-only';
-import { buildDashboard, type DashboardModel, type DayMilestone } from '@emberly/core';
+import { buildDashboard, type DashboardModel } from '@emberly/core';
 import { channelPhotos } from './channelPhotos';
 import { refreshChannelAdminsIfStale } from './contributors';
 import { withForwardLinks } from './forwards';
@@ -46,8 +46,6 @@ export interface ChannelPage {
   /** Earliest post we hold, else when the channel was connected. */
   since: string;
   dashboard: DashboardModel;
-  /** Days to mark on the grid: connected to Tally, created on Telegram. */
-  milestones: Record<string, DayMilestone[]>;
 }
 
 /**
@@ -83,7 +81,8 @@ export function loadChannelPage(ref: string, viewer: repo.UserRecord | null, now
   const shown = team.people.filter((p) => p.id !== owner.id && p.profilePublic && !p.suspended);
   const hidden = team.people.filter((p) => p.id !== owner.id).length - shown.length;
   const posts = withForwardLinks(repo.listPostsForChannel(channel.id));
-  const dashboard = buildDashboard({ posts, channels: [channel], schedule: owner.settings, now, year, medalSettings: medalSettings() });
+  const milestones = buildMilestones({ timeZone: owner.settings.timeZone, channels: [channel], liveStreams: repo.listLiveStreams([channel.id]) });
+  const dashboard = buildDashboard({ posts, channels: [channel], schedule: owner.settings, now, year, medalSettings: medalSettings(), milestones });
   const { counts, mine } = repo.channelStars([channel.id], viewer?.id ?? null);
   const sum = (k: 'views' | 'forwards') => {
     const withMetric = posts.filter((p) => p.metrics[k]);
@@ -99,7 +98,6 @@ export function loadChannelPage(ref: string, viewer: repo.UserRecord | null, now
     connectedAt: channel.connectedAt,
     status: channel.status,
     owner: person(owner),
-    milestones: buildMilestones({ timeZone: owner.settings.timeZone, channels: [channel], liveStreams: repo.listLiveStreams([channel.id]) }),
     contributors: [...shown.map((p) => ({ ...person(p), role: p.role })), ...tallyContributor()],
     otherAdmins: team.otherAdmins + hidden,
     stars: counts.get(channel.id) ?? 0,

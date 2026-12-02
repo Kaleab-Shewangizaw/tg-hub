@@ -2,7 +2,7 @@ import 'server-only';
 import { ALLOWED_UPDATES, type TgUpdate } from '@emberly/telegram';
 import { botSettings, KEYS, telegramMode } from './botSettings';
 import { runCleanupIfDue } from './cleanup';
-import { runMetricsRefreshIfDue } from './history';
+import { backfillCreationDates, runMetricsRefreshIfDue } from './history';
 import { runReminderJob } from './reminders';
 import * as repo from './repo';
 import { handleTelegramUpdate } from './telegram';
@@ -50,6 +50,7 @@ async function reminderLoop() {
       console.error('[tally] cleanup failed', e);
     }
     void runMetricsRefreshIfDue().catch((e) => console.error('[tally] metrics refresh failed', e));
+    void backfillCreationDates().catch((e) => console.error('[tally] creation dates failed', e));
     await sleep(REMINDER_EVERY_MS);
   }
 }

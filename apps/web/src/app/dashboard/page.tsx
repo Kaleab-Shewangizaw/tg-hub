@@ -14,7 +14,6 @@ import { requireUser } from '@/server/auth';
 import { channelPhotos } from '@/server/channelPhotos';
 import { loadContributedDashboard, loadDashboard } from '@/server/dashboard';
 import { loadFeed, whoToFollow } from '@/server/feed';
-import { buildMilestones } from '@/server/milestones';
 import * as repo from '@/server/repo';
 
 export const metadata: Metadata = { title: 'Overview' };
@@ -130,7 +129,7 @@ async function Overview({ searchParams }: { searchParams: Promise<Record<string,
           </div>
         </div>
         {tabs}
-        <CenterDashboard model={d} basePath={`/dashboard?view=${helpView.channel.id}`} channels={activityRows([helpView.channel])} milestones={buildMilestones({ timeZone: user.settings.timeZone, channels: [helpView.channel], liveStreams: repo.listLiveStreams([helpView.channel.id]) })} />
+        <CenterDashboard model={d} basePath={`/dashboard?view=${helpView.channel.id}`} channels={activityRows([helpView.channel])} />
       </>,
       {
         progress: <ProgressCard model={d} {...postFrom([helpView.channel])} />,
@@ -206,7 +205,7 @@ async function Overview({ searchParams }: { searchParams: Promise<Record<string,
       ) : null}
 
       {tabs}
-      <CenterDashboard model={dashboard} basePath="/dashboard" channels={activityRows(own)} milestones={buildMilestones({ timeZone: user.settings.timeZone, joinedAt: user.createdAt, channels: own, liveStreams: repo.listLiveStreams(own.map((c) => c.id)) })} />
+      <CenterDashboard model={dashboard} basePath="/dashboard" channels={activityRows(own)} />
     </>,
     { progress: <ProgressCard model={dashboard} {...postFrom(channels)} /> },
   );

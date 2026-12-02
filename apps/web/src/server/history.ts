@@ -258,6 +258,48 @@ export async function collectMetrics(ids: number[], getBatch: (ids: number[]) =>
 }
 
 /** Run the hourly (recent) or daily (all posts) refresh when one is due. Safe to call often. */
+const gc = globalThis as unknown as { __tallyCreatedTried?: Map<string, number>; __tallyCreatedRunning?: boolean };
+const CREATED_RETRY_MS = 60 * 60_000;
+
+/**
+ * Learn when channels were created, for the ones we don't know yet: one small
+ * request each (their first message). Runs from the background loop, so new
+ * and existing channels get their "created" day within minutes; a channel is
+ * tried at most once an hour.
+ */
+export async function backfillCreationDates(now = Date.now()): Promise<number> {
+  if (!historyAvailability().ok || gc.__tallyCreatedRunning || gm.__tallyMetricsRunning || running.size > 0) return 0;
+  const tried = (gc.__tallyCreatedTried ??= new Map());
+  const todo = repo.listLiveTelegramChannels().filter((c) => !c.telegramCreatedAt && now - (tried.get(c.id) ?? 0) >= CREATED_RETRY_MS);
+  if (todo.length === 0) return 0;
+  gc.__tallyCreatedRunning = true;
+  let found = 0;
+  try {
+    const client = await connect();
+    try {
+      for (const channel of todo) {
+        tried.set(channel.id, now);
+        try {
+          const input = await resolveChannel(client, channel.externalId.replace(/^-100/, ''));
+          const res = await client.invoke(new Api.channels.GetMessages({ channel: input, id: [new Api.InputMessageID({ id: 1 })] }));
+          const createdAt = channelCreatedAt('messages' in res ? res.messages : []);
+          if (createdAt) {
+            repo.setTelegramCreatedAt(channel.id, createdAt);
+            found += 1;
+          }
+        } catch (e) {
+          console.error('[created] lookup failed', channel.id, friendlyError(e));
+        }
+      }
+    } finally {
+      await client.disconnect().catch(() => {});
+    }
+  } finally {
+    gc.__tallyCreatedRunning = false;
+  }
+  return found;
+}
+
 export async function runMetricsRefreshIfDue(now = new Date()): Promise<void> {
   if (!historyAvailability().ok || gm.__tallyMetricsRunning || running.size > 0) return;
   const due = (key: string, every: number) => {

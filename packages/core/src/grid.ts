@@ -21,8 +21,14 @@ export type CellState =
 
 export interface GridCell {
   date: ISODate;
+  /** Posts that day. */
   count: number;
-  /** 0 = no posts, 1–4 = intensity bucket. */
+  /**
+   * Other contributions that day: joining Tally, creating a channel, going
+   * live. They colour the day like posts do, but never count toward goals.
+   */
+  extra: number;
+  /** 0 = nothing that day, 1–4 = intensity bucket (posts and other contributions). */
   level: 0 | 1 | 2 | 3 | 4;
   state: CellState;
   /** Daily goal for this day was met (always false for weekly cadences). */
@@ -74,12 +80,13 @@ function levelFor(count: number, buckets: GridBucket[]): GridCell['level'] {
   return 4;
 }
 
-function describe(date: ISODate, count: number, state: CellState, goalMet: boolean, isToday: boolean): string {
+function describe(date: ISODate, count: number, extra: number, state: CellState, goalMet: boolean, isToday: boolean): string {
   const when = `${formatLongDate(date)}${isToday ? ' (today)' : ''}`;
   if (state === 'future') return `${when}: upcoming`;
   if (state === 'untracked') return `${when}: before tracking started`;
   const posts = count === 0 ? 'No posts' : `${count} post${count === 1 ? '' : 's'}`;
   const notes: string[] = [];
+  if (extra > 0) notes.push(`${extra} other contribution${extra === 1 ? '' : 's'}`);
   if (goalMet) notes.push('goal met');
   if (state === 'rest') notes.push('rest day');
   if (state === 'paused') notes.push('on a break');
@@ -88,6 +95,8 @@ function describe(date: ISODate, count: number, state: CellState, goalMet: boole
 
 export function buildActivityGrid(input: {
   counts: CountsByDay;
+  /** Contributions that aren't posts (joined, created a channel, went live), by day. */
+  extra?: CountsByDay;
   schedule: Schedule;
   today: ISODate;
   trackingStart: ISODate;
@@ -108,8 +117,10 @@ export function buildActivityGrid(input: {
   const lastDay = addDays(startOfWeek(anchor, schedule.weekStartsOn), 6);
   const inRange = (d: ISODate) => (!yearStart || d >= yearStart) && (!yearEnd || d <= yearEnd);
 
+  const extras = input.extra ?? new Map<ISODate, number>();
+  const total = (d: ISODate) => (counts.get(d) ?? 0) + (extras.get(d) ?? 0);
   let maxCount = 0;
-  for (const [d, c] of counts) if (d >= start && d <= today && inRange(d) && c > maxCount) maxCount = c;
+  for (const d of new Set([...counts.keys(), ...extras.keys()])) if (d >= start && d <= today && inRange(d) && total(d) > maxCount) maxCount = total(d);
   const buckets = makeBuckets(maxCount);
 
   const weeks: GridCell[][] = [];
@@ -123,10 +134,11 @@ export function buildActivityGrid(input: {
       const date = addDays(start, w * 7 + r);
       const outside = !inRange(date);
       const count = date <= today && !outside ? counts.get(date) ?? 0 : 0;
+      const extra = date <= today && !outside ? extras.get(date) ?? 0 : 0;
       let state: CellState;
       if (date > today || outside) state = 'future';
-      // A post we hold (e.g. imported) is always shown, even before connection.
-      else if (date < trackingStart && count === 0) state = 'untracked';
+      // A post or other contribution we hold (e.g. imported, or the day a channel was created) is always shown, even before connection.
+      else if (date < trackingStart && count === 0 && extra === 0) state = 'untracked';
       else if (schedule.cadence.kind === 'days' && !isScheduledDay(date, schedule.cadence)) state = 'rest';
       else if (isPaused(date, schedule.pauses)) state = 'paused';
       else state = 'active';
@@ -141,9 +153,9 @@ export function buildActivityGrid(input: {
       if (state !== 'future' && state !== 'untracked') {
         totals.trackedDays += 1;
         totals.posts += count;
-        if (count > 0) totals.activeDays += 1;
+        if (count + extra > 0) totals.activeDays += 1;
       }
-      column.push({ date, count, level: levelFor(count, buckets), state, goalMet, isToday, label: describe(date, count, state, goalMet, isToday), ...(outside ? { outside } : {}) });
+      column.push({ date, count, extra, level: levelFor(count + extra, buckets), state, goalMet, isToday, label: describe(date, count, extra, state, goalMet, isToday), ...(outside ? { outside } : {}) });
     }
     // Label each month at the first column whose top cell falls in it.
     // In year view, label by the first in-year day so January isn't named after December.

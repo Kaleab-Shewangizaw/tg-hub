@@ -107,6 +107,21 @@ export interface DashboardModel {
   overview: ActivityOverview;
   recentPosts: Post[];
   totals: { posts: number; postsWithReactions: number; reactions: number };
+  /** Milestones by local date (joined, connected, created, went live), for the grid's day details. */
+  milestones: Record<ISODate, DayMilestone[]>;
+}
+
+/** Milestones that count as contributions on the grid (connecting a channel doesn't). */
+const CONTRIBUTING: ReadonlySet<DayMilestone['kind']> = new Set(['joined', 'created', 'live']);
+
+/** Contributions other than posts, per day: one for each milestone that counts. */
+export function contributionsFrom(milestones: Record<ISODate, DayMilestone[]>): Map<ISODate, number> {
+  const out = new Map<ISODate, number>();
+  for (const [date, list] of Object.entries(milestones)) {
+    const n = list.filter((m) => CONTRIBUTING.has(m.kind)).length;
+    if (n > 0) out.set(date, n);
+  }
+  return out;
 }
 
 export function buildDashboard(input: {
@@ -121,6 +136,8 @@ export function buildDashboard(input: {
   year?: number | null;
   /** Admin overrides for medals. */
   medalSettings?: MedalSettings;
+  /** Milestones by local date; joining, creating a channel and going live count as contributions on the grid. */
+  milestones?: Record<ISODate, DayMilestone[]>;
 }): DashboardModel {
   const { posts, schedule } = input;
   const tz = schedule.timeZone;
@@ -136,11 +153,12 @@ export function buildDashboard(input: {
 
   const currentYear = Number(today.slice(0, 4));
   let firstYear = Number(trackingStart.slice(0, 4));
-  for (const d of counts.keys()) firstYear = Math.min(firstYear, Number(d.slice(0, 4)));
+  const extra = contributionsFrom(input.milestones ?? {});
+  for (const d of [...counts.keys(), ...extra.keys()]) if (d <= today) firstYear = Math.min(firstYear, Number(d.slice(0, 4)));
   const years = Array.from({ length: Math.max(1, currentYear - firstYear + 1) }, (_, i) => currentYear - i);
   const year = input.year != null && years.includes(input.year) && input.year !== currentYear ? input.year : null;
 
-  const grid = buildActivityGrid({ counts, schedule, today, trackingStart, year });
+  const grid = buildActivityGrid({ counts, extra, schedule, today, trackingStart, year });
   const dayPosts: Record<ISODate, DayPost[]> = {};
   for (const p of posts) {
     const { date, minutes } = zonedParts(p.publishedAt, tz);
@@ -176,6 +194,7 @@ export function buildDashboard(input: {
     streaks: { ...streakSummary, message: streakMessage(streaks) },
     grid,
     years,
+    milestones: input.milestones ?? {},
     weekGoals:
       schedule.cadence.kind === 'weekly'
         ? Object.fromEntries(periods.map((p) => [p.start, { status: p.status, posted: p.posted, target: p.target }]))
