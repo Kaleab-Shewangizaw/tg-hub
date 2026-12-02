@@ -53,17 +53,17 @@ async function Overview({ searchParams }: { searchParams: Promise<Record<string,
   const photos = channelPhotos([...repo.listChannels(user.id), ...helping.map((h) => h.channel), ...starredShown]);
   const side = (c: { id: string; title: string; handle: string | null }, contributor = false) => ({ id: c.id, title: c.title, handle: c.handle, photoUrl: photos.get(c.id) ?? null, contributor });
   const frame = (content: React.ReactNode, opts: { progress?: React.ReactNode; banner?: React.ReactNode } = {}) => (
-    <>
-      {opts.banner}
-      <div className="ov">
-        <LeftSidebar progress={opts.progress} channels={[...channels.map((c) => side(c)), ...helping.map((h) => side(h.channel, true))]} starred={starredShown.map((c) => side(c))} starCount={starredAll.length} />
+    <div className="ov">
+      <LeftSidebar progress={opts.progress} channels={[...channels.map((c) => side(c)), ...helping.map((h) => side(h.channel, true))]} starred={starredShown.map((c) => side(c))} starCount={starredAll.length} />
+      <div className="ov-body">
+        {opts.banner}
         <div className="ov-main">{content}</div>
         <aside className="ov-rail" aria-label="What’s new and who to follow">
           <OverviewFeed feed={loadFeed(user, now)} />
           <WhoToFollow people={whoToFollow(user)} />
         </aside>
       </div>
-    </>
+    </div>
   );
   const postFrom = (list: { title: string; handle: string | null }[]) => {
     const c = list.find((x) => x.handle);

@@ -3004,23 +3004,40 @@ a.pchannel-title:hover {
 }
 
 
-/* ─── Dashboard: three columns, like GitHub ──────────────────────────────── */
+/* ─── Dashboard: laid out like GitHub's ──────────────────────────────────────
+   A full-height left sidebar against the window's edge, right under the
+   header; the rest of the window holds a wide center and a right column. The
+   dashboard ignores the site's centred 1080px column. */
 
-/* The dashboard gets more room than other pages, for its two side columns. */
-.main:has(> .ov),
+.main:has(> .ov) {
+  max-width: none;
+  padding: 0 0 104px;
+  gap: 0;
+}
 .shell:has(.ov) .topbar-inner {
-  max-width: 1480px;
+  max-width: none;
 }
 .ov {
   display: grid;
-  gap: 20px;
   align-items: start;
-  grid-template-areas: 'side' 'main' 'rail';
 }
 .ov-side {
-  grid-area: side;
   display: grid;
-  gap: 24px;
+  align-content: start;
+  gap: 22px;
+  padding: 20px;
+}
+.ov-body {
+  display: grid;
+  grid-template-areas: 'banner' 'main' 'rail';
+  gap: 20px;
+  align-items: start;
+  padding: 4px 20px 0;
+  min-width: 0;
+}
+.ov-body > .contrib-bar {
+  grid-area: banner;
+  margin: 0;
 }
 .ov-main {
   grid-area: main;
@@ -3034,27 +3051,52 @@ a.pchannel-title:hover {
   gap: 16px;
   min-width: 0;
 }
-/* From laptop width up, all three columns sit side by side from the top,
-   and the side columns stay in view while the middle scrolls. */
+.main:has(> .ov) > .site-foot {
+  margin: 32px 20px 0;
+}
+
 @media (min-width: 1024px) {
-  .ov {
-    grid-template-columns: 240px minmax(0, 1fr) 280px;
-    grid-template-areas: 'side main rail';
-    gap: 24px;
+  .main:has(> .ov) {
+    padding-bottom: 0;
   }
-  .ov-side,
-  .ov-rail {
+  .ov {
+    grid-template-columns: 300px minmax(0, 1fr);
+  }
+  .ov-side {
     position: sticky;
-    top: 86px;
-    max-height: calc(100dvh - 104px);
+    top: 63px;
+    height: calc(100dvh - 63px);
     overflow-y: auto;
     scrollbar-width: thin;
+    padding: 24px 20px 32px;
+    border-right: 1px solid var(--line);
+    background: color-mix(in srgb, var(--surface) 55%, var(--bg));
+  }
+  .ov-body {
+    padding: 32px 32px 48px;
+    gap: 24px;
+  }
+  .main:has(> .ov) > .site-foot {
+    margin: 0 32px 24px calc(300px + 32px);
   }
 }
+/* Wide screens: the right column beside a wide center, both from the top. */
 @media (min-width: 1280px) {
+  .ov-body {
+    grid-template-columns: minmax(0, 1fr) 320px;
+    grid-template-areas: 'banner banner' 'main rail';
+    column-gap: 32px;
+    max-width: 1400px;
+    margin: 0 auto;
+    width: 100%;
+  }
+}
+@media (min-width: 1600px) {
   .ov {
-    grid-template-columns: 260px minmax(0, 1fr) 320px;
-    gap: 28px;
+    grid-template-columns: 320px minmax(0, 1fr);
+  }
+  .main:has(> .ov) > .site-foot {
+    margin-left: calc(320px + 32px);
   }
 }
 
