@@ -5,6 +5,7 @@ import { hashPassword, sha256 } from './auth';
 import { telegramMode } from './botSettings';
 import { esc } from './botCommands';
 import { telegramBotUsername, telegramProvider } from './platforms';
+import { findAccountByIdentifier as findAccount, isEmail, parseTelegramUsername } from './identifier';
 import { check, consume, LIMITS } from './rateLimit';
 import * as repo from './repo';
 
@@ -29,27 +30,7 @@ const START_RESET = /^\/start(?:@\w+)?\s+reset\s*$/;
 
 const codeHash = (userId: string, code: string) => sha256(`${userId}:${code}`);
 
-/** "@ada", "ada", "t.me/ada" or "https://t.me/ada" → "ada"; null if it can't be a Telegram username. */
-export function parseTelegramUsername(input: string): string | null {
-  const u = input
-    .trim()
-    .replace(/^(https?:\/\/)?(www\.)?(t|telegram)\.me\//i, '')
-    .replace(/^@/, '')
-    .replace(/\/+$/, '');
-  return /^[A-Za-z][A-Za-z0-9_]{3,31}$/.test(u) ? u : null;
-}
-
-const isEmail = (s: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s.trim());
-
-/** The account a reset is for: by email, or by the @username of its linked Telegram account. */
-function findAccount(identifier: string): repo.UserRecord | null {
-  if (isEmail(identifier)) {
-    const creds = repo.getUserCredentials(identifier.trim());
-    return creds ? repo.getUser(creds.id) : null;
-  }
-  const username = parseTelegramUsername(identifier);
-  return username ? repo.getUserByTelegramUsername(username) : null;
-}
+export { parseTelegramUsername };
 
 /** The link that makes the bot send a code to whoever presses Start. */
 export async function resetBotLink(): Promise<string | null> {

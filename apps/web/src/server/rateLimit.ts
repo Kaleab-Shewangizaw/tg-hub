@@ -49,8 +49,12 @@ export const LIMITS = {
     { key: `signin-ip:${ip}`, max: 10, windowMs: MINUTE },
     { key: `signin-ip-h:${ip}`, max: 100, windowMs: HOUR },
   ],
-  /** Failed sign-ins for one account, from anywhere (stops spreading a brute force across addresses). */
-  signInEmail: (email: string): Limit[] => [{ key: `signin-email:${email.trim().toLowerCase()}`, max: 10, windowMs: 15 * MINUTE }],
+  /**
+   * Failed sign-ins for one account, from anywhere (stops spreading a brute
+   * force across addresses). `who` is the account id, so its email and
+   * @username share one counter; or what was typed, for unknown names.
+   */
+  signInAccount: (who: string): Limit[] => [{ key: `signin-account:${who.trim().toLowerCase()}`, max: 10, windowMs: 15 * MINUTE }],
   signUpIp: (ip: string): Limit[] => [
     { key: `signup-ip:${ip}`, max: 5, windowMs: 10 * MINUTE },
     { key: `signup-ip-h:${ip}`, max: 20, windowMs: HOUR },

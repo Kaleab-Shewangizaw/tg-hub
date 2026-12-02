@@ -110,6 +110,12 @@ export function getUserCredentials(email: string): { id: string; passwordHash: s
   return r ? { id: String(r.id), passwordHash: String(r.password_hash), suspended: r.suspended_at != null } : null;
 }
 
+/** The stored password hash, or null when the account has none (made with Telegram). Never the Tally account. */
+export function getPasswordHash(userId: string): string | null {
+  const r = getDb().prepare('SELECT password_hash FROM users WHERE id = ? AND id <> ?').get(userId, TALLY_USER_ID) as Row | undefined;
+  return r && String(r.password_hash).startsWith('scrypt$') ? String(r.password_hash) : null;
+}
+
 export function getUserByTelegramId(telegramUserId: string): UserRecord | null {
   const r = getDb().prepare('SELECT * FROM users WHERE telegram_user_id = ?').get(telegramUserId) as Row | undefined;
   return r ? toUser(r) : null;

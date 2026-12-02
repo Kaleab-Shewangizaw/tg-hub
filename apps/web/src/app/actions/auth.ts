@@ -18,8 +18,8 @@ export async function signUpAction(_prev: AuthFormState, fd: FormData): Promise<
 }
 
 export async function signInAction(_prev: AuthFormState, fd: FormData): Promise<AuthFormState> {
-  const result = await signIn({ email: field(fd, 'email'), password: field(fd, 'password') }, clientIp(await headers()));
-  if (!result.ok) return { error: result.error, fieldErrors: result.fieldErrors, values: { email: field(fd, 'email') } };
+  const result = await signIn({ login: field(fd, 'login'), password: field(fd, 'password') }, clientIp(await headers()));
+  if (!result.ok) return { error: result.error, fieldErrors: result.fieldErrors, values: { login: field(fd, 'login') } };
   await startWebSession(result.user.id);
   redirect('/app');
 }

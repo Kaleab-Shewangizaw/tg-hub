@@ -66,6 +66,7 @@ export function AuthForm({ mode, action }: Props) {
           type={type}
           className="input"
           autoComplete={autoComplete}
+          {...(name === 'name' ? {} : { autoCapitalize: 'none', spellCheck: false })}
           placeholder={placeholder}
           required
           defaultValue={state.values?.[name] ?? ''}
@@ -119,7 +120,7 @@ export function AuthForm({ mode, action }: Props) {
               </p>
             ) : null}
             {up ? field('name', 'Name', 'text', 'name', 'Your name') : null}
-            {field('email', 'Email', 'email', 'email', 'you@example.com')}
+            {up ? field('email', 'Email', 'email', 'email', 'you@example.com') : field('login', 'Email or Telegram username', 'text', 'username', 'you@example.com or @username')}
             {field('password', 'Password', showPw ? 'text' : 'password', up ? 'new-password' : 'current-password', up ? `At least ${MIN_PASSWORD} characters` : undefined, pwToggle)}
             {up ? (
               <div id="password-hint" className={`auth-meter ${left === 0 ? 'is-ok' : ''}`}>

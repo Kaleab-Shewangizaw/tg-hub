@@ -43,7 +43,8 @@ export const signUpSchema = z.object({
   password: z.string().min(10, 'Use at least 10 characters').max(200),
 });
 
+/** `login` is an email or a Telegram @username. */
 export const signInSchema = z.object({
-  email: z.email('Enter a valid email'),
+  login: z.string().trim().min(1, 'Enter your email or Telegram username').max(200),
   password: z.string().min(1, 'Enter your password'),
 });
