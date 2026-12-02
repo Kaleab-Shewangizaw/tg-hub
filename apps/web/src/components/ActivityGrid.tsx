@@ -269,7 +269,7 @@ function DayDetail({ cell, posts, milestones, channel }: { cell: GridCell; posts
             const c = channel(m.channelId);
             return (
               <li key={`${m.kind}:${m.channelId ?? ''}:${i}`} className={`ms is-${m.kind}`}>
-                <MilestoneArt kind={m.kind} />
+                <MilestoneArt kind={m.kind} photoUrl={c?.photoUrl ?? null} />
                 <span className="ms-text">
                   <b>
                     {m.kind === 'joined' ? (

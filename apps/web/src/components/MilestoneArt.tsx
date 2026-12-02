@@ -1,17 +1,19 @@
+import { useId } from 'react';
 import type { DayMilestone } from '@emberly/core';
 
 /**
  * Wide illustrations for grid milestones, like the rocket GitHub draws for the
  * day you joined. Drawn in a 320×120 box and scaled to the card's width; the
  * colours come from CSS (--ms-sky, --ms-1, --ms-2, --ms-3) so each kind and
- * theme can tint them.
+ * theme can tint them. `photoUrl` is the channel's picture, shown in the
+ * "connected" scene instead of a paper plane when there is one.
  */
-export function MilestoneArt({ kind }: { kind: DayMilestone['kind'] }) {
+export function MilestoneArt({ kind, photoUrl = null }: { kind: DayMilestone['kind']; photoUrl?: string | null }) {
   return (
     <svg className={`ms-art is-${kind}`} viewBox="0 0 320 120" preserveAspectRatio="xMidYMid slice" aria-hidden>
       <rect width="320" height="120" className="ms-sky" />
       <Stars />
-      {kind === 'joined' ? <Rocket /> : kind === 'connected' ? <LinkScene /> : <Tower />}
+      {kind === 'joined' ? <Rocket /> : kind === 'connected' ? <LinkScene photoUrl={photoUrl} /> : <Tower />}
     </svg>
   );
 }
@@ -68,17 +70,30 @@ function Rocket() {
 }
 
 /** Connected a channel: Telegram and Tally, joined by a glowing link. */
-function LinkScene() {
+function LinkScene({ photoUrl }: { photoUrl: string | null }) {
+  const clip = `ms-photo-${useId().replace(/:/g, '')}`;
   return (
     <g>
       <path d="M104 72 C 140 30, 180 30, 216 72" className="ms-beam-glow" />
       <path d="M104 72 C 140 30, 180 30, 216 72" className="ms-beam" />
-      {/* The channel: a paper plane in a bubble. */}
+      {/* The channel: its photo in a bubble, or a paper plane without one. */}
       <g transform="translate(82 78)">
         <circle r="28" className="ms-ring" />
-        <circle r="22" className="ms-c1" />
-        <path d="M-10 0 L 11 -9 L 5 11 L 0 4 Z" className="ms-plane" />
-        <path d="M0 4 L 11 -9" className="ms-plane-fold" />
+        {photoUrl ? (
+          <>
+            <clipPath id={clip}>
+              <circle r="22" />
+            </clipPath>
+            <circle r="22" className="ms-c1" />
+            <image href={photoUrl} x="-22" y="-22" width="44" height="44" clipPath={`url(#${clip})`} preserveAspectRatio="xMidYMid slice" />
+          </>
+        ) : (
+          <>
+            <circle r="22" className="ms-c1" />
+            <path d="M-10 0 L 11 -9 L 5 11 L 0 4 Z" className="ms-plane" />
+            <path d="M0 4 L 11 -9" className="ms-plane-fold" />
+          </>
+        )}
       </g>
       {/* Tally: a tile with one lit day. */}
       <g transform="translate(238 78)">
