@@ -1796,6 +1796,17 @@ details > summary::-webkit-details-marker {
   --ms-sky-a: #ffe3b8;
   --ms-sky-b: #fff6e6;
 }
+.ms.is-live {
+  --ms-sky-a: #1c0b1f;
+  --ms-sky-b: #3a1030;
+  --ms-1: #f472b6;
+  --ms-2: #e5484d;
+  --ms-3: #fde2ec;
+}
+:root[data-theme='light'] .ms.is-live {
+  --ms-sky-a: #ffd9e6;
+  --ms-sky-b: #fff3f7;
+}
 /* The sky is the picture's background gradient; its rect only sets the size. */
 .ms-sky {
   fill: none;
@@ -1907,6 +1918,47 @@ details > summary::-webkit-details-marker {
 }
 .is-connected .ms-lit {
   fill: #fff;
+}
+
+/* On air. */
+.ms-beam-light {
+  fill: var(--ms-3);
+  opacity: 0.08;
+}
+.ms-bars rect {
+  fill: var(--ms-1);
+  opacity: 0.75;
+}
+.ms-stand {
+  fill: none;
+  stroke: var(--ms-3);
+  stroke-width: 3;
+  stroke-linecap: round;
+}
+:root[data-theme='light'] .ms-stand {
+  stroke: #6b2140;
+}
+.ms-mic {
+  fill: var(--ms-3);
+}
+:root[data-theme='light'] .ms-mic {
+  fill: #6b2140;
+}
+.ms-grille {
+  fill: none;
+  stroke: var(--ms-1);
+  stroke-width: 1.4;
+}
+.ms-onair {
+  fill: var(--ms-2);
+}
+.ms-onair-dot {
+  fill: #fff;
+}
+.ms-onair-text {
+  fill: #fff;
+  font: 700 11px var(--font-sans, sans-serif);
+  letter-spacing: 0.08em;
 }
 
 /* Tower. */

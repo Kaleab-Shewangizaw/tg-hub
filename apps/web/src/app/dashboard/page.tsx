@@ -49,9 +49,10 @@ async function Overview({ searchParams }: { searchParams: Promise<Record<string,
   // Three columns, like GitHub: your progress, channels and stars on the
   // left; the year and recent posts in the wide middle; what's new and who
   // to follow on the right. A banner, when there is one, spans all three.
+  const own = repo.listChannels(user.id);
   const starredAll = repo.listStarredChannels(user.id);
   const starredShown = starredAll.slice(0, 10);
-  const photos = channelPhotos([...repo.listChannels(user.id), ...helping.map((h) => h.channel), ...starredShown]);
+  const photos = channelPhotos([...own, ...helping.map((h) => h.channel), ...starredShown]);
   const side = (c: { id: string; title: string; handle: string | null }, contributor = false) => ({ id: c.id, title: c.title, handle: c.handle, photoUrl: photos.get(c.id) ?? null, contributor });
   // Recent activity: posts per channel over the last 30 days.
   const since = new Date(now.getTime() - 30 * 86_400_000).toISOString();
@@ -129,7 +130,7 @@ async function Overview({ searchParams }: { searchParams: Promise<Record<string,
           </div>
         </div>
         {tabs}
-        <CenterDashboard model={d} basePath={`/dashboard?view=${helpView.channel.id}`} channels={activityRows([helpView.channel])} milestones={buildMilestones({ timeZone: user.settings.timeZone, channels: [helpView.channel] })} />
+        <CenterDashboard model={d} basePath={`/dashboard?view=${helpView.channel.id}`} channels={activityRows([helpView.channel])} milestones={buildMilestones({ timeZone: user.settings.timeZone, channels: [helpView.channel], liveStreams: repo.listLiveStreams([helpView.channel.id]) })} />
       </>,
       {
         progress: <ProgressCard model={d} {...postFrom([helpView.channel])} />,
@@ -205,7 +206,7 @@ async function Overview({ searchParams }: { searchParams: Promise<Record<string,
       ) : null}
 
       {tabs}
-      <CenterDashboard model={dashboard} basePath="/dashboard" channels={activityRows(repo.listChannels(user.id))} milestones={buildMilestones({ timeZone: user.settings.timeZone, joinedAt: user.createdAt, channels: repo.listChannels(user.id) })} />
+      <CenterDashboard model={dashboard} basePath="/dashboard" channels={activityRows(own)} milestones={buildMilestones({ timeZone: user.settings.timeZone, joinedAt: user.createdAt, channels: own, liveStreams: repo.listLiveStreams(own.map((c) => c.id)) })} />
     </>,
     { progress: <ProgressCard model={dashboard} {...postFrom(channels)} /> },
   );

@@ -13,7 +13,7 @@ export function MilestoneArt({ kind, photoUrl = null }: { kind: DayMilestone['ki
     <svg className={`ms-art is-${kind}`} viewBox="0 0 320 120" preserveAspectRatio="xMidYMid slice" aria-hidden>
       <rect width="320" height="120" className="ms-sky" />
       <Stars />
-      {kind === 'joined' ? <Rocket /> : kind === 'connected' ? <LinkScene photoUrl={photoUrl} /> : <Tower />}
+      {kind === 'joined' ? <Rocket /> : kind === 'connected' ? <LinkScene photoUrl={photoUrl} /> : kind === 'live' ? <OnAir /> : <Tower />}
     </svg>
   );
 }
@@ -131,6 +131,41 @@ function Tower() {
       </g>
       <circle cx="160" cy="48" r="7" className="ms-c1" />
       <circle cx="160" cy="48" r="3" className="ms-lit" />
+    </g>
+  );
+}
+
+/** Went live: a microphone on stage under the lights, an ON AIR sign glowing. */
+function OnAir() {
+  return (
+    <g>
+      {/* Stage lights. */}
+      <path d="M70 0 L 130 120 L 90 120 Z" className="ms-beam-light" />
+      <path d="M250 0 L 190 120 L 230 120 Z" className="ms-beam-light" />
+      {/* Sound, rising on both sides. */}
+      <g className="ms-bars">
+        <rect x="104" y="70" width="6" height="22" rx="3" />
+        <rect x="114" y="58" width="6" height="34" rx="3" />
+        <rect x="124" y="66" width="6" height="26" rx="3" />
+        <rect x="190" y="66" width="6" height="26" rx="3" />
+        <rect x="200" y="58" width="6" height="34" rx="3" />
+        <rect x="210" y="70" width="6" height="22" rx="3" />
+      </g>
+      {/* Microphone on its stand. */}
+      <g transform="translate(160 0)">
+        <path d="M0 92 V 108 M-14 110 H 14" className="ms-stand" />
+        <path d="M-15 62 a 15 15 0 0 0 30 0" className="ms-stand" />
+        <rect x="-10" y="38" width="20" height="36" rx="10" className="ms-mic" />
+        <path d="M-10 50 H 10 M-10 57 H 10 M-10 64 H 10" className="ms-grille" />
+      </g>
+      {/* The sign. */}
+      <g transform="translate(160 20)">
+        <rect x="-32" y="-11" width="64" height="22" rx="11" className="ms-onair" />
+        <circle cx="-19" cy="0" r="4" className="ms-onair-dot" />
+        <text x="5" y="4.5" textAnchor="middle" className="ms-onair-text">
+          LIVE
+        </text>
+      </g>
     </g>
   );
 }

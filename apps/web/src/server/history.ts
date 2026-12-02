@@ -182,7 +182,7 @@ async function fetchHistory(channelId: string) {
     const input = await resolveChannel(client, bareId);
 
     const newestKnown = repo.maxExternalPostId(channel.id);
-    const { messages: exported, scannedTo, createdAt } = await scanMessages(
+    const { messages: exported, scannedTo, createdAt, liveStreams } = await scanMessages(
       async (from, count) => {
         const ids = Array.from({ length: count }, (_, i) => new Api.InputMessageID({ id: from + i }));
         const res = await client.invoke(new Api.channels.GetMessages({ channel: input, id: ids }));
@@ -199,6 +199,7 @@ async function fetchHistory(channelId: string) {
       if (repo.upsertPost(channel.id, { ...post, url }, 'import')) added += 1;
     }
     if (createdAt) repo.setTelegramCreatedAt(channel.id, createdAt);
+    for (const live of liveStreams) repo.recordLiveStream(channel.id, live);
     setStatus(channelId, { state: 'done', found: parsed.posts.length, added, scannedTo });
 
     // Medals earned in the past are recorded quietly: no burst of messages for old posts.
@@ -336,6 +337,23 @@ export async function checkMtprotoCredentials(apiId: string, apiHash: string): P
   }
 }
 
+export interface LiveStreamMessage {
+  messageId: string;
+  at: string;
+  phase: 'started' | 'ended';
+  durationSec: number | null;
+}
+
+/** Live streams (group calls) among these messages: the one that ends a stream carries its length. */
+export function liveStreamMessages(messages: Api.TypeMessage[]): LiveStreamMessage[] {
+  return messages
+    .filter((m): m is Api.MessageService => m instanceof Api.MessageService && m.action instanceof Api.MessageActionGroupCall)
+    .map((m) => {
+      const duration = (m.action as Api.MessageActionGroupCall).duration;
+      return { messageId: String(m.id), at: new Date(m.date * 1000).toISOString(), phase: duration != null ? 'ended' : 'started', durationSec: duration ?? null };
+    });
+}
+
 /** When a channel was created, from its "channel created" service message (usually message 1). */
 export function channelCreatedAt(messages: Api.TypeMessage[]): string | null {
   const created = messages.find((m): m is Api.MessageService => m instanceof Api.MessageService && m.action instanceof Api.MessageActionChannelCreate);
@@ -352,10 +370,11 @@ export async function scanMessages(
   newestKnown: number,
   onProgress: (found: number, scannedTo: number) => void = () => {},
   pauseMs = PAUSE_MS,
-): Promise<{ messages: ExportMessage[]; scannedTo: number; createdAt: string | null }> {
+): Promise<{ messages: ExportMessage[]; scannedTo: number; createdAt: string | null; liveStreams: LiveStreamMessage[] }> {
   const messages: ExportMessage[] = [];
   // The channel's first message is the "channel created" service message.
   let createdAt: string | null = null;
+  const liveStreams: LiveStreamMessage[] = [];
   let emptyRun = 0;
   let scannedTo = 0;
   for (let from = 1; from <= MAX_ID; from += BATCH) {
@@ -364,13 +383,14 @@ export async function scanMessages(
     const peers = Array.isArray(batch) ? undefined : batch.peers;
     messages.push(...list.filter((m): m is Api.Message => m instanceof Api.Message).map((m) => toExport(m, peers)));
     createdAt ??= channelCreatedAt(list);
+    liveStreams.push(...liveStreamMessages(list));
     scannedTo = from + BATCH - 1;
     emptyRun = list.some((m) => !(m instanceof Api.MessageEmpty)) ? 0 : emptyRun + 1;
     onProgress(messages.length, scannedTo);
     if (scannedTo >= newestKnown && emptyRun >= EMPTY_BATCHES_TO_STOP) break;
     if (pauseMs) await sleep(pauseMs);
   }
-  return { messages, scannedTo, createdAt };
+  return { messages, scannedTo, createdAt, liveStreams };
 }
 
 // ─── MTProto message → Telegram Desktop export message ───────────────────────

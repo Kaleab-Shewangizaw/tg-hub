@@ -99,7 +99,7 @@ export function loadChannelPage(ref: string, viewer: repo.UserRecord | null, now
     connectedAt: channel.connectedAt,
     status: channel.status,
     owner: person(owner),
-    milestones: buildMilestones({ timeZone: owner.settings.timeZone, channels: [channel] }),
+    milestones: buildMilestones({ timeZone: owner.settings.timeZone, channels: [channel], liveStreams: repo.listLiveStreams([channel.id]) }),
     contributors: [...shown.map((p) => ({ ...person(p), role: p.role })), ...tallyContributor()],
     otherAdmins: team.otherAdmins + hidden,
     stars: counts.get(channel.id) ?? 0,

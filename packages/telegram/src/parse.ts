@@ -101,13 +101,45 @@ function accessEvent(u: TgChatMemberUpdated): InboundEvent {
   };
 }
 
+/**
+ * Channel events Telegram delivers as messages (live streams, a pinned
+ * message, a new title or photo). They aren't posts and never count as one.
+ */
+export function isServiceMessage(m: TgMessage): boolean {
+  return !!(
+    m.video_chat_scheduled ||
+    m.video_chat_started ||
+    m.video_chat_ended ||
+    m.pinned_message ||
+    m.new_chat_title ||
+    m.new_chat_photo ||
+    m.delete_chat_photo ||
+    m.message_auto_delete_timer_changed
+  );
+}
+
+function liveStreamEvent(m: TgMessage): InboundEvent | null {
+  if (!m.video_chat_started && !m.video_chat_ended) return null;
+  return {
+    type: 'live_stream',
+    channel: channelRef(m.chat),
+    messageId: String(m.message_id),
+    at: new Date(m.date * 1000).toISOString(),
+    phase: m.video_chat_ended ? 'ended' : 'started',
+    durationSec: m.video_chat_ended ? m.video_chat_ended.duration : null,
+  };
+}
+
 const START = /^\/start(?:@\w+)?\s+([A-Za-z0-9_-]{1,64})\s*$/;
 
 export function parseUpdate(update: TgUpdate): InboundEvent[] {
   const events: InboundEvent[] = [];
 
-  if (update.channel_post && update.channel_post.chat.type === 'channel') {
-    events.push({ type: 'post_published', channel: channelRef(update.channel_post.chat), post: normalizePost(update.channel_post) });
+  const cp = update.channel_post;
+  if (cp && cp.chat.type === 'channel') {
+    const live = liveStreamEvent(cp);
+    if (live) events.push(live);
+    else if (!isServiceMessage(cp)) events.push({ type: 'post_published', channel: channelRef(cp.chat), post: normalizePost(cp) });
   }
   if (update.edited_channel_post && update.edited_channel_post.chat.type === 'channel') {
     events.push({ type: 'post_edited', channel: channelRef(update.edited_channel_post.chat), post: normalizePost(update.edited_channel_post) });

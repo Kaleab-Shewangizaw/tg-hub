@@ -243,6 +243,45 @@ function toChannel(r: Row): ChannelRecord {
   };
 }
 
+export interface LiveStream {
+  channelId: string;
+  startedAt: string;
+  endedAt: string | null;
+  durationSec: number | null;
+}
+
+/**
+ * Record a live stream's start or end. An end closes the stream that started
+ * before it; one whose start we never saw is added, starting `duration` earlier.
+ * Each Telegram message is recorded once, however often it arrives.
+ */
+export function recordLiveStream(channelId: string, e: { messageId: string; at: string; phase: 'started' | 'ended'; durationSec: number | null }) {
+  const db = getDb();
+  transaction(() => {
+    const seen = db.prepare('SELECT 1 FROM live_streams WHERE channel_id = ? AND (start_message_id = ? OR end_message_id = ?)').get(channelId, e.messageId, e.messageId);
+    if (seen) return;
+    if (e.phase === 'started') {
+      db.prepare('INSERT INTO live_streams (id, channel_id, started_at, start_message_id) VALUES (?, ?, ?, ?)').run(randomUUID(), channelId, e.at, e.messageId);
+      return;
+    }
+    const open = db.prepare('SELECT id FROM live_streams WHERE channel_id = ? AND ended_at IS NULL AND started_at <= ? ORDER BY started_at DESC LIMIT 1').get(channelId, e.at) as Row | undefined;
+    if (open) {
+      db.prepare('UPDATE live_streams SET ended_at = ?, duration_sec = ?, end_message_id = ? WHERE id = ?').run(e.at, e.durationSec, e.messageId, String(open.id));
+    } else {
+      const startedAt = new Date(Date.parse(e.at) - (e.durationSec ?? 0) * 1000).toISOString();
+      db.prepare('INSERT INTO live_streams (id, channel_id, started_at, ended_at, duration_sec, end_message_id) VALUES (?, ?, ?, ?, ?, ?)').run(randomUUID(), channelId, startedAt, e.at, e.durationSec, e.messageId);
+    }
+  });
+}
+
+export function listLiveStreams(channelIds: string[]): LiveStream[] {
+  if (channelIds.length === 0) return [];
+  const rows = getDb()
+    .prepare(`SELECT channel_id, started_at, ended_at, duration_sec FROM live_streams WHERE channel_id IN (${channelIds.map(() => '?').join(',')}) ORDER BY started_at`)
+    .all(...channelIds) as Row[];
+  return rows.map((r) => ({ channelId: String(r.channel_id), startedAt: String(r.started_at), endedAt: str(r.ended_at), durationSec: r.duration_sec == null ? null : Number(r.duration_sec) }));
+}
+
 /** Record when the channel was created on Telegram (kept once known). */
 export function setTelegramCreatedAt(channelId: string, iso: string) {
   getDb().prepare('UPDATE channels SET tg_created_at = COALESCE(tg_created_at, ?) WHERE id = ?').run(iso, channelId);

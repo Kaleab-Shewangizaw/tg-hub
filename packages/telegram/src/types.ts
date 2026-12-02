@@ -39,6 +39,15 @@ export interface TgMessage {
   sticker?: unknown;
   /** Shared by the messages of an album, which Telegram sends one by one. */
   media_group_id?: string;
+  /** Service messages: a live stream (video chat) started or ended, and other channel events that aren't posts. */
+  video_chat_scheduled?: { start_date: number };
+  video_chat_started?: Record<string, never>;
+  video_chat_ended?: { duration: number };
+  pinned_message?: unknown;
+  new_chat_title?: string;
+  new_chat_photo?: unknown;
+  delete_chat_photo?: boolean;
+  message_auto_delete_timer_changed?: unknown;
   /** Set on forwarded messages (Bot API 7.0+). */
   forward_origin?: TgMessageOrigin;
   /** Inline buttons on a message the bot sent. */

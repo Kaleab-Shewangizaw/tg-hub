@@ -19,8 +19,10 @@ interface ExportMessage {
   date?: string;
   date_unixtime?: string;
   edited_unixtime?: string;
-  /** On service messages: what happened, e.g. "create_channel". */
+  /** On service messages: what happened, e.g. "create_channel" or "group_call" (a live stream). */
   action?: string;
+  /** On a "group_call" that ended: how long it ran, in seconds. */
+  duration?: number;
   text?: string | (string | ExportTextPart)[];
   photo?: string;
   media_type?: string;
@@ -54,6 +56,8 @@ export interface ExportImportResult {
   skipped: number;
   /** When the channel was created, from its "channel created" service message; null when the export doesn't include it. */
   createdAt: string | null;
+  /** Live streams (video chats): starts, and ends with their length. */
+  liveStreams: { messageId: string; at: string; phase: 'started' | 'ended'; durationSec: number | null }[];
 }
 
 export class ExportFormatError extends Error {}
@@ -147,9 +151,14 @@ export function parseTelegramExport(json: unknown, importedAt = new Date()): Exp
   const albums = albumIds(data.messages);
   let skipped = 0;
   let createdAt: string | null = null;
+  const liveStreams: ExportImportResult['liveStreams'] = [];
   for (const m of data.messages) {
     const ts = Number(m.date_unixtime);
     if (m.type === 'service' && m.action === 'create_channel' && Number.isFinite(ts)) createdAt = new Date(ts * 1000).toISOString();
+    if (m.type === 'service' && m.action === 'group_call' && Number.isFinite(ts)) {
+      const ended = typeof m.duration === 'number';
+      liveStreams.push({ messageId: String(m.id), at: new Date(ts * 1000).toISOString(), phase: ended ? 'ended' : 'started', durationSec: ended ? m.duration! : null });
+    }
     if (m.type !== 'message' || !Number.isFinite(ts)) {
       skipped += 1; // service messages (channel created, photo changed, …)
       continue;
@@ -180,5 +189,6 @@ export function parseTelegramExport(json: unknown, importedAt = new Date()): Exp
     posts,
     skipped,
     createdAt,
+    liveStreams,
   };
 }

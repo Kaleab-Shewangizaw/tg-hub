@@ -42,3 +42,44 @@ describe('grid milestones', () => {
     expect(html).not.toContain('day-post"');
   });
 });
+
+describe('live streams', () => {
+  it('pairs a start with its end, fills in a start it never saw, and records each message once', async () => {
+    const { mkdtempSync } = await import('node:fs');
+    const os = await import('node:os');
+    const path = await import('node:path');
+    process.env.DATA_DIR = mkdtempSync(path.join(os.tmpdir(), 'tally-live-'));
+    const repo = await import('@/server/repo');
+    const u = repo.createUser({ email: 'live@example.com', name: 'Live', passwordHash: 'x', settings: repo.defaultSettings('UTC') })!;
+    const c = repo.upsertChannel({ platform: 'telegram', externalId: '-1003131', title: 'Live Ch', handle: null, status: 'active', statusDetail: null, source: 'live', userId: u.id })!;
+    repo.recordLiveStream(c.id, { messageId: '10', at: '2026-11-01T18:00:00.000Z', phase: 'started', durationSec: null });
+    repo.recordLiveStream(c.id, { messageId: '11', at: '2026-11-01T18:45:00.000Z', phase: 'ended', durationSec: 2700 });
+    repo.recordLiveStream(c.id, { messageId: '11', at: '2026-11-01T18:45:00.000Z', phase: 'ended', durationSec: 2700 });
+    repo.recordLiveStream(c.id, { messageId: '30', at: '2026-11-05T21:00:00.000Z', phase: 'ended', durationSec: 3600 });
+    expect(repo.listLiveStreams([c.id])).toEqual([
+      { channelId: c.id, startedAt: '2026-11-01T18:00:00.000Z', endedAt: '2026-11-01T18:45:00.000Z', durationSec: 2700 },
+      { channelId: c.id, startedAt: '2026-11-05T20:00:00.000Z', endedAt: '2026-11-05T21:00:00.000Z', durationSec: 3600 },
+    ]);
+    const m = buildMilestones({ timeZone: 'UTC', channels: [], liveStreams: repo.listLiveStreams([c.id]) });
+    expect(m['2026-11-01']).toEqual([{ kind: 'live', channelId: c.id, durationSec: 2700 }]);
+  });
+
+  it('shows a live day with its length and the on-air scene', () => {
+    const now = '2026-10-29T16:00:00Z';
+    const demo = generateDemoData(now, 'UTC');
+    const model = buildDashboard({ posts: demo.posts, channels: [demo.channel], schedule: demo.schedule, now });
+    const html = renderToString(
+      createElement(ActivityGrid, {
+        grid: model.grid,
+        dayPosts: {},
+        weekGoals: null,
+        today: model.today,
+        channels: [{ id: 'c', title: 'Field Notes', handle: null, photoUrl: null }],
+        milestones: { [model.today]: [{ kind: 'live', channelId: 'c', durationSec: 2700 }] },
+      }),
+    ).replace(/<!-- -->/g, '');
+    expect(html).toContain('Went live on ');
+    expect(html).toContain('for 45 min');
+    expect(html).toContain('ms-art is-live');
+  });
+});

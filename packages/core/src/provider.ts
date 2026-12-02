@@ -60,6 +60,11 @@ export type InboundEvent =
       /** Platform user who changed the access (e.g. the admin who added the bot). */
       actorExternalUserId: string | null;
     }
+  /**
+   * A live stream in a channel (Telegram: a video chat) started or ended.
+   * `durationSec` is set when it ended.
+   */
+  | { type: 'live_stream'; channel: ChannelRef; messageId: string; at: string; phase: 'started' | 'ended'; durationSec: number | null }
   /** `username`: the person's public @username on the platform, without the @, if they have one. */
   | { type: 'account_link_requested'; externalUserId: string; displayName: string; username: string | null; linkToken: string };
 

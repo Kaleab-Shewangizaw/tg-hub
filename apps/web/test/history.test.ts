@@ -79,6 +79,17 @@ describe('history over MTProto', () => {
     expect(scan.messages.map((m) => m.id)).toEqual([2]);
   });
 
+  it('finds live streams among history messages', async () => {
+    const { liveStreamMessages } = await import('@/server/history');
+    const call = new Api.InputGroupCall({ id: returnBigInt(1), accessHash: returnBigInt(2) });
+    const start = new Api.MessageService({ id: 40, peerId: peer, date: 1_700_000_000, action: new Api.MessageActionGroupCall({ call }) });
+    const end = new Api.MessageService({ id: 41, peerId: peer, date: 1_700_003_600, action: new Api.MessageActionGroupCall({ call, duration: 3600 }) });
+    expect(liveStreamMessages([start, msg(42), end])).toEqual([
+      { messageId: '40', at: new Date(1_700_000_000_000).toISOString(), phase: 'started', durationSec: null },
+      { messageId: '41', at: new Date(1_700_003_600_000).toISOString(), phase: 'ended', durationSec: 3600 },
+    ]);
+  });
+
   it('uses the limits an admin set, and 0 turns a wait off', async () => {
     const { historyNextAllowedAt, historyLimits, setHistoryLimits, DEFAULT_HISTORY_LIMITS } = await import('@/server/history');
     const now = Date.parse('2026-12-01T12:00:00Z');

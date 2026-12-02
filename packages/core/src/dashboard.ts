@@ -54,9 +54,11 @@ export interface DayPost {
  * created on Telegram. Keyed by local date by whoever builds them.
  */
 export interface DayMilestone {
-  kind: 'joined' | 'connected' | 'created';
-  /** The channel, for "connected" and "created". */
+  kind: 'joined' | 'connected' | 'created' | 'live';
+  /** The channel, for "connected", "created" and "live". */
   channelId: string | null;
+  /** For "live": how long the stream ran, once it ended. */
+  durationSec?: number | null;
 }
 
 /**

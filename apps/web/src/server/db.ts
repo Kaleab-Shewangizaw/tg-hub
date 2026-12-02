@@ -299,6 +299,19 @@ const MIGRATIONS: Migration[] = [
   `,
   // 15: when the channel was created on Telegram (its "channel created" service message), once known.
   `ALTER TABLE channels ADD COLUMN tg_created_at TEXT;`,
+  // 16: live streams (Telegram video chats) in channels: when, and how long.
+  `
+  CREATE TABLE live_streams (
+    id TEXT PRIMARY KEY,
+    channel_id TEXT NOT NULL REFERENCES channels(id) ON DELETE CASCADE,
+    started_at TEXT NOT NULL,
+    ended_at TEXT,
+    duration_sec INTEGER,
+    start_message_id TEXT,
+    end_message_id TEXT
+  );
+  CREATE INDEX live_streams_channel ON live_streams(channel_id, started_at);
+  `,
 ];
 
 function migrate(db: DatabaseSync) {

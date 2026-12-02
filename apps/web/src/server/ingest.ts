@@ -26,6 +26,11 @@ export function applyInboundEvents(platform: PlatformId, events: InboundEvent[],
   transaction(() => {
     for (const e of events) {
       switch (e.type) {
+        case 'live_stream': {
+          const channel = repo.findChannel(platform, e.channel.externalId);
+          if (channel) repo.recordLiveStream(channel.id, e);
+          break;
+        }
         case 'post_published':
         case 'post_edited': {
           let channel = repo.findChannel(platform, e.channel.externalId);

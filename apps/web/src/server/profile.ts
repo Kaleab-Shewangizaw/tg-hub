@@ -120,7 +120,7 @@ export function loadPublicProfile(handle: string, viewer: repo.UserRecord | null
     stars: [...counts.values()].reduce((a, b) => a + b, 0),
     channels: [...ownChannels, ...helpChannels],
     dashboard,
-    milestones: buildMilestones({ timeZone: owner.settings.timeZone, joinedAt: isSystemUser(owner.id) ? null : owner.createdAt, channels }),
+    milestones: buildMilestones({ timeZone: owner.settings.timeZone, joinedAt: isSystemUser(owner.id) ? null : owner.createdAt, channels, liveStreams: repo.listLiveStreams(channels.map((c) => c.id)) }),
     capabilities: capabilitiesFor('telegram'),
   };
 }

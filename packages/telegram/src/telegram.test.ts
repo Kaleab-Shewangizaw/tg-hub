@@ -179,6 +179,32 @@ describe('parseTelegramExport', () => {
     expect(parseTelegramExport({ type: 'public_channel', id: 1, messages: [] }).createdAt).toBeNull();
   });
 
+  it('reads live streams from an export, and never counts them as posts', () => {
+    const r = parseTelegramExport({
+      type: 'public_channel',
+      id: 1,
+      messages: [
+        { id: 5, type: 'service', date_unixtime: '1700000000', action: 'group_call', text: '' },
+        { id: 6, type: 'service', date_unixtime: '1700002700', action: 'group_call', duration: 2700, text: '' },
+      ],
+    });
+    expect(r.posts).toHaveLength(0);
+    expect(r.liveStreams).toEqual([
+      { messageId: '5', at: new Date(1_700_000_000_000).toISOString(), phase: 'started', durationSec: null },
+      { messageId: '6', at: new Date(1_700_002_700_000).toISOString(), phase: 'ended', durationSec: 2700 },
+    ]);
+  });
+
+  it('turns live stream messages into stream events, and other service messages into nothing', () => {
+    const chat = { id: -100, type: 'channel' as const, title: 'C' };
+    const [started] = parseUpdate({ update_id: 1, channel_post: { message_id: 7, date: 1000, chat, video_chat_started: {} } });
+    expect(started).toMatchObject({ type: 'live_stream', phase: 'started', messageId: '7' });
+    const [ended] = parseUpdate({ update_id: 2, channel_post: { message_id: 8, date: 4600, chat, video_chat_ended: { duration: 3600 } } });
+    expect(ended).toMatchObject({ type: 'live_stream', phase: 'ended', durationSec: 3600 });
+    expect(parseUpdate({ update_id: 3, channel_post: { message_id: 9, date: 5000, chat, pinned_message: { message_id: 2 } } })).toEqual([]);
+    expect(parseUpdate({ update_id: 4, channel_post: { message_id: 10, date: 5000, chat, new_chat_title: 'D' } })).toEqual([]);
+  });
+
   it('rejects non-channel exports', () => {
     expect(() => parseTelegramExport({ type: 'personal_chat', id: 1, messages: [] })).toThrow(/not a channel/);
   });

@@ -221,15 +221,25 @@ export function ActivityGrid({ grid, dayPosts, weekGoals, today, overview, chann
   );
 }
 
+/** "45 min", "1 h 20 min". */
+function duration(sec: number): string {
+  const min = Math.max(1, Math.round(sec / 60));
+  return min < 60 ? `${min} min` : `${Math.floor(min / 60)} h${min % 60 ? ` ${min % 60} min` : ''}`;
+}
+
 function milestoneTitle(m: DayMilestone, c: GridChannel | null): string {
   const name = c?.title ?? 'a channel';
-  return m.kind === 'joined' ? 'Joined Tally' : m.kind === 'connected' ? `Connected ${name} to Tally` : `Created ${name} on Telegram`;
+  if (m.kind === 'joined') return 'Joined Tally';
+  if (m.kind === 'connected') return `Connected ${name} to Tally`;
+  if (m.kind === 'created') return `Created ${name} on Telegram`;
+  return `Went live on ${name}${m.durationSec ? ` for ${duration(m.durationSec)}` : ''}`;
 }
 
 const MILESTONE_TEXT: Record<DayMilestone['kind'], string> = {
   joined: 'The first day on Tally. Every square from here on is part of the story.',
   connected: 'Tally started following this channel, and every post since counts here.',
   created: 'The channel’s very first day on Telegram.',
+  live: 'A live stream on Telegram, with the channel watching in real time.',
 };
 
 function DayDetail({ cell, posts, milestones, channel }: { cell: GridCell; posts: DayPost[]; milestones: DayMilestone[]; channel: (id: string | null) => GridChannel | null }) {
@@ -276,9 +286,9 @@ function DayDetail({ cell, posts, milestones, channel }: { cell: GridCell; posts
                       'Joined Tally'
                     ) : (
                       <>
-                        {m.kind === 'connected' ? 'Connected ' : 'Created '}
+                        {m.kind === 'connected' ? 'Connected ' : m.kind === 'created' ? 'Created ' : 'Went live on '}
                         {c ? <Link href={channelPath(c)}>{c.title}</Link> : 'a channel'}
-                        {m.kind === 'connected' ? ' to Tally' : ' on Telegram'}
+                        {m.kind === 'connected' ? ' to Tally' : m.kind === 'created' ? ' on Telegram' : m.durationSec ? ` for ${duration(m.durationSec)}` : ''}
                       </>
                     )}
                   </b>
