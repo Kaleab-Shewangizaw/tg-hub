@@ -1,25 +1,21 @@
 import Link from 'next/link';
 import { formatShortDate, type DashboardModel, type GridCell, type ProviderCapabilities } from '@emberly/core';
-import { ActivityGrid } from './ActivityGrid';
-import { activitySummary, RecentPosts } from './Dashboard';
+import { RecentPosts } from './Dashboard';
 import { IconCheck, IconFlame, IconHeart, IconLeaf, IconPause, IconTelegram } from './icons';
-import { YearList } from './YearList';
 
 /**
- * The signed-in Overview's middle column, "today first": what to do today,
- * how this week is going, the year at a glance, then recent posts. (What's
- * new sits in the page's right column.)
+ * The dashboard's middle column, "today first": what to do today, how this
+ * week is going, then recent posts. Each channel's year of activity sits in
+ * the right column, the full grid on the profile.
  */
 export function TodayDashboard({
   model,
   capabilities,
-  basePath,
   telegramUrl,
   channelTitle,
 }: {
   model: DashboardModel;
   capabilities: ProviderCapabilities;
-  basePath: string;
   /** A t.me link to post from, when the channel is public. */
   telegramUrl: string | null;
   channelTitle: string | null;
@@ -30,18 +26,6 @@ export function TodayDashboard({
       <TodayCard model={model} telegramUrl={telegramUrl} channelTitle={channelTitle} />
       {week ? <WeekStrip week={week} unit={model.progress.unit} /> : null}
 
-      <section className="panel" aria-labelledby="activity-title">
-        <div className="panel-head">
-          <h2 className="panel-title" id="activity-title">
-            Activity
-          </h2>
-          <p className="panel-sub">{activitySummary(model)}</p>
-        </div>
-        <div className="ag-with-years">
-          <ActivityGrid key={model.grid.range.start} grid={model.grid} dayPosts={model.dayPosts} weekGoals={model.weekGoals} today={model.today} overview={model.overview} />
-          <YearList years={model.years} active={model.grid.year} href={basePath} />
-        </div>
-      </section>
 
       <RecentPosts posts={model.recentPosts} capabilities={capabilities} />
     </div>

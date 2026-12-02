@@ -959,66 +959,57 @@ export function listStarredChannels(userId: string): ChannelRecord[] {
   ).map(toChannel);
 }
 
-// ─── Overview feed ("What's new") ───────────────────────────────────────────
+// ─── Overview: What's new ───────────────────────────────────────────────────
 //
-// Raw events since `since` around one person: what the people they follow
-// did, new posts in channels they starred or that those people run, and what
-// happened to them (new followers, stars on their channels). Only public,
-// unsuspended people show up, and only channels whose page opens. Shaping and
-// grouping happen in feed.ts.
+// Two things only: posts that took off (more than `minReactions` reactions)
+// in channels the person starred or that people they follow run, and the
+// few people who followed them most recently. Only public, unsuspended
+// people, and channels whose page opens.
 
-export interface FeedRows {
-  posts: { channelId: string; publishedAt: string; textPreview: string | null; kind: string; mediaCount: number }[];
-  stars: { actorId: string; channelId: string; at: string }[];
-  follows: { actorId: string; targetId: string; at: string }[];
-  channels: { actorId: string; channelId: string; at: string }[];
+export interface PopularPostRow {
+  channelId: string;
+  publishedAt: string;
+  textPreview: string | null;
+  kind: string;
+  mediaCount: number;
+  url: string | null;
+  reactions: number;
 }
 
-export function feedRows(userId: string, since: string, limit = 60): FeedRows {
-  const db = getDb();
-  // A person who can appear in someone else's feed.
-  const visible = (alias: string) => `${alias}.profile_public = 1 AND ${alias}.suspended_at IS NULL`;
-  const followees = 'SELECT followee_id FROM follows WHERE follower_id = ?1';
-  const posts = db
+export function popularPostsFor(userId: string, since: string, minReactions: number, limit = 10): PopularPostRow[] {
+  const rows = getDb()
     .prepare(
-      `SELECT p.channel_id, p.published_at, p.text_preview, p.kind, p.media_count FROM posts p
-       JOIN channels c ON c.id = p.channel_id JOIN users o ON o.id = c.user_id
-       WHERE p.published_at >= ?2 AND c.user_id <> ?1 AND ${visible('o')}
-         AND (c.id IN (SELECT channel_id FROM channel_stars WHERE user_id = ?1) OR c.user_id IN (${followees}))
-       ORDER BY p.published_at DESC LIMIT ?3`,
+      `SELECT p.channel_id, p.published_at, p.text_preview, p.kind, p.media_count, p.url,
+         CAST(json_extract(p.metrics_json, '$.reactions.value') AS INTEGER) AS reactions
+       FROM posts p JOIN channels c ON c.id = p.channel_id JOIN users o ON o.id = c.user_id
+       WHERE p.published_at >= ?2 AND c.user_id <> ?1 AND o.profile_public = 1 AND o.suspended_at IS NULL
+         AND CAST(json_extract(p.metrics_json, '$.reactions.value') AS INTEGER) > ?3
+         AND (c.id IN (SELECT channel_id FROM channel_stars WHERE user_id = ?1) OR c.user_id IN (SELECT followee_id FROM follows WHERE follower_id = ?1))
+       ORDER BY p.published_at DESC LIMIT ?4`,
     )
-    .all(userId, since, limit * 4) as Row[];
-  const stars = db
-    .prepare(
-      `SELECT s.user_id, s.channel_id, s.created_at FROM channel_stars s
-       JOIN users a ON a.id = s.user_id JOIN channels c ON c.id = s.channel_id JOIN users o ON o.id = c.user_id
-       WHERE s.created_at >= ?2 AND s.user_id <> ?1 AND ${visible('a')} AND (o.id = ?1 OR ${visible('o')})
-         AND (s.user_id IN (${followees}) OR c.user_id = ?1)
-       ORDER BY s.created_at DESC LIMIT ?3`,
-    )
-    .all(userId, since, limit) as Row[];
-  const follows = db
-    .prepare(
-      `SELECT f.follower_id, f.followee_id, f.created_at FROM follows f
-       JOIN users a ON a.id = f.follower_id JOIN users t ON t.id = f.followee_id
-       WHERE f.created_at >= ?2 AND f.follower_id <> ?1 AND ${visible('a')} AND (t.id = ?1 OR ${visible('t')})
-         AND (f.follower_id IN (${followees}) OR f.followee_id = ?1)
-       ORDER BY f.created_at DESC LIMIT ?3`,
-    )
-    .all(userId, since, limit) as Row[];
-  const channels = db
-    .prepare(
-      `SELECT c.user_id, c.id, c.connected_at FROM channels c JOIN users o ON o.id = c.user_id
-       WHERE c.connected_at >= ?2 AND ${visible('o')} AND c.user_id IN (${followees})
-       ORDER BY c.connected_at DESC LIMIT ?3`,
-    )
-    .all(userId, since, limit) as Row[];
-  return {
-    posts: posts.map((r) => ({ channelId: String(r.channel_id), publishedAt: String(r.published_at), textPreview: str(r.text_preview), kind: String(r.kind), mediaCount: Number(r.media_count ?? 1) })),
-    stars: stars.map((r) => ({ actorId: String(r.user_id), channelId: String(r.channel_id), at: String(r.created_at) })),
-    follows: follows.map((r) => ({ actorId: String(r.follower_id), targetId: String(r.followee_id), at: String(r.created_at) })),
-    channels: channels.map((r) => ({ actorId: String(r.user_id), channelId: String(r.id), at: String(r.connected_at) })),
-  };
+    .all(userId, since, minReactions, limit) as Row[];
+  return rows.map((r) => ({
+    channelId: String(r.channel_id),
+    publishedAt: String(r.published_at),
+    textPreview: str(r.text_preview),
+    kind: String(r.kind),
+    mediaCount: Number(r.media_count ?? 1),
+    url: str(r.url),
+    reactions: Number(r.reactions),
+  }));
+}
+
+/** The people who followed this person most recently (public, unsuspended), newest first. */
+export function recentFollowers(userId: string, limit = 5): { user: ProfileSummary; at: string }[] {
+  return (
+    getDb()
+      .prepare(
+        `SELECT ${SUMMARY_COLUMNS}, f.created_at AS followed_at FROM follows f JOIN users u ON u.id = f.follower_id
+         WHERE f.followee_id = ? AND u.profile_public = 1 AND u.suspended_at IS NULL
+         ORDER BY f.created_at DESC LIMIT ?`,
+      )
+      .all(userId, limit) as Row[]
+  ).map((r) => ({ user: toSummary(r), at: String(r.followed_at) }));
 }
 
 /** Which of `userIds` the viewer follows. */

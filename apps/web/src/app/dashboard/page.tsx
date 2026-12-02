@@ -5,7 +5,7 @@ import { formatLongDate, zonedParts } from '@emberly/core';
 import { ChannelStatusChip } from '@/components/ChannelStatus';
 import { channelPath } from '@/components/channelPath';
 import { OverviewFeed } from '@/components/OverviewFeed';
-import { OverviewSidebar, WhoToFollow } from '@/components/OverviewSidebar';
+import { StarredSidebar, WhoToFollow, YourChannels } from '@/components/OverviewSidebar';
 import { TodayDashboard } from '@/components/TodayDashboard';
 import { IconArrow, IconInfo, IconTelegram } from '@/components/icons';
 import { DashboardSkeleton } from '@/components/Skeletons';
@@ -14,6 +14,7 @@ import { requireUser } from '@/server/auth';
 import { channelPhotos } from '@/server/channelPhotos';
 import { loadContributedDashboard, loadDashboard } from '@/server/dashboard';
 import { loadFeed, whoToFollow } from '@/server/feed';
+import { channelCards } from '@/server/profile';
 import * as repo from '@/server/repo';
 
 export const metadata: Metadata = { title: 'Overview' };
@@ -45,19 +46,20 @@ async function Overview({ searchParams }: { searchParams: Promise<Record<string,
   // Channels someone else connected that this person helps run: shown like their own, tagged Contributor.
   const helping = repo.listContributedChannels(user.id);
 
-  // GitHub-style frame: your channels and stars on the left, "What's new" under the dashboard.
+  // Three columns, like GitHub: starred channels on the left, today in the
+  // middle, your channels' activity, what's new and who to follow on the right.
   const starredAll = repo.listStarredChannels(user.id);
-  const sideRecords = [...channels, ...helping.map((h) => h.channel), ...starredAll.slice(0, 8)];
-  const photos = channelPhotos(sideRecords);
-  const side = (c: { id: string; title: string; handle: string | null }, contributor = false) => ({ id: c.id, title: c.title, handle: c.handle, photoUrl: photos.get(c.id) ?? null, contributor });
-  // GitHub-style: channels and stars on the left, the dashboard in the middle,
-  // What's new and people to follow on the right.
+  const starredShown = starredAll.slice(0, 10);
+  const photos = channelPhotos(starredShown);
+  const helpingIds = new Set(helping.map((h) => h.channel.id));
+  const railChannels = channelCards([...repo.listChannels(user.id), ...helping.map((h) => h.channel)], user, now).map((c) => ({ ...c, contributor: helpingIds.has(c.id) }));
   const frame = (content: React.ReactNode) => (
     <div className="ov">
-      <OverviewSidebar channels={[...channels.map((c) => side(c)), ...helping.map((h) => side(h.channel, true))]} starred={starredAll.slice(0, 8).map((c) => side(c))} starCount={starredAll.length} />
+      <StarredSidebar starred={starredShown.map((c) => ({ id: c.id, title: c.title, handle: c.handle, photoUrl: photos.get(c.id) ?? null }))} starCount={starredAll.length} />
       <div className="ov-main">{content}</div>
-      <aside className="ov-rail" aria-label="What’s new">
-        <OverviewFeed items={loadFeed(user, now)} />
+      <aside className="ov-rail" aria-label="Your channels and what’s new">
+        <YourChannels channels={railChannels} profileHref={`/u/${user.handle}`} />
+        <OverviewFeed feed={loadFeed(user, now)} />
         <WhoToFollow people={whoToFollow(user)} />
       </aside>
     </div>
@@ -125,7 +127,7 @@ async function Overview({ searchParams }: { searchParams: Promise<Record<string,
           </div>
         </div>
         {tabs}
-        <TodayDashboard model={d} capabilities={helpView.payload.capabilities} basePath={`/dashboard?view=${helpView.channel.id}`} {...postFrom([helpView.channel])} />
+        <TodayDashboard model={d} capabilities={helpView.payload.capabilities} {...postFrom([helpView.channel])} />
       </>,
     );
   }
@@ -189,7 +191,7 @@ async function Overview({ searchParams }: { searchParams: Promise<Record<string,
       ) : null}
 
       {tabs}
-      <TodayDashboard model={dashboard} capabilities={data.capabilities} basePath="/dashboard" {...postFrom(channels)} />
+      <TodayDashboard model={dashboard} capabilities={data.capabilities} {...postFrom(channels)} />
     </>,
   );
 }

@@ -6,8 +6,8 @@ import { describe, expect, it } from 'vitest';
 process.env.DATA_DIR = mkdtempSync(path.join(os.tmpdir(), 'tally-feed-'));
 delete process.env.TELEGRAM_BOT_TOKEN;
 
-describe("Overview: What's new", () => {
-  it('shows what people you follow and channels you star did, grouped and private-safe', async () => {
+describe("Dashboard: What's new", () => {
+  it('shows posts past 20 reactions from people you follow and channels you star, and your 5 newest followers', async () => {
     const repo = await import('@/server/repo');
     const { loadFeed } = await import('@/server/feed');
     let n = 0;
@@ -17,44 +17,47 @@ describe("Overview: What's new", () => {
       return u;
     };
     const ch = (userId: string, title: string) => repo.upsertChannel({ platform: 'telegram', externalId: `-10077${++n}`, title, handle: null, status: 'active', statusDetail: null, source: 'live', userId })!;
-    const post = (channelId: string, id: string, at: Date, text: string) => repo.upsertPost(channelId, { externalId: id, publishedAt: at.toISOString(), kind: 'text', textPreview: text, url: null }, 'live');
+    const now = new Date();
+    const at = (hours: number) => new Date(now.getTime() - hours * 3_600_000).toISOString();
+    const post = (channelId: string, id: string, hoursAgo: number, reactions: number) =>
+      repo.upsertPost(channelId, { externalId: id, publishedAt: at(hoursAgo), kind: 'text', textPreview: `post ${id}`, url: `https://t.me/x/${id}`, metrics: { reactions: { value: reactions, observedAt: at(0) } } }, 'live');
 
     const me = make('Me');
     const ada = make('Ada');
     const bo = make('Bo');
+    const stranger = make('Stranger');
     const secret = make('Secret', false);
-    const mine = ch(me.id, 'Mine');
     const adas = ch(ada.id, 'Ada Channel');
     const bos = ch(bo.id, 'Bo Channel');
-    const hidden = ch(secret.id, 'Hidden Channel');
-
+    const strangers = ch(stranger.id, 'Stranger Channel');
+    const hidden = ch(secret.id, 'Hidden');
+    const mine = ch(me.id, 'Mine');
     repo.follow(me.id, ada.id);
     repo.starChannel(me.id, bos.id);
-    repo.starChannel(me.id, hidden.id); // owner is private: never in the feed
-    repo.follow(ada.id, bo.id); // someone I follow followed someone
-    repo.starChannel(ada.id, bos.id); // someone I follow starred a channel
-    repo.follow(bo.id, me.id); // someone followed me
-    repo.starChannel(bo.id, mine.id); // someone starred my channel
-    repo.follow(secret.id, me.id); // private people stay out
+    repo.starChannel(me.id, hidden.id);
 
-    const now = new Date();
-    const h = (hours: number) => new Date(now.getTime() - hours * 3_600_000);
-    post(adas.id, '1', h(1), 'morning');
-    post(adas.id, '2', h(2), 'earlier');
-    post(bos.id, '1', h(3), 'bo post');
-    post(hidden.id, '1', h(1), 'hidden post');
-    post(mine.id, '1', h(1), 'my own post'); // my own posts are on the dashboard, not the feed
-    post(adas.id, '3', h(24 * 40), 'too old');
+    post(adas.id, '1', 1, 45); // followed creator, popular
+    post(adas.id, '2', 2, 20); // exactly 20: not "more than 20"
+    post(bos.id, '1', 3, 21); // starred channel, popular
+    post(strangers.id, '1', 1, 500); // nobody I follow or starred
+    post(hidden.id, '1', 1, 500); // owner is private
+    post(mine.id, '1', 1, 500); // my own
+    post(adas.id, '3', 24 * 40, 999); // too old
+
+    // Seven followers: only the five newest show; private ones never.
+    const fans = Array.from({ length: 7 }, (_, i) => make(`Fan ${i}`));
+    for (const f of fans) {
+      repo.follow(f.id, me.id);
+      await new Promise((r) => setTimeout(r, 3));
+    }
+    repo.follow(secret.id, me.id);
+    repo.follow(me.id, fans[6]!.id);
 
     const feed = loadFeed(me, now);
-    const describe = feed.map((i) =>
-      i.kind === 'posts' ? `posts:${i.channel.title}:${i.count}` : i.kind === 'star' ? `star:${i.actor.name}:${i.channel.title}:${i.yours}` : i.kind === 'follow' ? `follow:${i.actor.name}:${i.target?.name ?? 'you'}` : `channel:${i.actor.name}:${i.channel.title}`,
-    );
-    expect(describe).toEqual(expect.arrayContaining(['posts:Ada Channel:2', 'posts:Bo Channel:1', 'follow:Ada:Bo', 'star:Ada:Bo Channel:false', 'follow:Bo:you', 'star:Bo:Mine:true', 'channel:Ada:Ada Channel']));
-    expect(describe.join(' ')).not.toMatch(/Secret|Hidden|Mine:1|posts:Mine/);
-    expect(feed.find((i) => i.kind === 'posts' && i.channel.title === 'Ada Channel')).toMatchObject({ preview: 'morning' });
-    // Newest first.
-    expect([...feed].sort((a, b) => b.at.localeCompare(a.at))).toEqual(feed);
+    expect(feed.posts.map((p) => `${p.channel.title}:${p.reactions}`)).toEqual(['Ada Channel:45', 'Bo Channel:21']);
+    expect(feed.followers.map((f) => f.name)).toEqual(['Fan 6', 'Fan 5', 'Fan 4', 'Fan 3', 'Fan 2']);
+    expect(feed.followers[0]!.followsBack).toBe(true);
+    expect(feed.followers[1]!.followsBack).toBe(false);
   });
 });
 

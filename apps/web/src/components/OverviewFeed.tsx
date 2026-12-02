@@ -1,98 +1,78 @@
 import Link from 'next/link';
-import type { FeedItem } from '@/server/feed';
+import type { Feed } from '@/server/feed';
+import { POPULAR_REACTIONS } from '@/server/feed';
 import { Avatar } from './Avatar';
 import { ChannelAvatar } from './ChannelAvatar';
 import { channelPath } from './channelPath';
+import { IconHeart } from './icons';
 import { ago, kindLabel } from './postFormat';
+import { FollowButton } from './SocialButtons';
 
-/** Overview → What's new: what people you follow and channels you star have been up to. */
-export function OverviewFeed({ items }: { items: FeedItem[] }) {
+/**
+ * Dashboard → What's new: posts that took off (more than 20 reactions) from
+ * creators you follow and channels you starred, and who followed you lately.
+ */
+export function OverviewFeed({ feed }: { feed: Feed }) {
   return (
     <section className="panel feed" aria-labelledby="feed-h">
-      <div className="panel-head">
-        <h2 id="feed-h" className="panel-title">
-          What’s new
-        </h2>
-        <p className="panel-sub">From people you follow and channels you star, the last 30 days.</p>
+      <div className="ov-side-head">
+        <h2 id="feed-h">What’s new</h2>
       </div>
-      {items.length === 0 ? (
-        <p className="feed-empty muted">
-          Nothing new yet. <Link href="/explore">Follow creators and star channels</Link> to fill this feed.
+
+      {feed.posts.length === 0 ? (
+        <p className="feed-empty small muted">
+          Posts with more than {POPULAR_REACTIONS} reactions from <Link href="/explore">creators you follow</Link> and channels you star show up here.
         </p>
       ) : (
         <ol className="feed-list">
-          {items.map((item, i) => (
-            <li key={`${item.kind}:${item.at}:${i}`} className="feed-item">
-              <Item item={item} />
-              <time className="feed-time faint small" dateTime={item.at} suppressHydrationWarning>
-                {ago(item.at)}
-              </time>
+          {feed.posts.map((p) => (
+            <li key={`${p.channel.id}:${p.at}`} className="feed-post">
+              <div className="feed-post-head">
+                <ChannelAvatar src={p.channel.photoUrl} title={p.channel.title} size={22} />
+                <Link href={channelPath(p.channel)} className="feed-strong">
+                  {p.channel.title}
+                </Link>
+                <time className="faint small" dateTime={p.at} suppressHydrationWarning>
+                  · {ago(p.at)}
+                </time>
+              </div>
+              <p className="feed-post-text">{p.preview ?? kindLabel(p.postKind, p.mediaCount)}</p>
+              <div className="feed-post-foot small">
+                <span className="feed-hot">
+                  <IconHeart size={13} /> {p.reactions.toLocaleString('en-US')} reactions
+                </span>
+                {p.url ? (
+                  <a href={p.url} target="_blank" rel="noopener noreferrer" className="faint">
+                    Open in Telegram
+                  </a>
+                ) : null}
+              </div>
             </li>
           ))}
         </ol>
       )}
+
+      {feed.followers.length > 0 ? (
+        <div className="feed-followers">
+          <h3 className="feed-sub">New followers</h3>
+          <ul>
+            {feed.followers.map((f) => (
+              <li key={f.handle}>
+                <Avatar name={f.name} seed={f.handle} src={f.avatarUrl} size={28} />
+                <span className="feed-follower-text">
+                  <Link href={`/u/${f.handle}`} className="feed-strong">
+                    {f.name}
+                  </Link>{' '}
+                  <span className="faint small" suppressHydrationWarning>
+                    followed you · {ago(f.at)}
+                  </span>
+                </span>
+                {f.followsBack ? null : <FollowButton handle={f.handle} following={false} signedIn size="sm" />}
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
     </section>
   );
-}
-
-const Who = ({ p }: { p: { name: string; handle: string } }) => (
-  <Link href={`/u/${p.handle}`} className="feed-strong">
-    {p.name}
-  </Link>
-);
-const Chan = ({ c }: { c: { id: string; title: string; handle: string | null } }) => (
-  <Link href={channelPath(c)} className="feed-strong">
-    {c.title}
-  </Link>
-);
-
-function Item({ item }: { item: FeedItem }) {
-  switch (item.kind) {
-    case 'posts':
-      return (
-        <>
-          <ChannelAvatar src={item.channel.photoUrl} title={item.channel.title} size={32} />
-          <div className="feed-body">
-            <p>
-              <Chan c={item.channel} /> {item.count === 1 ? 'posted' : `posted ${item.count} times`}
-            </p>
-            <p className="feed-preview small muted">{item.preview ?? kindLabel(item.postKind, item.mediaCount)}</p>
-          </div>
-        </>
-      );
-    case 'star':
-      return (
-        <>
-          <Avatar name={item.actor.name} seed={item.actor.handle} src={item.actor.avatarUrl} size={32} />
-          <div className="feed-body">
-            <p>
-              <Who p={item.actor} /> starred {item.yours ? 'your channel ' : ''}
-              <Chan c={item.channel} />
-            </p>
-          </div>
-        </>
-      );
-    case 'follow':
-      return (
-        <>
-          <Avatar name={item.actor.name} seed={item.actor.handle} src={item.actor.avatarUrl} size={32} />
-          <div className="feed-body">
-            <p>
-              <Who p={item.actor} /> followed {item.target ? <Who p={item.target} /> : <span className="feed-strong">you</span>}
-            </p>
-          </div>
-        </>
-      );
-    case 'channel':
-      return (
-        <>
-          <Avatar name={item.actor.name} seed={item.actor.handle} src={item.actor.avatarUrl} size={32} />
-          <div className="feed-body">
-            <p>
-              <Who p={item.actor} /> connected a new channel, <Chan c={item.channel} />
-            </p>
-          </div>
-        </>
-      );
-  }
 }

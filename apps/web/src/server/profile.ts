@@ -225,7 +225,8 @@ export function loadStarredChannels(viewer: repo.UserRecord, now = new Date()): 
   return channelCards(repo.listStarredChannels(viewer.id), viewer, now);
 }
 
-function channelCards(channels: repo.ChannelRecord[], viewer: repo.UserRecord | null, now: Date): ExploreChannel[] {
+/** Channel cards (stats and activity grid) for any list of channels. */
+export function channelCards(channels: repo.ChannelRecord[], viewer: repo.UserRecord | null, now: Date): ExploreChannel[] {
   const ids = channels.map((c) => c.id);
   const stats = repo.channelPostStats(ids);
   const photos = channelPhotos(channels);
