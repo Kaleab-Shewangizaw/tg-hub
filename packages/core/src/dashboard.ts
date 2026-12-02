@@ -70,14 +70,18 @@ export interface ActivityOverview {
   total: number;
   written: number;
   media: number;
+  /** Polls and live streams together (they share an axis). */
   polls: number;
+  /** How many of `polls` were live streams. */
+  live: number;
   forwards: number;
 }
 
 const MEDIA_KINDS = new Set<Post['kind']>(['photo', 'video', 'audio', 'voice', 'document', 'sticker']);
 
-export function activityOverview(posts: Pick<Post, 'kind' | 'forwardedFrom'>[]): ActivityOverview {
-  const o: ActivityOverview = { total: posts.length, written: 0, media: 0, polls: 0, forwards: 0 };
+/** `live`: live streams in the same range; they count with polls. */
+export function activityOverview(posts: Pick<Post, 'kind' | 'forwardedFrom'>[], live = 0): ActivityOverview {
+  const o: ActivityOverview = { total: posts.length + live, written: 0, media: 0, polls: live, live, forwards: 0 };
   for (const p of posts) {
     if (p.forwardedFrom) o.forwards += 1;
     else if (p.kind === 'poll') o.polls += 1;
@@ -202,7 +206,12 @@ export function buildDashboard(input: {
     medals: evaluateMedals({ posts, timeZone: tz, stars: input.stars, settings: input.medalSettings }),
     postMedals: postMedalRules(input.medalSettings),
     dayPosts,
-    overview: activityOverview(Object.values(dayPosts).flat()),
+    overview: activityOverview(
+      Object.values(dayPosts).flat(),
+      Object.entries(input.milestones ?? {})
+        .filter(([d]) => d >= grid.range.start && d <= grid.range.end && d <= today)
+        .reduce((n, [, list]) => n + list.filter((m) => m.kind === 'live').length, 0),
+    ),
     recentPosts: [...posts].sort((a, b) => b.publishedAt.localeCompare(a.publishedAt)).slice(0, input.recentLimit ?? 12),
     totals: {
       posts: posts.length,

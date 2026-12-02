@@ -3,12 +3,13 @@ import type { ActivityOverview as Overview } from '@emberly/core';
 /**
  * The mix of posts, drawn like GitHub's "Activity overview": four axes from
  * the centre with each share at its end, and a shape joining them. Written
- * posts on the left, media on top, polls on the right, forwards at the bottom.
+ * posts on the left, media on top, polls and live streams on the right,
+ * forwards at the bottom.
  */
 
 const AXES = [
   { key: 'media', label: 'Media', dx: 0, dy: -1 },
-  { key: 'polls', label: 'Polls', dx: 1, dy: 0 },
+  { key: 'polls', label: 'Polls & live', dx: 1, dy: 0 },
   { key: 'forwards', label: 'Forwarded', dx: 0, dy: 1 },
   { key: 'written', label: 'Written', dx: -1, dy: 0 },
 ] as const;
@@ -57,11 +58,17 @@ export function ActivityOverview({ overview }: { overview: Overview }) {
         })}
       </svg>
       <figcaption className="ov-legend">
-        {AXES.map((a) => (
-          <span key={a.key} className={a.key === 'forwards' ? 'is-fwd' : undefined}>
-            <b>{overview[a.key].toLocaleString('en-US')}</b> {a.label.toLowerCase()}
-          </span>
-        ))}
+        {AXES.map((a) =>
+          a.key === 'polls' ? (
+            <span key={a.key}>
+              <b>{(overview.polls - overview.live).toLocaleString('en-US')}</b> {overview.polls - overview.live === 1 ? 'poll' : 'polls'} · <b>{overview.live.toLocaleString('en-US')}</b> live
+            </span>
+          ) : (
+            <span key={a.key} className={a.key === 'forwards' ? 'is-fwd' : undefined}>
+              <b>{overview[a.key].toLocaleString('en-US')}</b> {a.label.toLowerCase()}
+            </span>
+          ),
+        )}
       </figcaption>
     </figure>
   );

@@ -26,7 +26,7 @@ describe('forwarded posts', () => {
     expect(posts[1]!.forwardedFrom!.appPath).toBe('/c/morningpages'); // tracked on Tally
     expect(posts[2]!.forwardedFrom!.appPath).toBeUndefined(); // not on Tally: the UI links to t.me
 
-    expect(activityOverview(posts)).toEqual({ total: 3, written: 1, media: 0, polls: 0, forwards: 2 });
+    expect(activityOverview(posts)).toEqual({ total: 3, written: 1, media: 0, polls: 0, live: 0, forwards: 2 });
   });
 
   it('counts each post once in the activity overview', () => {
@@ -39,6 +39,8 @@ describe('forwarded posts', () => {
         { kind: 'poll', forwardedFrom: null },
         { kind: 'photo', forwardedFrom: fwd }, // a forwarded photo counts as a forward only
       ]),
-    ).toEqual({ total: 5, written: 1, media: 2, polls: 1, forwards: 1 });
+    ).toEqual({ total: 5, written: 1, media: 2, polls: 1, live: 0, forwards: 1 });
+    // Live streams count with polls.
+    expect(activityOverview([{ kind: 'poll', forwardedFrom: null }], 4)).toEqual({ total: 5, written: 0, media: 0, polls: 5, live: 4, forwards: 0 });
   });
 });
