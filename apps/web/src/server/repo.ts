@@ -940,6 +940,25 @@ export function listPublicChannels(limit = 24): ChannelRecord[] {
   ).map(toChannel);
 }
 
+/**
+ * Channels this person starred, most recent first: those on public profiles,
+ * and their own. A channel whose owner went private or was suspended drops
+ * out (its page wouldn't open) and comes back if that changes.
+ */
+export function listStarredChannels(userId: string): ChannelRecord[] {
+  return (
+    getDb()
+      .prepare(
+        `SELECT c.* FROM channel_stars s
+         JOIN channels c ON c.id = s.channel_id
+         JOIN users u ON u.id = c.user_id
+         WHERE s.user_id = ? AND (u.id = ? OR (u.profile_public = 1 AND u.suspended_at IS NULL))
+         ORDER BY s.created_at DESC`,
+      )
+      .all(userId, userId) as Row[]
+  ).map(toChannel);
+}
+
 /** Which of `userIds` the viewer follows. */
 export function followedAmong(viewerId: string, userIds: string[]): Set<string> {
   if (userIds.length === 0) return new Set();

@@ -92,3 +92,29 @@ describe('Explore channels', () => {
     expect(list.find((c) => c.title === 'Quiet One')!.grid.totals.posts).toBe(1);
   });
 });
+
+describe('Starred channels', () => {
+  it('lists what you starred, newest first, leaving out channels you can no longer open', async () => {
+    const repo = await import('@/server/repo');
+    const { loadStarredChannels } = await import('@/server/profile');
+    const make = (email: string, name: string) => repo.createUser({ email, name, passwordHash: 'x', settings: repo.defaultSettings('UTC') })!;
+    const me = make('stars-me@example.com', 'Starrer');
+    const other = make('stars-other@example.com', 'Other');
+    const goesPrivate = make('stars-private@example.com', 'Private Later');
+    const ch = (userId: string, title: string, ext: string) => repo.upsertChannel({ platform: 'telegram', externalId: ext, title, handle: null, status: 'active', statusDetail: null, source: 'live', userId })!;
+    const mine = ch(me.id, 'My Own', '-1009001');
+    const theirs = ch(other.id, 'Theirs', '-1009002');
+    const hidden = ch(goesPrivate.id, 'Will Hide', '-1009003');
+    ch(other.id, 'Not Starred', '-1009004');
+    repo.starChannel(me.id, mine.id);
+    await new Promise((r) => setTimeout(r, 5));
+    repo.starChannel(me.id, hidden.id);
+    await new Promise((r) => setTimeout(r, 5));
+    repo.starChannel(me.id, theirs.id);
+    repo.updateProfile(goesPrivate.id, { name: 'Private Later', handle: goesPrivate.handle, bio: null, profilePublic: false, website: null, socials: [] });
+
+    const list = loadStarredChannels(me);
+    expect(list.map((c) => c.title)).toEqual(['Theirs', 'My Own']);
+    expect(list.every((c) => c.starredByViewer)).toBe(true);
+  });
+});

@@ -217,7 +217,15 @@ export interface ExploreChannel extends Omit<PublicChannel, 'contributor'> {
 
 /** Channels to discover on Explore, each with its activity grid (in its owner's time zone). */
 export function loadExploreChannels(viewer: repo.UserRecord | null, now = new Date()): ExploreChannel[] {
-  const channels = repo.listPublicChannels(24);
+  return channelCards(repo.listPublicChannels(24), viewer, now);
+}
+
+/** The channels this person starred that they can still open, most recently starred first. */
+export function loadStarredChannels(viewer: repo.UserRecord, now = new Date()): ExploreChannel[] {
+  return channelCards(repo.listStarredChannels(viewer.id), viewer, now);
+}
+
+function channelCards(channels: repo.ChannelRecord[], viewer: repo.UserRecord | null, now: Date): ExploreChannel[] {
   const ids = channels.map((c) => c.id);
   const stats = repo.channelPostStats(ids);
   const photos = channelPhotos(channels);

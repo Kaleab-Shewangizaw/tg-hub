@@ -5,7 +5,7 @@ import { currentUser, isAdmin } from '@/server/auth';
 import type { UserRecord } from '@/server/repo';
 import { Avatar } from './Avatar';
 import { HeaderSearch } from './ExploreSearch';
-import { IconLogout, IconShield, IconSliders, IconUser, Logo } from './icons';
+import { IconLogout, IconShield, IconSliders, IconStar, IconUser, Logo } from './icons';
 import { MenuDetails } from './MenuDetails';
 import { NavLinks } from './NavLinks';
 import { SiteFooter } from './SiteFooter';
@@ -104,6 +104,9 @@ function UserMenu({ user }: { user: UserRecord }) {
         </div>
         <Link href={`/u/${user.handle}`} className="menu-item">
           <IconUser size={16} /> Your profile
+        </Link>
+        <Link href="/app/stars" className="menu-item">
+          <IconStar size={16} /> Starred channels
         </Link>
         <Link href="/app/settings" className="menu-item">
           <IconSliders size={16} /> Settings
