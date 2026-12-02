@@ -3001,6 +3001,20 @@ a.pchannel-title:hover {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
+  min-width: 0;
+}
+.progress-actions .btn {
+  max-width: 100%;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  display: inline-block;
+  line-height: 30px;
+}
+.progress-actions .btn svg {
+  vertical-align: -2px;
+  margin-right: 4px;
 }
 
 
@@ -3023,9 +3037,14 @@ a.pchannel-title:hover {
 }
 .ov-side {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   align-content: start;
   gap: 22px;
   padding: 20px;
+  min-width: 0;
+}
+.ov-side > * {
+  min-width: 0;
 }
 .ov-body {
   display: grid;
@@ -3066,6 +3085,7 @@ a.pchannel-title:hover {
     position: sticky;
     top: 63px;
     height: calc(100dvh - 63px);
+    overflow-x: hidden;
     overflow-y: auto;
     scrollbar-width: thin;
     padding: 24px 20px 32px;
@@ -3207,38 +3227,6 @@ a.pchannel-title:hover {
   color: var(--accent-ink);
 }
 
-/* Phones and tablets: channels and stars sit on top as rows you swipe. */
-@media (max-width: 1023px) {
-  .ov-side {
-    gap: 12px;
-  }
-  .ov-side > section {
-    display: grid;
-    gap: 6px;
-  }
-  .ov-side-list {
-    display: flex;
-    gap: 8px;
-    overflow-x: auto;
-    scrollbar-width: none;
-    margin: 0 -20px;
-    padding: 0 20px 2px;
-  }
-  .ov-side-list::-webkit-scrollbar {
-    display: none;
-  }
-  .ov-side-list a {
-    margin: 0;
-    padding: 6px 12px 6px 6px;
-    border: 1px solid var(--line);
-    border-radius: 999px;
-    background: var(--surface);
-    white-space: nowrap;
-  }
-  .ov-side-list .ov-side-name {
-    max-width: 180px;
-  }
-}
 
 /* Right column: What's new. */
 .feed-list {
