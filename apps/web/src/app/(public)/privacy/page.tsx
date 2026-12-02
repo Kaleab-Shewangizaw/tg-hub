@@ -94,7 +94,7 @@ export default function PrivacyPage() {
                 is public. Posts from channels without a public @handle have no public Telegram link.
               </p>
               <p>
-                You can make your profile private in <Link href="/app/settings#profile">Settings</Link>. A private profile is visible only to you.
+                You can make your profile private in <Link href="/dashboard/settings#profile">Settings</Link>. A private profile is visible only to you.
               </p>
             </>
           ),

@@ -40,7 +40,7 @@ export function ProfileView({ p, signedIn }: { p: PublicProfile; signedIn: boole
         {p.bio ? <p className="profile-bio">{p.bio}</p> : null}
         <div className="profile-cta">
           {p.isOwner ? (
-            <Link href="/app/settings#profile" className="btn btn-ghost">
+            <Link href="/dashboard/settings#profile" className="btn btn-ghost">
               Edit profile
             </Link>
           ) : (
@@ -110,7 +110,7 @@ export function ProfileView({ p, signedIn }: { p: PublicProfile; signedIn: boole
         {p.isOwner && !p.isPublic ? (
           <p className="banner">
             <IconLock size={16} /> Your profile is private. Only you can see this page.
-            <Link href="/app/settings#profile">Change</Link>
+            <Link href="/dashboard/settings#profile">Change</Link>
           </p>
         ) : null}
 

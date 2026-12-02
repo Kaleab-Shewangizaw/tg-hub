@@ -80,7 +80,7 @@ const reminderToggle = (on: boolean): MessageButton => (on ? { text: '🔕 Turn 
 export function statusMessage(user: repo.UserRecord): BotMessage {
   const channels = repo.listChannels(user.id);
   if (channels.length === 0) {
-    return msg(['<b>No channel connected yet</b>', '', 'Add me to your channel as an admin (no permissions needed), then press Verify on the Channels page.' + linkLine('/app/channels')], linkRow('Open Channels', '/app/channels'));
+    return msg(['<b>No channel connected yet</b>', '', 'Add me to your channel as an admin (no permissions needed), then press Verify on the Channels page.' + linkLine('/dashboard/channels')], linkRow('Open Channels', '/dashboard/channels'));
   }
   const { dashboard: d } = loadDashboard(user);
   const week = d.grid.weeks.find((w) => w.some((c) => c.isToday));
@@ -95,9 +95,9 @@ export function statusMessage(user: repo.UserRecord): BotMessage {
       '',
       d.streaks.current > 0 ? `🔥 ${d.streaks.current}-${unit} streak · best ${d.streaks.best}` : `No streak running yet · best ${d.streaks.best}`,
       `🏅 ${plural(medals, 'medal')}`,
-      linkLine('/app') || null,
+      linkLine('/dashboard') || null,
     ],
-    [[{ text: '🔄 Refresh', data: CB.refresh }, ...(publicAppUrl() ? [{ text: '📊 Dashboard', url: url('/app') }] : [])], [reminderToggle(user.settings.reminders.enabled)]],
+    [[{ text: '🔄 Refresh', data: CB.refresh }, ...(publicAppUrl() ? [{ text: '📊 Dashboard', url: url('/dashboard') }] : [])], [reminderToggle(user.settings.reminders.enabled)]],
   );
 }
 
@@ -111,14 +111,14 @@ export function reminderMessage(user: repo.UserRecord, progress: GoalProgress, c
     ? `You’re ${plural(progress.remaining, 'post')} away from this week’s goal${where}, with ${progress.daysLeft === 1 ? 'today left' : `${progress.daysLeft} days left`}.`
     : `One post${where} keeps your rhythm going.`;
   return msg(
-    [title, body, '', weekRow(week), '', '<i>Rest day? That’s okay too.</i>', linkLine('/app') || null],
-    [[{ text: '📈 My status', data: CB.status }, ...(publicAppUrl() ? [{ text: '📊 Open Tally', url: url('/app') }] : [])], [reminderToggle(true)]],
+    [title, body, '', weekRow(week), '', '<i>Rest day? That’s okay too.</i>', linkLine('/dashboard') || null],
+    [[{ text: '📈 My status', data: CB.status }, ...(publicAppUrl() ? [{ text: '📊 Open Tally', url: url('/dashboard') }] : [])], [reminderToggle(true)]],
   );
 }
 
 export function medalMessage(m: MedalAward): BotMessage {
   const mark = m.mark.length <= 2 ? `${m.mark} ` : '';
-  return msg(['🏅 <b>New medal</b>', `${mark}${esc(m.name)}${m.tier > 1 ? ` ×${m.tier}` : ''}`, m.because ? `\n${esc(m.because)}` : null, linkLine('/app/medals') || null], linkRow('See your medals', '/app/medals'));
+  return msg(['🏅 <b>New medal</b>', `${mark}${esc(m.name)}${m.tier > 1 ? ` ×${m.tier}` : ''}`, m.because ? `\n${esc(m.because)}` : null, linkLine('/dashboard/medals') || null], linkRow('See your medals', '/dashboard/medals'));
 }
 
 export function linkedMessage(claimedChannels: number): BotMessage {
@@ -132,7 +132,7 @@ export function linkedMessage(claimedChannels: number): BotMessage {
       '',
       'Reminders, if you turn them on, will arrive in this chat.',
     ],
-    [[{ text: '📈 My status', data: CB.status }], ...linkRow('Open Channels', '/app/channels')],
+    [[{ text: '📈 My status', data: CB.status }], ...linkRow('Open Channels', '/dashboard/channels')],
   );
 }
 
@@ -142,12 +142,12 @@ export function linkRefusedMessage(reason: 'already-linked' | 'taken'): BotMessa
     reason === 'taken'
       ? ['<b>This Telegram account is already linked</b> to another Tally account.', '', 'Each Telegram account can be linked to one Tally account, and links can’t be moved. Sign in to that account instead: “Continue with Telegram” on the sign-in page.']
       : ['<b>That Tally account is already linked</b> to a different Telegram account.', '', 'Each Tally account keeps the Telegram account it was first linked to.'],
-    linkRow('Open Tally', '/app'),
+    linkRow('Open Tally', '/dashboard'),
   );
 }
 
 export function linkExpiredMessage(): BotMessage {
-  return msg(['<b>That link has expired</b> or was already used.', '', 'Open Channels in Tally and press “Link Telegram” to get a fresh one.' + linkLine('/app/channels')], linkRow('Open Channels', '/app/channels'));
+  return msg(['<b>That link has expired</b> or was already used.', '', 'Open Channels in Tally and press “Link Telegram” to get a fresh one.' + linkLine('/dashboard/channels')], linkRow('Open Channels', '/dashboard/channels'));
 }
 
 function linkSteps(): string[] {
@@ -170,9 +170,9 @@ function helpMessage(user: repo.UserRecord | null): BotMessage {
       '• Tell you when you earn a medal',
       '',
       '/status · your goal, streak and posts this week',
-      user ? linkLine('/app/settings') || null : linkLine('/app/channels') || null,
+      user ? linkLine('/dashboard/settings') || null : linkLine('/dashboard/channels') || null,
     ],
-    user ? [[{ text: '📈 My status', data: CB.status }, ...(publicAppUrl() ? [{ text: '⚙️ Settings', url: url('/app/settings') }] : [])], [reminderToggle(user.settings.reminders.enabled)]] : linkRow('Open Tally', '/app/channels'),
+    user ? [[{ text: '📈 My status', data: CB.status }, ...(publicAppUrl() ? [{ text: '⚙️ Settings', url: url('/dashboard/settings') }] : [])], [reminderToggle(user.settings.reminders.enabled)]] : linkRow('Open Tally', '/dashboard/channels'),
   );
 }
 
@@ -190,7 +190,7 @@ export function botReply(update: TgUpdate): ({ chatId: number } & BotMessage) | 
   const first = esc(m.from.first_name);
 
   if (command === '/status') {
-    if (!user) return reply(msg([`Hi ${first}, this Telegram account isn’t linked to Tally yet.`, '', ...linkSteps()], linkRow('Open Tally', '/app/channels')));
+    if (!user) return reply(msg([`Hi ${first}, this Telegram account isn’t linked to Tally yet.`, '', ...linkSteps()], linkRow('Open Tally', '/dashboard/channels')));
     return reply(statusMessage(user));
   }
   if (command === '/start') {
@@ -198,7 +198,7 @@ export function botReply(update: TgUpdate): ({ chatId: number } & BotMessage) | 
       const s = statusMessage(user);
       return reply({ ...s, text: `Welcome back, ${esc(user.name.split(' ')[0] ?? user.name)} 👋\n\n${s.text}` });
     }
-    return reply(msg([`Hi ${first} 👋 I’m the Tally bot.`, '', ...linkSteps()], linkRow('Open Tally', '/app/channels')));
+    return reply(msg([`Hi ${first} 👋 I’m the Tally bot.`, '', ...linkSteps()], linkRow('Open Tally', '/dashboard/channels')));
   }
   return reply(helpMessage(user));
 }

@@ -14,7 +14,7 @@ export async function GET() {
   if (r.status === 'signed-in') {
     await startWebSession(r.userId);
     jar.delete(LOGIN_COOKIE);
-    return Response.json({ status: 'signed-in', next: r.createdAccount ? '/app/channels' : '/app' }, { headers: { 'cache-control': 'no-store' } });
+    return Response.json({ status: 'signed-in', next: r.createdAccount ? '/dashboard/channels' : '/dashboard' }, { headers: { 'cache-control': 'no-store' } });
   }
   if (r.status === 'expired' || r.status === 'cancelled') jar.delete(LOGIN_COOKIE);
   return Response.json({ status: r.status }, { headers: { 'cache-control': 'no-store' } });

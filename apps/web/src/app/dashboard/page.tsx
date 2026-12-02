@@ -18,7 +18,7 @@ import * as repo from '@/server/repo';
 
 export const metadata: Metadata = { title: 'Overview' };
 
-export default function OverviewPage({ searchParams }: PageProps<'/app'>) {
+export default function OverviewPage({ searchParams }: PageProps<'/dashboard'>) {
   return (
     <Suspense fallback={<DashboardSkeleton />}>
       <Overview searchParams={searchParams} />
@@ -68,12 +68,12 @@ async function Overview({ searchParams }: { searchParams: Promise<Record<string,
     channels.length + helping.length > 1 ? (
       <nav className="dash-views" aria-label="Dashboards">
         {channels.length > 0 ? (
-          <Link href="/app" className="dash-view" aria-current={!helpView ? 'page' : undefined}>
+          <Link href="/dashboard" className="dash-view" aria-current={!helpView ? 'page' : undefined}>
             Your channels
           </Link>
         ) : null}
         {helping.map((h) => (
-          <Link key={h.channel.id} href={`/app?view=${h.channel.id}`} className="dash-view" aria-current={helpView?.channel.id === h.channel.id ? 'page' : undefined}>
+          <Link key={h.channel.id} href={`/dashboard?view=${h.channel.id}`} className="dash-view" aria-current={helpView?.channel.id === h.channel.id ? 'page' : undefined}>
             {h.channel.title}
             <span className="dash-view-tag">Contributor</span>
           </Link>
@@ -90,7 +90,7 @@ async function Overview({ searchParams }: { searchParams: Promise<Record<string,
             <span>
               You’re seeing <b>{helpView.channel.title}</b>, a channel you help run.
             </span>
-            <Link href="/app/channels">Add your own channel →</Link>
+            <Link href="/dashboard/channels">Add your own channel →</Link>
           </p>
         ) : null}
         <div className="page-head rise">
@@ -118,7 +118,7 @@ async function Overview({ searchParams }: { searchParams: Promise<Record<string,
           </div>
         </div>
         {tabs}
-        <DashboardView model={d} capabilities={helpView.payload.capabilities} basePath={`/app?view=${helpView.channel.id}`} />
+        <DashboardView model={d} capabilities={helpView.payload.capabilities} basePath={`/dashboard?view=${helpView.channel.id}`} />
       </>,
     );
   }
@@ -132,7 +132,7 @@ async function Overview({ searchParams }: { searchParams: Promise<Record<string,
         <h1>Welcome, {first}</h1>
         <p className="muted">Connect your Telegram channel and Tally will start mapping your posts. It takes about two minutes.</p>
         <div className="onboard-ctas">
-          <Link href="/app/channels" className="btn btn-accent btn-lg">
+          <Link href="/dashboard/channels" className="btn btn-accent btn-lg">
             Connect a channel <IconArrow size={16} />
           </Link>
           <Link href="/demo" className="btn btn-ghost btn-lg">
@@ -156,7 +156,7 @@ async function Overview({ searchParams }: { searchParams: Promise<Record<string,
         </div>
         <div className="page-head-meta">
           {data.mode === 'development' ? (
-            <Link href="/app/channels" className="chip chip-outline" title="No bot token configured. Data comes from the simulator.">
+            <Link href="/dashboard/channels" className="chip chip-outline" title="No bot token configured. Data comes from the simulator.">
               Simulated
             </Link>
           ) : null}
@@ -164,11 +164,11 @@ async function Overview({ searchParams }: { searchParams: Promise<Record<string,
             View public profile
           </Link>
           {channels.length === 1 && channels[0]!.status !== 'active' ? (
-            <Link href="/app/channels">
+            <Link href="/dashboard/channels">
               <ChannelStatusChip status={channels[0]!.status} />
             </Link>
           ) : null}
-          <Link href="/app/settings" className="chip" title="Change your goal">
+          <Link href="/dashboard/settings" className="chip" title="Change your goal">
             {dashboard.goalLabel}
           </Link>
         </div>
@@ -177,12 +177,12 @@ async function Overview({ searchParams }: { searchParams: Promise<Record<string,
       {attention ? (
         <p className="banner banner-amber" role="status">
           <IconInfo size={16} /> {attention.title} needs a quick look before it can track posts.
-          <Link href="/app/channels">Check setup</Link>
+          <Link href="/dashboard/channels">Check setup</Link>
         </p>
       ) : null}
 
       {tabs}
-      <DashboardView model={dashboard} capabilities={data.capabilities} basePath="/app" />
+      <DashboardView model={dashboard} capabilities={data.capabilities} basePath="/dashboard" />
     </>,
   );
 }

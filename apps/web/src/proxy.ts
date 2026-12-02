@@ -7,17 +7,17 @@ const SESSION_COOKIE = 'emberly_session';
  * next to the data (requireUser).
  *
  *  - Signed-in visitors skip the landing page and go to their dashboard. (A
- *    cookie whose session has ended lands on /sign-in via /app, never in a
+ *    cookie whose session has ended lands on /sign-in via /dashboard, never in a
  *    loop, since /sign-in isn't redirected here.)
- *  - Visitors without a session cookie are bounced from /app and /admin.
+ *  - Visitors without a session cookie are bounced from /dashboard and /admin.
  */
 export function proxy(request: NextRequest) {
   const signedIn = request.cookies.has(SESSION_COOKIE);
   if (request.nextUrl.pathname === '/') {
-    return signedIn ? NextResponse.redirect(new URL('/app', request.url)) : NextResponse.next();
+    return signedIn ? NextResponse.redirect(new URL('/dashboard', request.url)) : NextResponse.next();
   }
   if (!signedIn) return NextResponse.redirect(new URL('/sign-in', request.url));
   return NextResponse.next();
 }
 
-export const config = { matcher: ['/', '/app', '/app/:path*', '/admin', '/admin/:path*'] };
+export const config = { matcher: ['/', '/dashboard', '/dashboard/:path*', '/admin', '/admin/:path*'] };

@@ -21,7 +21,7 @@ async function Cta({ accent }: { accent: boolean }) {
   if (user) {
     return (
       <>
-        <Link href="/app" className={`btn btn-sm${accent ? ' btn-accent' : ''}`}>
+        <Link href="/dashboard" className={`btn btn-sm${accent ? ' btn-accent' : ''}`}>
           Open dashboard
         </Link>
         <Link href={`/u/${user.handle}`} className="session-cta-avatar" aria-label={`Your profile (${user.name})`} title={user.name}>

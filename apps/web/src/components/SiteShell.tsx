@@ -76,7 +76,7 @@ async function HeaderSession() {
   }
   return (
     <>
-      <Brand href="/app" />
+      <Brand href="/dashboard" />
       <NavLinks variant="top" />
       <div className="topbar-right">
         <HeaderSearch />
@@ -105,10 +105,10 @@ function UserMenu({ user }: { user: UserRecord }) {
         <Link href={`/u/${user.handle}`} className="menu-item">
           <IconUser size={16} /> Your profile
         </Link>
-        <Link href="/app/stars" className="menu-item">
+        <Link href="/dashboard/stars" className="menu-item">
           <IconStar size={16} /> Starred channels
         </Link>
-        <Link href="/app/settings" className="menu-item">
+        <Link href="/dashboard/settings" className="menu-item">
           <IconSliders size={16} /> Settings
         </Link>
         {isAdmin(user) ? (

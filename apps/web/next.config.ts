@@ -19,6 +19,14 @@ const securityHeaders = [
 ];
 
 const nextConfig: NextConfig = {
+  // The signed-in area moved from /app to /dashboard; old links and bookmarks
+  // (and links in bot messages already sent) keep working.
+  async redirects() {
+    return [
+      { source: '/app', destination: '/dashboard', permanent: true },
+      { source: '/app/:path*', destination: '/dashboard/:path*', permanent: true },
+    ];
+  },
   async headers() {
     return [
       { source: '/:path*', headers: securityHeaders },

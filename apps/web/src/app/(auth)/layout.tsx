@@ -15,6 +15,6 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
 
 /** Someone with a valid session doesn't need the sign-in or sign-up form. */
 async function AlreadySignedIn() {
-  if (await currentUser()) redirect('/app');
+  if (await currentUser()) redirect('/dashboard');
   return null;
 }

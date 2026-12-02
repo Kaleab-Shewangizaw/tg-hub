@@ -38,7 +38,7 @@ export function TelegramSignIn({ timeZone, label = 'Continue with Telegram' }: {
         if (stop) return;
         if (r.status === 'signed-in') {
           setPhase({ k: 'done' });
-          window.location.assign(r.next ?? '/app');
+          window.location.assign(r.next ?? '/dashboard');
           return;
         }
         if (r.status === 'expired') return setPhase({ k: 'error', message: 'That sign-in link expired. Try again.' });

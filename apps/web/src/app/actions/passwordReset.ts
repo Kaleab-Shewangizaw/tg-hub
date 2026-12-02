@@ -34,5 +34,5 @@ export async function passwordResetAction(prev: ResetFormState, fd: FormData): P
   const r = await resetPassword({ identifier: prev.identifier, code: str(fd, 'code'), password: str(fd, 'password') }, ip);
   if (!r.ok) return { ...prev, error: r.error, field: r.field, notice: undefined };
   await startWebSession(r.userId);
-  redirect('/app');
+  redirect('/dashboard');
 }

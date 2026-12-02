@@ -42,7 +42,7 @@ async function Settings() {
 
       {mode === 'live' && !user.telegramUserId && user.settings.reminders.enabled ? (
         <p className="banner banner-amber narrow">
-          Reminders need a linked Telegram account. <Link href="/app/channels">Link Telegram</Link>
+          Reminders need a linked Telegram account. <Link href="/dashboard/channels">Link Telegram</Link>
         </p>
       ) : null}
 
@@ -106,7 +106,7 @@ async function Settings() {
         </div>
         {!user.telegramUserId ? (
           <p className="small faint">
-            Messages need a linked Telegram account. <Link href="/app/channels">Link Telegram</Link>
+            Messages need a linked Telegram account. <Link href="/dashboard/channels">Link Telegram</Link>
           </p>
         ) : null}
       </section>
@@ -117,7 +117,7 @@ async function Settings() {
         </h2>
         <ul className="set-links">
           <li>
-            <Link href="/app/medals">
+            <Link href="/dashboard/medals">
               <span>
                 <strong>Medals</strong>
                 <span className="small muted">The medals your posts have earned, and what’s next.</span>

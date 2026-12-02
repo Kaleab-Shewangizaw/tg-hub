@@ -17,13 +17,13 @@ export function OverviewSidebar({ channels, starred, starCount }: { channels: Si
       <section>
         <div className="ov-side-head">
           <h2>Your channels</h2>
-          <Link href="/app/channels" className="btn btn-sm btn-ghost">
+          <Link href="/dashboard/channels" className="btn btn-sm btn-ghost">
             Manage
           </Link>
         </div>
         {channels.length === 0 ? (
           <p className="small muted">
-            None yet. <Link href="/app/channels">Connect a channel</Link>
+            None yet. <Link href="/dashboard/channels">Connect a channel</Link>
           </p>
         ) : (
           <ul className="ov-side-list">
@@ -43,7 +43,7 @@ export function OverviewSidebar({ channels, starred, starCount }: { channels: Si
         <div className="ov-side-head">
           <h2>Starred</h2>
           {starCount > 0 ? (
-            <Link href="/app/stars" className="btn btn-sm btn-ghost">
+            <Link href="/dashboard/stars" className="btn btn-sm btn-ghost">
               All {starCount}
             </Link>
           ) : null}

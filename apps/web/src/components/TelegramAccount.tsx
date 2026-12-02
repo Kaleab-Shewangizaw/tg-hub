@@ -35,7 +35,7 @@ export function TelegramAccount({ name, username, linked }: { name: string | nul
               </span>
             </div>
           ) : (
-            <Link href="/app/channels" className="btn btn-sm btn-accent">
+            <Link href="/dashboard/channels" className="btn btn-sm btn-accent">
               <IconTelegram size={15} /> Link Telegram
             </Link>
           )}

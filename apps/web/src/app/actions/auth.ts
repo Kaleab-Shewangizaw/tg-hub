@@ -14,14 +14,14 @@ export async function signUpAction(_prev: AuthFormState, fd: FormData): Promise<
   const result = await signUp({ name: field(fd, 'name'), email: field(fd, 'email'), password: field(fd, 'password'), timeZone: field(fd, 'timeZone') }, clientIp(await headers()));
   if (!result.ok) return { error: result.error, fieldErrors: result.fieldErrors, values: { name: field(fd, 'name'), email: field(fd, 'email') } };
   await startWebSession(result.user.id);
-  redirect('/app/channels');
+  redirect('/dashboard/channels');
 }
 
 export async function signInAction(_prev: AuthFormState, fd: FormData): Promise<AuthFormState> {
   const result = await signIn({ login: field(fd, 'login'), password: field(fd, 'password') }, clientIp(await headers()));
   if (!result.ok) return { error: result.error, fieldErrors: result.fieldErrors, values: { login: field(fd, 'login') } };
   await startWebSession(result.user.id);
-  redirect('/app');
+  redirect('/dashboard');
 }
 
 export async function signOutAction() {

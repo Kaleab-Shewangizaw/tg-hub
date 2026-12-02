@@ -30,7 +30,7 @@ async function AdminGate({ children }: { children: React.ReactNode }) {
           </Link>
           <AdminNav />
           <div className="topbar-right">
-            <Link href="/app" className="btn btn-ghost btn-sm">
+            <Link href="/dashboard" className="btn btn-ghost btn-sm">
               Back to app
             </Link>
             <ThemeToggle />
