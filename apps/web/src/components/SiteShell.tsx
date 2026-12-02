@@ -4,6 +4,7 @@ import { signOutAction } from '@/app/actions/auth';
 import { currentUser, isAdmin } from '@/server/auth';
 import type { UserRecord } from '@/server/repo';
 import { Avatar } from './Avatar';
+import { HeaderSearch } from './ExploreSearch';
 import { IconLogout, IconShield, IconSliders, IconUser, Logo } from './icons';
 import { MenuDetails } from './MenuDetails';
 import { NavLinks } from './NavLinks';
@@ -62,7 +63,7 @@ async function HeaderSession() {
       <>
         <Brand href="/" />
         <div className="topbar-right">
-          <ThemeToggle />
+          <HeaderSearch />
           <Link href="/sign-in" className="btn btn-ghost btn-sm">
             Sign in
           </Link>
@@ -78,7 +79,7 @@ async function HeaderSession() {
       <Brand href="/app" />
       <NavLinks variant="top" />
       <div className="topbar-right">
-        <ThemeToggle />
+        <HeaderSearch />
         <UserMenu user={user} />
       </div>
     </>
@@ -112,6 +113,7 @@ function UserMenu({ user }: { user: UserRecord }) {
             <IconShield size={16} /> Admin
           </Link>
         ) : null}
+        <ThemeToggle variant="menu" />
         <form action={signOutAction}>
           <button type="submit" className="menu-item">
             <IconLogout size={16} /> Sign out

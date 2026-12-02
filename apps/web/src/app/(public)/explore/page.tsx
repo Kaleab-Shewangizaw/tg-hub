@@ -35,7 +35,7 @@ async function Explore({ searchParams }: { searchParams: PageProps<'/explore'>['
   const q = typeof sp.q === 'string' ? sp.q.slice(0, 60) : '';
   return (
     <div className="stack">
-      <ExploreSearch initial={q} />
+      <ExploreSearch />
       {q.trim() ? <Results q={q.trim()} /> : <Creators />}
     </div>
   );

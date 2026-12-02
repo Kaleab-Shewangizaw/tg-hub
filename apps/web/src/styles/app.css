@@ -22,6 +22,9 @@
 }
 .topbar-right {
   margin-left: auto;
+  flex: 1;
+  min-width: 0;
+  justify-content: flex-end;
   display: flex;
   align-items: center;
   gap: 6px;
@@ -2811,16 +2814,51 @@ a.pchannel-title:hover {
 
 .xsearch {
   position: relative;
-  max-width: 560px;
 }
-.xsearch .input {
+.xsearch-page .input {
   height: 44px;
   padding-left: 40px;
   font-size: 15px;
 }
+.xsearch-page .xsearch-icon {
+  left: 14px;
+}
+/* In the header: a box on wide screens, an icon (to Explore) on narrow ones,
+   where Explore shows its own box instead. */
+.xsearch-header {
+  flex: 0 1 260px;
+  min-width: 0;
+}
+.xsearch-header .input {
+  height: 34px;
+  padding-left: 33px;
+  font-size: 13.5px;
+  background: var(--surface-2);
+  border-color: transparent;
+}
+.xsearch-header .input:focus-visible {
+  background: var(--surface);
+  border-color: var(--ink-3);
+}
+.xsearch-header-icon {
+  display: none;
+}
+@media (max-width: 640px) {
+  .xsearch-header {
+    display: none;
+  }
+  .xsearch-header-icon {
+    display: inline-grid;
+  }
+}
+@media (min-width: 641px) {
+  .xsearch-page {
+    display: none;
+  }
+}
 .xsearch-icon {
   position: absolute;
-  left: 13px;
+  left: 11px;
   top: 50%;
   transform: translateY(-50%);
   color: var(--ink-3);
