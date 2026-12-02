@@ -1722,62 +1722,36 @@ details > summary::-webkit-details-marker {
   pointer-events: none;
 }
 
-/* A day's milestones, each with its own little picture. */
+/* A day's milestones: a full-width card with a drawn scene (a rocket for
+   joining, a link for connecting, a broadcast tower for creating). */
 .ms-list {
   list-style: none;
-  margin: 0 0 10px;
+  margin: 0 0 12px;
   padding: 0;
   display: grid;
-  gap: 8px;
+  gap: 12px;
 }
 .ms {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  padding: 12px 14px;
-  border-radius: var(--radius-sm);
+  display: grid;
+  overflow: hidden;
+  border-radius: var(--radius);
   border: 1px solid var(--line);
   background: var(--surface-2);
 }
-.ms-figure {
-  flex: none;
-  display: grid;
-  place-items: center;
-  width: 48px;
-  height: 48px;
-  border-radius: 50%;
-}
-.ms-figure svg {
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 2;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-.ms-figure .ms-fill {
-  fill: currentColor;
-  fill-opacity: 0.35;
-}
-.ms-figure.is-joined {
-  background: var(--accent-soft);
-  color: var(--accent-ink);
-}
-.ms-figure.is-connected {
-  background: var(--mint-soft);
-  color: var(--mint);
-}
-.ms-figure.is-created {
-  background: var(--amber-soft);
-  color: var(--amber);
+.ms-art {
+  display: block;
+  width: 100%;
+  height: clamp(120px, 22vw, 180px);
 }
 .ms-text {
   display: grid;
-  gap: 2px;
+  gap: 3px;
   min-width: 0;
+  padding: 14px 18px 16px;
 }
 .ms-text b {
-  font-size: 14px;
-  font-weight: 600;
+  font-size: 15.5px;
+  font-weight: 650;
   color: var(--ink);
 }
 .ms-text b a {
@@ -1785,6 +1759,185 @@ details > summary::-webkit-details-marker {
   text-decoration: underline;
   text-decoration-color: var(--line-2);
   text-underline-offset: 3px;
+}
+
+/* Scene colours, per kind and theme. */
+.ms.is-joined {
+  --ms-sky-a: #0b1730;
+  --ms-sky-b: #1b2f5c;
+  --ms-1: #6aa6ff;
+  --ms-2: #e5484d;
+  --ms-3: #f2f4f8;
+}
+.ms.is-connected {
+  --ms-sky-a: #0c1f17;
+  --ms-sky-b: #12392a;
+  --ms-1: #2aabee;
+  --ms-2: #3b82f6;
+  --ms-3: #4ade80;
+}
+.ms.is-created {
+  --ms-sky-a: #1f1406;
+  --ms-sky-b: #4a2a0c;
+  --ms-1: #fbbf24;
+  --ms-2: #f97316;
+  --ms-3: #fde68a;
+}
+:root[data-theme='light'] .ms.is-joined {
+  --ms-sky-a: #dbe8ff;
+  --ms-sky-b: #f3f7ff;
+  --ms-3: #ffffff;
+}
+:root[data-theme='light'] .ms.is-connected {
+  --ms-sky-a: #d6f5e3;
+  --ms-sky-b: #f1fbf5;
+}
+:root[data-theme='light'] .ms.is-created {
+  --ms-sky-a: #ffe3b8;
+  --ms-sky-b: #fff6e6;
+}
+/* The sky is the picture's background gradient; its rect only sets the size. */
+.ms-sky {
+  fill: none;
+}
+.ms-art {
+  background: linear-gradient(180deg, var(--ms-sky-a), var(--ms-sky-b));
+}
+.ms-stars circle {
+  fill: var(--ms-3);
+  opacity: 0.7;
+}
+:root[data-theme='light'] .ms-stars circle {
+  fill: var(--ms-1);
+  opacity: 0.35;
+}
+.ms-twinkle {
+  fill: var(--ms-1);
+  opacity: 0.8;
+}
+.ms-c1 {
+  fill: var(--ms-1);
+}
+.ms-c2 {
+  fill: var(--ms-2);
+}
+.ms-lit {
+  fill: var(--ms-3);
+}
+
+/* Rocket. */
+.ms-body {
+  fill: var(--ms-3);
+}
+.ms-window-rim {
+  fill: var(--ms-1);
+}
+.ms-window {
+  fill: #0b1730;
+}
+.ms-glint {
+  fill: none;
+  stroke: #fff;
+  stroke-width: 1.2;
+  stroke-linecap: round;
+  opacity: 0.8;
+}
+.ms-flame-outer {
+  fill: #f97316;
+}
+.ms-flame-inner {
+  fill: #fde68a;
+}
+.ms-smoke circle {
+  fill: var(--ms-3);
+  opacity: 0.22;
+}
+:root[data-theme='light'] .ms-smoke circle {
+  fill: #9aa8c2;
+  opacity: 0.35;
+}
+.ms-trail {
+  fill: none;
+  stroke: var(--ms-3);
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-dasharray: 2 7;
+  opacity: 0.45;
+}
+:root[data-theme='light'] .ms-trail {
+  stroke: #9aa8c2;
+}
+
+/* Link. */
+.ms-ring {
+  fill: none;
+  stroke: var(--ms-3);
+  stroke-width: 2;
+  opacity: 0.35;
+}
+.ms-plane {
+  fill: #fff;
+}
+.ms-plane-fold {
+  fill: none;
+  stroke: var(--ms-1);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+}
+.ms-beam {
+  fill: none;
+  stroke: var(--ms-3);
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-dasharray: 6 7;
+}
+.ms-beam-glow {
+  fill: none;
+  stroke: var(--ms-3);
+  stroke-width: 10;
+  stroke-linecap: round;
+  opacity: 0.15;
+}
+.ms-spark {
+  fill: var(--ms-3);
+}
+.ms-spark-glow {
+  fill: var(--ms-3);
+  opacity: 0.2;
+}
+.is-connected .ms-lit {
+  fill: #fff;
+}
+
+/* Tower. */
+.ms-sun {
+  fill: var(--ms-1);
+  opacity: 0.55;
+}
+.ms-hill {
+  fill: var(--ms-2);
+  opacity: 0.45;
+}
+.ms-tower path {
+  fill: none;
+  stroke: var(--ms-3);
+  stroke-width: 3;
+  stroke-linecap: round;
+}
+:root[data-theme='light'] .ms-tower path {
+  stroke: #7c4a12;
+}
+.ms-waves path {
+  fill: none;
+  stroke: var(--ms-1);
+  stroke-width: 2.5;
+  stroke-linecap: round;
+}
+.ms-waves path:nth-child(n + 3) {
+  opacity: 0.6;
+}
+.ms-waves path:nth-child(n + 5) {
+  opacity: 0.3;
 }
 
 /* A day's posts, one line per channel. */

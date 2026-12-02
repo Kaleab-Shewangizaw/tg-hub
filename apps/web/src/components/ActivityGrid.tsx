@@ -6,6 +6,7 @@ import { formatLongDate, WEEKDAY_SHORT, type ActivityGrid as Grid, type Activity
 import { ActivityOverview } from './ActivityOverview';
 import { ChannelAvatar } from './ChannelAvatar';
 import { channelPath } from './channelPath';
+import { MilestoneArt } from './MilestoneArt';
 
 /**
  * Activity grid. Rows are weekdays, columns are weeks (newest right).
@@ -231,40 +232,6 @@ const MILESTONE_TEXT: Record<DayMilestone['kind'], string> = {
   created: 'The channel’s very first day on Telegram.',
 };
 
-/** A small picture for each kind of milestone. */
-function MilestoneFigure({ kind }: { kind: DayMilestone['kind'] }) {
-  return (
-    <span className={`ms-figure is-${kind}`} aria-hidden>
-      <svg viewBox="0 0 40 40" width="40" height="40">
-        {kind === 'joined' ? (
-          // A flag planted on a hill.
-          <>
-            <path d="M6 31c5-5 9-6 14-6s9 1 14 6" />
-            <path d="M18 25V9" />
-            <path d="M18 9h10l-3 4 3 4H18" className="ms-fill" />
-          </>
-        ) : kind === 'connected' ? (
-          // Two links joining.
-          <>
-            <path d="M17 23l6-6" />
-            <path d="M15 19l-3 3a4.2 4.2 0 0 0 6 6l3-3" />
-            <path d="M25 21l3-3a4.2 4.2 0 0 0-6-6l-3 3" />
-            <circle cx="30" cy="10" r="2" className="ms-fill" />
-          </>
-        ) : (
-          // A seedling: the channel's first day.
-          <>
-            <path d="M20 32V19" />
-            <path d="M20 21c0-5-4-8-9-8 0 5 4 8 9 8Z" className="ms-fill" />
-            <path d="M20 18c0-4 3-7 8-7 0 4-3 7-8 7Z" className="ms-fill" />
-            <path d="M12 32h16" />
-          </>
-        )}
-      </svg>
-    </span>
-  );
-}
-
 function DayDetail({ cell, posts, milestones, channel }: { cell: GridCell; posts: DayPost[]; milestones: DayMilestone[]; channel: (id: string | null) => GridChannel | null }) {
   const title = dayName(cell.date, { weekday: 'long', month: 'long', day: 'numeric' });
   const empty =
@@ -302,7 +269,7 @@ function DayDetail({ cell, posts, milestones, channel }: { cell: GridCell; posts
             const c = channel(m.channelId);
             return (
               <li key={`${m.kind}:${m.channelId ?? ''}:${i}`} className={`ms is-${m.kind}`}>
-                <MilestoneFigure kind={m.kind} />
+                <MilestoneArt kind={m.kind} />
                 <span className="ms-text">
                   <b>
                     {m.kind === 'joined' ? (

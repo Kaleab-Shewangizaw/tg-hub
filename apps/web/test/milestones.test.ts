@@ -37,7 +37,7 @@ describe('grid milestones', () => {
     expect(html).toContain('2 posts');
     expect(html).toContain('href="/c/fieldnotes"');
     expect(html).toContain('Connected');
-    expect(html).toContain('ms-figure is-connected');
+    expect(html).toContain('ms-art is-connected');
     expect(html).toContain('data-milestone');
     expect(html).not.toContain('day-post"');
   });
