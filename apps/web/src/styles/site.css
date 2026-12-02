@@ -23,16 +23,21 @@
   outline: none;
   box-shadow: var(--ring);
 }
-/* The creator's name in running text (privacy, terms), linking to their site. */
-.creator-link {
-  color: inherit;
+/* The creator's name in running text: plain, optionally with the Kal_X mark. */
+.creator-name {
+  font-weight: 600;
+  color: var(--ink);
+  white-space: nowrap;
+}
+.creator-name.has-mark .kal-mark {
+  margin-right: 4px;
+  vertical-align: -3px;
+}
+/* "contact … here" */
+.contact-link {
   font-weight: 600;
   text-decoration: underline;
-  text-decoration-color: var(--line-2);
   text-underline-offset: 3px;
-}
-.creator-link:hover {
-  text-decoration-color: currentColor;
 }
 .kal-mark {
   flex: none;
@@ -478,18 +483,6 @@
   border-top: 1px solid var(--line);
 }
 
-.set-credit {
-  margin: 18px 0 0;
-}
-.legal-credit {
-  display: flex;
-  padding-top: 20px;
-  border-top: 1px solid var(--line);
-}
-.legal-credit + .legal-foot {
-  padding-top: 0;
-  border-top: 0;
-}
 
 /* ─── Channels you help run (contributor channels) ───────────────────────── */
 

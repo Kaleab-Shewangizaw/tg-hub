@@ -3,7 +3,7 @@
 import { refresh, updateTag } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { isAdmin, requireAdmin } from '@/server/auth';
-import { CREATOR_TAG, CREATOR_URL_KEY, DEFAULT_CREATOR_URL, parseCreatorUrl } from '@/server/creator';
+import { CREATOR_LINK_KEYS, CREATOR_TAG, DEFAULT_CREATOR_URL, parseCreatorUrl, type CreatorLink } from '@/server/creator';
 import { validateHandle } from '@/server/handles';
 import { saveAvatar, saveProfile, type AvatarFormState, type ProfileFormState } from '@/server/profileEdit';
 import * as repo from '@/server/repo';
@@ -149,22 +149,29 @@ export async function tallyAvatarAction(_prev: AvatarFormState, fd: FormData): P
 
 export type CreatorLinkState = { ok: boolean; message: string | null; error: string | null };
 
-/** Admin → Overview: where "Built by Kaleab [Kal_X]" links to. `intent=reset` restores the default. */
+const LINK_NAMES: Record<CreatorLink, string> = { builtBy: 'Built by link', contact: 'Contact link' };
+
+/**
+ * Admin → Overview: the "Built by" link (landing page) or the contact link
+ * (the legal pages' "here"); `which` says which. `intent=reset` restores the default.
+ */
 export async function saveCreatorLinkAction(_prev: CreatorLinkState, fd: FormData): Promise<CreatorLinkState> {
   const admin = await requireAdmin();
-  const before = repo.getAppSetting(CREATOR_URL_KEY) || DEFAULT_CREATOR_URL;
+  const which: CreatorLink = field(fd, 'which') === 'contact' ? 'contact' : 'builtBy';
+  const key = CREATOR_LINK_KEYS[which];
+  const before = repo.getAppSetting(key) || DEFAULT_CREATOR_URL;
   let next: string;
   if (field(fd, 'intent') === 'reset') {
-    repo.setAppSetting(CREATOR_URL_KEY, null);
+    repo.setAppSetting(key, null);
     next = DEFAULT_CREATOR_URL;
   } else {
     const url = parseCreatorUrl(field(fd, 'url'));
     if (!url) return { ok: false, message: null, error: 'Enter a full web address, starting with https://' };
-    repo.setAppSetting(CREATOR_URL_KEY, url);
+    repo.setAppSetting(key, url);
     next = url;
   }
   updateTag(CREATOR_TAG);
-  if (next !== before) log(admin, 'Changed creator link', null, `${before} → ${next}`);
+  if (next !== before) log(admin, `Changed ${LINK_NAMES[which].toLowerCase()}`, null, `${before} → ${next}`);
   refresh();
-  return { ok: true, message: 'Saved. Every page links there now.', error: null };
+  return { ok: true, message: 'Saved.', error: null };
 }

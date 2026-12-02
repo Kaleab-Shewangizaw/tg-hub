@@ -1,9 +1,10 @@
-import { CREATOR_NAME, creatorUrl } from '@/server/creator';
+import { CREATOR_NAME, contactUrl, creatorUrl } from '@/server/creator';
 
 /**
  * Credit to the person who built Tally: the Kal_X mark (three blades, one in
- * ember) and a link to their site, which admins set in Admin → Overview.
- * Shown on the landing page, in Settings, and on the privacy and terms pages.
+ * ember). MadeBy (the landing page only) links to their site; elsewhere the
+ * name is plain text, and only "contact … here" links go anywhere. Admins set
+ * both links in Admin → Overview.
  */
 
 const BLADE = 'M50,14 A36,36 0 0 1 86,50 C78,34 66,24 50,14 Z';
@@ -32,22 +33,22 @@ export async function MadeBy({ className = '' }: { className?: string }) {
   );
 }
 
-/** "Kaleab [Kal_X]", linking to their site, for running text. */
-export async function CreatorName() {
-  const url = await creatorUrl();
+/** "Kaleab [Kal_X]" in running text, not a link; `mark` adds the Kal_X logo before it. */
+export function CreatorName({ mark = false }: { mark?: boolean }) {
   return (
-    <a href={url} target="_blank" rel="noopener" className="creator-link">
+    <span className={mark ? 'creator-name has-mark' : 'creator-name'}>
+      {mark ? <KalMark size={16} /> : null}
       {CREATOR_NAME}
-    </a>
+    </span>
   );
 }
 
-/** Their site's address as a link (e.g. "kal-x.vercel.app"). */
-export async function CreatorSite() {
-  const url = await creatorUrl();
+/** The "here" in "contact … here": a link admins set (Admin → Overview → Contact link). */
+export async function ContactLink({ children = 'here' }: { children?: React.ReactNode }) {
+  const url = await contactUrl();
   return (
-    <a href={url} target="_blank" rel="noopener">
-      {url.replace(/^https?:\/\//, '')}
+    <a href={url} target="_blank" rel="noopener" className="contact-link">
+      {children}
     </a>
   );
 }

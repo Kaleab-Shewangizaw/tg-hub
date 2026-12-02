@@ -3,13 +3,18 @@
 import { useActionState } from 'react';
 import { saveCreatorLinkAction, type CreatorLinkState } from '@/app/actions/admin';
 
-/** Admin → Overview: where the "Built by" credit and the creator's name link to. */
-export function CreatorLinkForm({ current, isDefault }: { current: string; isDefault: boolean }) {
+/** Admin → Overview: one of the creator's links (`which`: the "Built by" credit, or "contact … here"). */
+export function CreatorLinkForm({ which, label, hint, current, isDefault }: { which: 'builtBy' | 'contact'; label: string; hint: string; current: string; isDefault: boolean }) {
   const [state, action, pending] = useActionState<CreatorLinkState, FormData>(saveCreatorLinkAction, { ok: false, message: null, error: null });
   return (
     <form action={action} className="adm-form">
+      <input type="hidden" name="which" value={which} />
+      <label htmlFor={`link-${which}`} className="adm-action-title">
+        {label}
+      </label>
+      <span className="small muted">{hint}</span>
       <div className="row-form">
-        <input name="url" type="url" className="input mono" defaultValue={current} placeholder="https://" aria-label="Creator link" required />
+        <input id={`link-${which}`} name="url" type="url" className="input mono" defaultValue={current} placeholder="https://" required />
         <button type="submit" className="btn btn-sm" disabled={pending}>
           {pending ? 'Saving…' : 'Save'}
         </button>

@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { CreatorName, CreatorSite, MadeBy } from './MadeBy';
+import { ContactLink, CreatorName } from './MadeBy';
 
 export interface LegalSection {
   id: string;
@@ -47,11 +47,8 @@ export function LegalPage({ title, updated, summary, sections, other }: { title:
               {s.body}
             </section>
           ))}
-          <div className="legal-credit">
-            <MadeBy />
-          </div>
           <p className="legal-foot">
-            Questions? Reach <CreatorName />, who runs Tally, through <CreatorSite />
+            Questions? Contact <CreatorName />, who runs Tally, <ContactLink />
             . See also the <Link href={other.href}>{other.label}</Link>.
           </p>
         </div>

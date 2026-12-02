@@ -3,7 +3,6 @@ import Link from 'next/link';
 import { Suspense } from 'react';
 import { runRemindersNowAction } from '@/app/actions/channels';
 import { DeleteAccount } from '@/components/DeleteAccount';
-import { MadeBy } from '@/components/MadeBy';
 import { MedalMessagesToggle } from '@/components/NotifyToggle';
 import { PasswordSettings } from '@/components/PasswordSettings';
 import { ProfileForm } from '@/components/ProfileForm';
@@ -144,9 +143,6 @@ async function Settings() {
             </Link>
           </li>
         </ul>
-        <p className="set-credit">
-          <MadeBy />
-        </p>
       </section>
 
       <div className="settings">

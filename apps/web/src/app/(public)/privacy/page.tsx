@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { LegalPage } from '@/components/LegalPage';
-import { CreatorName, CreatorSite } from '@/components/MadeBy';
+import { ContactLink, CreatorName } from '@/components/MadeBy';
 
 export const metadata: Metadata = {
   title: 'Privacy Policy',
@@ -27,7 +27,7 @@ export default function PrivacyPage() {
           title: 'Who runs Tally',
           body: (
             <p>
-              Tally is built and run by <CreatorName />, an independent developer. It is not made by, affiliated with or endorsed by Telegram. In this policy,
+              Tally is built and run by <CreatorName mark />, an independent developer. It is not made by, affiliated with or endorsed by Telegram. In this policy,
               “we” means the person running Tally.
             </p>
           ),
@@ -160,9 +160,7 @@ export default function PrivacyPage() {
               <li>Unlink Telegram or disconnect a channel from the Channels page. Removing the bot from your channel stops tracking it.</li>
               <li>Turn reminders and medal messages off in Settings.</li>
               <li>
-                Ask for a copy of your data, a correction, or for your account to be deleted: contact us through{' '}
-                <CreatorSite />
-                .
+                Ask for a copy of your data, a correction, or for your account to be deleted: contact us <ContactLink />.
               </li>
             </ul>
           ),

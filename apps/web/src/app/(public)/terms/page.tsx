@@ -27,7 +27,7 @@ export default function TermsPage() {
           title: 'Agreeing to these terms',
           body: (
             <p>
-              Tally is run by <CreatorName />. By creating an account or using Tally you agree to these terms and to the{' '}
+              Tally is run by <CreatorName mark />. By creating an account or using Tally you agree to these terms and to the{' '}
               <Link href="/privacy">Privacy Policy</Link>. If you don’t agree, please don’t use Tally.
             </p>
           ),
