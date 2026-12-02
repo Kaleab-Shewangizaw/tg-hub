@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
 import { Suspense } from 'react';
-import { removeAvatarAction, revokeSessionsAction, setRoleAction, setSuspendedAction } from '@/app/actions/admin';
+import { revokeSessionsAction, setRoleAction, setSuspendedAction } from '@/app/actions/admin';
 import { ChannelsTable } from '@/components/admin/ChannelsTable';
 import { ConfirmSubmit, DeleteUserForm, EditUserForm } from '@/components/admin/AdminForms';
 import { ago, day, fmt } from '@/components/admin/format';
@@ -170,18 +170,6 @@ async function Person({ params }: { params: Promise<{ id: string }> }) {
                   </form>
                 )}
               </li>
-              {user.avatarUrl ? (
-                <li>
-                  <div>
-                    <p className="adm-action-title">Profile picture</p>
-                    <p className="small muted">Shown on their profile and next to their name everywhere.</p>
-                  </div>
-                  <form action={removeAvatarAction}>
-                    <input type="hidden" name="userId" value={user.id} />
-                    <ConfirmSubmit message={`Remove ${user.name}’s profile picture?`}>Remove picture</ConfirmSubmit>
-                  </form>
-                </li>
-              ) : null}
               <li>
                 <div>
                   <p className="adm-action-title">Sessions</p>

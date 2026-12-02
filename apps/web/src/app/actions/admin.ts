@@ -47,16 +47,6 @@ export async function setSuspendedAction(fd: FormData) {
   refresh();
 }
 
-/** Moderation: take down someone's profile picture. */
-export async function removeAvatarAction(fd: FormData) {
-  const { admin, user } = await target(fd);
-  if (!user?.avatarUrl) return;
-  deleteImage(user.avatarUrl);
-  repo.setAvatar(user.id, null);
-  log(admin, 'Removed profile picture', user);
-  refresh();
-}
-
 export async function revokeSessionsAction(fd: FormData) {
   const { admin, user } = await target(fd);
   if (!user || user.id === admin.id) return;
