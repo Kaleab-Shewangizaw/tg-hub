@@ -62,11 +62,23 @@ export function ChannelsTable({ channels, showOwner = true, empty }: { channels:
                     <form action={channelAction}>
                       <input type="hidden" name="channelId" value={c.id} />
                       <input type="hidden" name="intent" value="release" />
-                      <ConfirmSubmit message={`Detach “${c.title}” from ${c.ownerName}? It keeps its posts and can be claimed again.`} className="btn btn-sm btn-ghost">
-                        Release
+                      <ConfirmSubmit
+                        message={`Remove “${c.title}” from ${c.ownerName}’s account? It disappears from their dashboard and profile, and its page stops opening. Its posts are kept, and you can give it back from this page.`}
+                        className="btn btn-sm btn-ghost"
+                      >
+                        Remove owner
                       </ConfirmSubmit>
                     </form>
-                  ) : null}
+                  ) : (
+                    <form action={channelAction} className="adm-assign">
+                      <input type="hidden" name="channelId" value={c.id} />
+                      <input type="hidden" name="intent" value="assign" />
+                      <input name="handle" className="input" defaultValue={c.suggestedOwnerHandle ? `@${c.suggestedOwnerHandle}` : ''} placeholder="@handle" aria-label={`Give “${c.title}” to`} required />
+                      <ConfirmSubmit message={`Give “${c.title}” to this account? It shows up on their dashboard and profile again.`} className="btn btn-sm">
+                        Give
+                      </ConfirmSubmit>
+                    </form>
+                  )}
                   <form action={channelAction}>
                     <input type="hidden" name="channelId" value={c.id} />
                     <input type="hidden" name="intent" value="delete" />

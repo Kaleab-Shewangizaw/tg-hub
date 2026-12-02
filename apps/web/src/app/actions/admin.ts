@@ -115,6 +115,9 @@ export async function channelAction(fd: FormData) {
   } else if (field(fd, 'intent') === 'release' && owner) {
     repo.releaseChannel(channel.id);
     log(admin, 'Released channel', label, `From @${owner.handle}`);
+  } else if (field(fd, 'intent') === 'assign' && !owner) {
+    const to = repo.getUserByHandle(field(fd, 'handle').trim().replace(/^@/, ''));
+    if (to && !isSystemUser(to.id) && repo.assignChannel(channel.id, to.id)) log(admin, 'Gave channel', label, `To @${to.handle}`);
   }
   refresh();
 }

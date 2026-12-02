@@ -4075,6 +4075,16 @@ a.pchannel-title:hover {
   font-weight: 550;
   margin-bottom: 2px;
 }
+.adm-assign {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+.adm-assign .input {
+  width: 130px;
+  height: 32px;
+  font-size: 13px;
+}
 .adm-danger-form {
   display: grid;
   gap: 10px;

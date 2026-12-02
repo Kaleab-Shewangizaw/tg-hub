@@ -1227,6 +1227,11 @@ export function adminListUsers(opts: { q?: string; filter?: AdminUserFilter; sor
 export interface AdminChannelRow extends ChannelRecord {
   ownerName: string | null;
   ownerHandle: string | null;
+  /**
+   * For an unclaimed channel, who most likely owns it: the account linked to
+   * the Telegram user who added the bot, else the one it was last removed from.
+   */
+  suggestedOwnerHandle: string | null;
   posts: number;
   stars: number;
   lastPostAt: string | null;
@@ -1254,16 +1259,21 @@ export function adminListChannels(opts: { q?: string; status?: string; userId?: 
       `SELECT c.*, u.name AS owner_name, u.handle AS owner_handle,
          (SELECT COUNT(*) FROM posts p WHERE p.channel_id = c.id) AS posts,
          (SELECT COUNT(*) FROM channel_stars s WHERE s.channel_id = c.id) AS stars,
-         (SELECT MAX(published_at) FROM posts p WHERE p.channel_id = c.id) AS last_post_at
+         (SELECT MAX(published_at) FROM posts p WHERE p.channel_id = c.id) AS last_post_at,
+         CASE WHEN c.user_id IS NULL THEN COALESCE(
+           (SELECT a.handle FROM users a WHERE a.telegram_user_id = c.added_by_external_user AND a.id <> ?),
+           (SELECT substr(l.detail, 7) FROM admin_log l WHERE l.target_id = c.id AND l.action = 'Released channel' AND l.detail LIKE 'From @%' ORDER BY l.id DESC LIMIT 1)
+         ) END AS suggested_owner
        FROM channels c LEFT JOIN users u ON u.id = c.user_id
        ${clauses.length ? `WHERE ${clauses.join(' AND ')}` : ''}
        ORDER BY c.connected_at DESC LIMIT 500`,
     )
-    .all(...args) as Row[];
+    .all(TALLY_USER_ID, ...args) as Row[];
   return rows.map((r) => ({
     ...toChannel(r),
     ownerName: str(r.owner_name),
     ownerHandle: str(r.owner_handle),
+    suggestedOwnerHandle: str(r.suggested_owner),
     posts: Number(r.posts),
     stars: Number(r.stars),
     lastPostAt: str(r.last_post_at),
@@ -1318,6 +1328,11 @@ export function deleteUser(userId: string) {
 /** Detach a channel from its owner so it can be claimed again. */
 export function releaseChannel(channelId: string) {
   getDb().prepare('UPDATE channels SET user_id = NULL WHERE id = ?').run(channelId);
+}
+
+/** Give an unclaimed channel to an account. False if it already has an owner. */
+export function assignChannel(channelId: string, userId: string): boolean {
+  return Number(getDb().prepare('UPDATE channels SET user_id = ? WHERE id = ? AND user_id IS NULL').run(userId, channelId).changes) === 1;
 }
 
 export interface AdminLogEntry {
