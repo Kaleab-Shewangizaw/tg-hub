@@ -4,9 +4,9 @@ import { Suspense } from 'react';
 import { formatLongDate, zonedParts } from '@emberly/core';
 import { ChannelStatusChip } from '@/components/ChannelStatus';
 import { channelPath } from '@/components/channelPath';
-import { DashboardView } from '@/components/Dashboard';
 import { OverviewFeed } from '@/components/OverviewFeed';
 import { OverviewSidebar } from '@/components/OverviewSidebar';
+import { TodayDashboard } from '@/components/TodayDashboard';
 import { IconArrow, IconInfo, IconTelegram } from '@/components/icons';
 import { DashboardSkeleton } from '@/components/Skeletons';
 import { parseYear } from '@/components/YearList';
@@ -50,15 +50,21 @@ async function Overview({ searchParams }: { searchParams: Promise<Record<string,
   const sideRecords = [...channels, ...helping.map((h) => h.channel), ...starredAll.slice(0, 6)];
   const photos = channelPhotos(sideRecords);
   const side = (c: { id: string; title: string; handle: string | null }, contributor = false) => ({ id: c.id, title: c.title, handle: c.handle, photoUrl: photos.get(c.id) ?? null, contributor });
-  const frame = (content: React.ReactNode) => (
+  const feed = <OverviewFeed items={loadFeed(user, now)} />;
+  // `feedInside`: the dashboard places the feed itself (beside recent posts).
+  const frame = (content: React.ReactNode, feedInside = true) => (
     <div className="ov">
       <OverviewSidebar channels={[...channels.map((c) => side(c)), ...helping.map((h) => side(h.channel, true))]} starred={starredAll.slice(0, 6).map((c) => side(c))} starCount={starredAll.length} />
       <div className="ov-main">
         {content}
-        <OverviewFeed items={loadFeed(user, now)} />
+        {feedInside ? null : feed}
       </div>
     </div>
   );
+  const postFrom = (list: { title: string; handle: string | null }[]) => {
+    const c = list.find((x) => x.handle);
+    return c ? { telegramUrl: `https://t.me/${c.handle}`, channelTitle: list.length === 1 ? c.title : null } : { telegramUrl: null, channelTitle: null };
+  };
   const wanted = typeof view === 'string' ? view : null;
   const helpView =
     helping.length > 0 && (channels.length === 0 || (wanted && wanted !== 'mine'))
@@ -118,7 +124,7 @@ async function Overview({ searchParams }: { searchParams: Promise<Record<string,
           </div>
         </div>
         {tabs}
-        <DashboardView model={d} capabilities={helpView.payload.capabilities} basePath={`/dashboard?view=${helpView.channel.id}`} />
+        <TodayDashboard model={d} capabilities={helpView.payload.capabilities} basePath={`/dashboard?view=${helpView.channel.id}`} feed={feed} {...postFrom([helpView.channel])} />
       </>,
     );
   }
@@ -140,6 +146,7 @@ async function Overview({ searchParams }: { searchParams: Promise<Record<string,
           </Link>
         </div>
       </div>,
+      false,
     );
   }
 
@@ -182,7 +189,7 @@ async function Overview({ searchParams }: { searchParams: Promise<Record<string,
       ) : null}
 
       {tabs}
-      <DashboardView model={dashboard} capabilities={data.capabilities} basePath="/dashboard" />
+      <TodayDashboard model={dashboard} capabilities={data.capabilities} basePath="/dashboard" feed={feed} {...postFrom(channels)} />
     </>,
   );
 }

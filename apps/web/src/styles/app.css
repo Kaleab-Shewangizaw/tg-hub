@@ -2822,6 +2822,229 @@ a.pchannel-title:hover {
   font-weight: 600;
 }
 
+/* ─── Overview: today first ──────────────────────────────────────────────── */
+
+.today-dash {
+  display: grid;
+  gap: 16px;
+}
+.today-card {
+  display: grid;
+  gap: 20px;
+  padding: 24px;
+  border-radius: var(--radius);
+  border: 1px solid var(--line);
+  background:
+    radial-gradient(120% 140% at 0% 0%, color-mix(in srgb, var(--accent) 10%, transparent), transparent 55%),
+    var(--surface);
+  box-shadow: var(--shadow-sm);
+}
+.today-card.is-met {
+  background:
+    radial-gradient(120% 140% at 0% 0%, color-mix(in srgb, var(--mint) 12%, transparent), transparent 55%),
+    var(--surface);
+}
+@media (min-width: 760px) {
+  .today-card {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+  }
+}
+.today-goal {
+  display: flex;
+  gap: 18px;
+  align-items: center;
+  min-width: 0;
+}
+.today-goal-text {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+.today-when {
+  font-size: 12.5px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+}
+.today-headline {
+  font-size: clamp(18px, 2.4vw, 22px);
+  font-weight: 650;
+  line-height: 1.25;
+  color: var(--ink);
+}
+.today-sub {
+  font-size: 13.5px;
+  color: var(--ink-2);
+}
+.today-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+.today-ring {
+  position: relative;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 72px;
+  height: 72px;
+}
+.today-ring svg {
+  position: absolute;
+  inset: 0;
+}
+.today-ring circle {
+  fill: none;
+  stroke-width: 7;
+}
+.today-ring-track {
+  stroke: var(--surface-3);
+}
+.today-ring-fill {
+  stroke: var(--accent);
+  stroke-linecap: round;
+  transition: stroke-dashoffset 0.6s ease-out;
+}
+.today-ring.is-done .today-ring-fill {
+  stroke: var(--mint);
+}
+.today-ring-label {
+  position: relative;
+  font-size: 15px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+}
+.today-ring.is-done .today-ring-label {
+  color: var(--mint);
+}
+.today-ring.is-calm {
+  border-radius: 50%;
+  background: var(--surface-2);
+  color: var(--ink-3);
+}
+.today-stats {
+  display: flex;
+  gap: 10px;
+  margin: 0;
+}
+.today-stats > div {
+  min-width: 120px;
+  padding: 12px 14px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+}
+.today-stats dt {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12.5px;
+  color: var(--ink-3);
+}
+.today-stats dd {
+  margin: 0;
+}
+.today-stats .is-hot dt {
+  color: #d9711a;
+}
+.today-num {
+  font-size: 24px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+}
+@media (max-width: 759px) {
+  .today-stats > div {
+    flex: 1;
+    min-width: 0;
+  }
+}
+
+.week-days {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 8px;
+}
+.week-day {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+}
+.week-name {
+  font-size: 12px;
+  color: var(--ink-3);
+}
+.week-day.is-today .week-name {
+  color: var(--ink);
+  font-weight: 600;
+}
+.week-sq {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  max-width: 56px;
+  aspect-ratio: 1;
+  border-radius: 10px;
+  background: var(--g0);
+  font-size: 14px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  color: #fff;
+}
+:root:not([data-theme='light']) .week-sq.lv0 {
+  background: #26262b;
+}
+.week-sq.lv1 {
+  background: var(--g1);
+}
+.week-sq.lv2 {
+  background: var(--g2);
+}
+.week-sq.lv3 {
+  background: var(--g3);
+}
+.week-sq.lv4 {
+  background: var(--g4);
+}
+.week-sq.lvx {
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--line-2);
+}
+.week-sq[data-state='rest'].lv0,
+.week-sq[data-state='paused'].lv0 {
+  background: var(--slate-soft);
+}
+:root[data-theme='light'] .week-sq.lv1,
+:root[data-theme='light'] .week-sq.lv2 {
+  color: var(--ink);
+}
+.week-day.is-today .week-sq {
+  box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--accent);
+}
+.week-mark {
+  height: 8px;
+  line-height: 8px;
+  font-size: 18px;
+  color: var(--mint);
+}
+
+.today-split {
+  display: grid;
+  gap: 16px;
+  align-items: start;
+}
+@media (min-width: 1180px) {
+  .today-split {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
 /* ─── Overview: GitHub-style frame ───────────────────────────────────────── */
 
 .ov {
