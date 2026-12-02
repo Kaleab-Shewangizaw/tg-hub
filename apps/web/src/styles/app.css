@@ -3427,6 +3427,26 @@ a.pchannel-title:hover {
   white-space: nowrap;
 }
 
+/* Admin → Bot → History fetch limits. */
+.adm-limits {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 14px;
+}
+.input-unit {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.input-unit .input {
+  width: 110px;
+}
+.input-unit span {
+  font-size: 13px;
+  color: var(--ink-3);
+  white-space: nowrap;
+}
+
 /* ─── Settings: one centred column ───────────────────────────────────────── */
 
 .settings-page {

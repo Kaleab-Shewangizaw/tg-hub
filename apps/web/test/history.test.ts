@@ -69,6 +69,20 @@ describe('history over MTProto', () => {
     expect(messages.map((m) => m.id)).toEqual([150]);
   });
 
+  it('uses the limits an admin set, and 0 turns a wait off', async () => {
+    const { historyNextAllowedAt, historyLimits, setHistoryLimits, DEFAULT_HISTORY_LIMITS } = await import('@/server/history');
+    const now = Date.parse('2026-12-01T12:00:00Z');
+    const done = { state: 'done' as const, found: 1, added: 1, scannedTo: 100, at: new Date(now - 10 * 60_000).toISOString() };
+    setHistoryLimits({ cooldownMinutes: 15, retryMinutes: 0, dailyPerUser: 0 });
+    expect(historyLimits()).toEqual({ cooldownMinutes: 15, retryMinutes: 0, dailyPerUser: 0 });
+    expect(historyNextAllowedAt(done, now)).toBe('2026-12-01T12:05:00.000Z');
+    expect(historyNextAllowedAt({ ...done, state: 'error' }, now)).toBeNull();
+    setHistoryLimits({ cooldownMinutes: 0, retryMinutes: 0, dailyPerUser: 0 });
+    expect(historyNextAllowedAt(done, now)).toBeNull();
+    setHistoryLimits(null);
+    expect(historyLimits()).toEqual(DEFAULT_HISTORY_LIMITS);
+  });
+
   it('lets a channel be fetched again an hour after a fetch, or 5 minutes after a failure', async () => {
     const { historyNextAllowedAt } = await import('@/server/history');
     const now = Date.parse('2026-12-01T12:00:00Z');

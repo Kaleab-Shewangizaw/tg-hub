@@ -3,12 +3,13 @@ import { Suspense } from 'react';
 import { clearApiCredentialsAction, removeBotAction, webhookInfo } from '@/app/actions/bot';
 import { ConfirmSubmit } from '@/components/admin/AdminForms';
 import { BotStatusRows } from '@/components/admin/BotStatus';
-import { ApiCredentialsForm, DeliveryForm, RunRemindersButton, TestMessageButton, TokenForm } from '@/components/admin/BotForms';
+import { ApiCredentialsForm, DeliveryForm, HistoryLimitsForm, RunRemindersButton, TestMessageButton, TokenForm } from '@/components/admin/BotForms';
 import { ago } from '@/components/admin/format';
 import { PanelSkeleton } from '@/components/Skeletons';
 import { requireAdmin } from '@/server/auth';
 import { botSettings, KEYS } from '@/server/botSettings';
 import { config } from '@/server/config';
+import { DEFAULT_HISTORY_LIMITS, historyLimits } from '@/server/history';
 import * as repo from '@/server/repo';
 
 export const metadata: Metadata = { title: 'Bot' };
@@ -174,6 +175,20 @@ async function Bot() {
               </form>
             ) : null}
             <p className="faint small">These identify this Tally server as an app, not a person. The bot still signs in with its own token, so nobody’s Telegram account is used.</p>
+          </section>
+        ) : null}
+
+        {connected ? (
+          <section className="panel" aria-labelledby="limits-h">
+            <div className="panel-head">
+              <h2 id="limits-h" className="panel-title">
+                History fetch limits
+              </h2>
+            </div>
+            <p className="small muted" style={{ marginBottom: 14 }}>
+              How often people can press “Fetch again” on a channel. Fetches are heavy and every channel shares one bot, so Telegram may slow the bot down if these are off and people fetch a lot. The first fetch when a channel connects is never limited, and at most two fetches run at once.
+            </p>
+            <HistoryLimitsForm current={historyLimits()} defaults={DEFAULT_HISTORY_LIMITS} />
           </section>
         ) : null}
       </div>

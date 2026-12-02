@@ -80,7 +80,7 @@ export function ChannelHistory({
 function FetchButton({ again, waitMinutes }: { again: boolean; waitMinutes: number | null }) {
   const { pending } = useFormStatus();
   return (
-    <button className="btn btn-sm" type="submit" disabled={pending || waitMinutes != null} title={waitMinutes != null ? 'Each channel can be fetched once an hour.' : undefined}>
+    <button className="btn btn-sm" type="submit" disabled={pending || waitMinutes != null} title={waitMinutes != null ? `You can fetch this channel again in ${waitMinutes} minute${waitMinutes === 1 ? '' : 's'}.` : undefined}>
       {pending ? 'Starting…' : waitMinutes != null ? `Fetch again in ${waitMinutes} min` : again ? 'Fetch again' : 'Fetch history'}
     </button>
   );

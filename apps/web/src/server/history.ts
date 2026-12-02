@@ -74,20 +74,48 @@ export function historyAvailability(): { ok: true } | { ok: false; reason: strin
 
 /**
  * Fetches are heavy (up to ~20,000 Telegram requests) and every channel shares
- * one bot, so a channel can be re-fetched once an hour (5 minutes after a
- * failure), each user gets 10 manual fetches a day, and at most two fetches
- * run at once across the server.
+ * one bot, so manual fetches are paced: by default a channel can be re-fetched
+ * once an hour (5 minutes after a failure) and each user gets 10 manual
+ * fetches a day. Admins change these in Admin → Bot; 0 turns a limit off.
+ * At most two fetches run at once across the server, always.
  */
-export const HISTORY_COOLDOWN_MS = 60 * 60_000;
-export const HISTORY_RETRY_MS = 5 * 60_000;
-export const HISTORY_DAILY_PER_USER = 10;
+export interface HistoryLimits {
+  /** Minutes before a channel can be fetched again after a finished fetch. 0 = no wait. */
+  cooldownMinutes: number;
+  /** Minutes before a retry after a failed fetch. 0 = no wait. */
+  retryMinutes: number;
+  /** Manual fetches per user per day. 0 = unlimited. */
+  dailyPerUser: number;
+}
+export const DEFAULT_HISTORY_LIMITS: HistoryLimits = { cooldownMinutes: 60, retryMinutes: 5, dailyPerUser: 10 };
+export const HISTORY_LIMITS_MAX: HistoryLimits = { cooldownMinutes: 7 * 24 * 60, retryMinutes: 24 * 60, dailyPerUser: 1000 };
 export const HISTORY_MAX_CONCURRENT = 2;
+const LIMITS_KEY = 'settings.historyLimits';
+
+export function historyLimits(): HistoryLimits {
+  try {
+    const saved = JSON.parse(repo.getAppSetting(LIMITS_KEY) ?? '{}') as Partial<HistoryLimits>;
+    const pick = (k: keyof HistoryLimits) => {
+      const n = saved[k];
+      return typeof n === 'number' && Number.isInteger(n) && n >= 0 && n <= HISTORY_LIMITS_MAX[k] ? n : DEFAULT_HISTORY_LIMITS[k];
+    };
+    return { cooldownMinutes: pick('cooldownMinutes'), retryMinutes: pick('retryMinutes'), dailyPerUser: pick('dailyPerUser') };
+  } catch {
+    return DEFAULT_HISTORY_LIMITS;
+  }
+}
+
+/** Null restores the defaults. */
+export function setHistoryLimits(limits: HistoryLimits | null) {
+  repo.setAppSetting(LIMITS_KEY, limits ? JSON.stringify(limits) : null);
+}
 
 /** When this channel may be fetched again, or null if it may be now. */
-export function historyNextAllowedAt(status: HistoryStatus | null, now = Date.now()): string | null {
+export function historyNextAllowedAt(status: HistoryStatus | null, now = Date.now(), limits = historyLimits()): string | null {
   if (!status || status.state === 'running') return null;
-  const next = Date.parse(status.at) + (status.state === 'error' ? HISTORY_RETRY_MS : HISTORY_COOLDOWN_MS);
-  return next > now ? new Date(next).toISOString() : null;
+  const wait = (status.state === 'error' ? limits.retryMinutes : limits.cooldownMinutes) * 60_000;
+  const next = Date.parse(status.at) + wait;
+  return wait > 0 && next > now ? new Date(next).toISOString() : null;
 }
 
 export type StartResult = 'started' | 'running' | 'unavailable' | 'cooldown' | 'daily-limit' | 'busy';
@@ -102,8 +130,9 @@ export function startHistoryFetch(channelId: string, requestedBy?: string): Star
   if (running.has(channelId)) return 'running';
   if (running.size >= HISTORY_MAX_CONCURRENT) return 'busy';
   if (requestedBy) {
-    if (historyNextAllowedAt(historyStatus(channelId))) return 'cooldown';
-    if (!consume([{ key: `history-user:${requestedBy}`, max: HISTORY_DAILY_PER_USER, windowMs: 24 * 60 * 60_000 }]).ok) return 'daily-limit';
+    const limits = historyLimits();
+    if (historyNextAllowedAt(historyStatus(channelId), Date.now(), limits)) return 'cooldown';
+    if (limits.dailyPerUser > 0 && !consume([{ key: `history-user:${requestedBy}`, max: limits.dailyPerUser, windowMs: 24 * 60 * 60_000 }]).ok) return 'daily-limit';
   }
   running.add(channelId);
   setStatus(channelId, { state: 'running', found: 0, added: 0, scannedTo: 0 });

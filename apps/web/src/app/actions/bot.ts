@@ -6,7 +6,7 @@ import { requireAdmin } from '@/server/auth';
 import { BOT_COMMANDS, BOT_DESCRIPTION, BOT_SHORT_DESCRIPTION } from '@/server/botCommands';
 import { botSettings, KEYS, type Delivery } from '@/server/botSettings';
 import { config } from '@/server/config';
-import { checkMtprotoCredentials } from '@/server/history';
+import { checkMtprotoCredentials, historyLimits, HISTORY_LIMITS_MAX, setHistoryLimits, type HistoryLimits } from '@/server/history';
 import { runReminderJob } from '@/server/reminders';
 import * as repo from '@/server/repo';
 import { ALLOWED_UPDATES } from '@emberly/telegram';
@@ -149,4 +149,32 @@ export async function clearApiCredentialsAction() {
   repo.setAppSetting(KEYS.mtprotoSession, null);
   log(admin, 'Removed MTProto credentials');
   refresh();
+}
+
+/** How often people may re-fetch a channel's history. 0 turns a limit off; `intent=reset` restores the defaults. */
+export async function saveHistoryLimitsAction(_prev: BotActionState, fd: FormData): Promise<BotActionState> {
+  const admin = await requireAdmin();
+  const before = historyLimits();
+  if (fd.get('intent') === 'reset') {
+    setHistoryLimits(null);
+    log(admin, 'Reset history fetch limits');
+    refresh();
+    return { ok: true, message: 'Back to the defaults.', error: null };
+  }
+  const read = (k: keyof HistoryLimits, label: string): number | string => {
+    const raw = String(fd.get(k) ?? '').trim();
+    const n = raw === '' ? 0 : Number(raw);
+    if (!Number.isInteger(n) || n < 0) return `${label} must be a whole number, 0 or more.`;
+    if (n > HISTORY_LIMITS_MAX[k]) return `${label} can be at most ${HISTORY_LIMITS_MAX[k].toLocaleString('en-US')}.`;
+    return n;
+  };
+  const values = { cooldownMinutes: read('cooldownMinutes', 'Wait after a fetch'), retryMinutes: read('retryMinutes', 'Wait after a failure'), dailyPerUser: read('dailyPerUser', 'Fetches per person per day') };
+  const error = Object.values(values).find((v): v is string => typeof v === 'string');
+  if (error) return { ok: false, message: null, error };
+  const next = values as HistoryLimits;
+  setHistoryLimits(next);
+  const describe = (l: HistoryLimits) => `wait ${l.cooldownMinutes || 'off'}${l.cooldownMinutes ? ' min' : ''}, retry ${l.retryMinutes || 'off'}${l.retryMinutes ? ' min' : ''}, ${l.dailyPerUser || 'unlimited'}${l.dailyPerUser ? '/day' : ''}`;
+  log(admin, 'Changed history fetch limits', `${describe(before)} → ${describe(next)}`);
+  refresh();
+  return { ok: true, message: 'Saved. Applies to the next fetch.', error: null };
 }

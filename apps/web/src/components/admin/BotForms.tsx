@@ -2,7 +2,8 @@
 
 import { useActionState } from 'react';
 import { useFormStatus } from 'react-dom';
-import { runRemindersAction, saveApiCredentialsAction, saveBotTokenAction, sendTestAction, setDeliveryAction, type BotActionState } from '@/app/actions/bot';
+import { runRemindersAction, saveApiCredentialsAction, saveBotTokenAction, saveHistoryLimitsAction, sendTestAction, setDeliveryAction, type BotActionState } from '@/app/actions/bot';
+import type { HistoryLimits } from '@/server/history';
 
 const initial: BotActionState = { ok: false, message: null, error: null };
 
@@ -71,6 +72,42 @@ export function ApiCredentialsForm({ saved }: { saved: boolean }) {
           <input id="api-hash" name="apiHash" type="password" className="input mono" placeholder="32 characters" autoComplete="off" spellCheck={false} required />
           <Submit pending="Checking…">{saved ? 'Replace' : 'Save'}</Submit>
         </div>
+      </div>
+      <Result state={state} />
+    </form>
+  );
+}
+
+/** Admin → Bot → History fetch limits. 0 turns a limit off. */
+export function HistoryLimitsForm({ current, defaults }: { current: HistoryLimits; defaults: HistoryLimits }) {
+  const [state, action] = useActionState(saveHistoryLimitsAction, initial);
+  const isDefault = current.cooldownMinutes === defaults.cooldownMinutes && current.retryMinutes === defaults.retryMinutes && current.dailyPerUser === defaults.dailyPerUser;
+  const field = (name: keyof HistoryLimits, label: string, unit: string, hint: string) => (
+    <div className="field">
+      <label htmlFor={`hl-${name}`}>{label}</label>
+      <div className="input-unit">
+        <input id={`hl-${name}`} name={name} type="number" min={0} step={1} inputMode="numeric" className="input mono" defaultValue={current[name]} required />
+        <span>{unit}</span>
+      </div>
+      <span className="hint">
+        {hint} Default {defaults[name]}. 0 turns it off.
+      </span>
+    </div>
+  );
+  return (
+    <form action={action} className="adm-form">
+      <div className="adm-limits">
+        {field('cooldownMinutes', 'Wait after a fetch', 'minutes', 'Before the same channel can be fetched again.')}
+        {field('retryMinutes', 'Wait after a failure', 'minutes', 'Before a failed fetch can be retried.')}
+        {field('dailyPerUser', 'Fetches per person', 'per day', 'Manual fetches each person may start.')}
+      </div>
+      <div className="row-form">
+        <Submit>Save limits</Submit>
+        {!isDefault ? (
+          <button type="submit" name="intent" value="reset" className="btn btn-sm btn-ghost" formNoValidate>
+            Reset to defaults
+          </button>
+        ) : null}
       </div>
       <Result state={state} />
     </form>
