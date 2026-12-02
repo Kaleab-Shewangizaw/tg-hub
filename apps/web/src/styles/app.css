@@ -1738,10 +1738,20 @@ details > summary::-webkit-details-marker {
   border: 1px solid var(--line);
   background: var(--surface-2);
 }
+/* The picture's frame: sky gradient, height, and the edge everything is clipped at. */
 .ms-art {
-  display: block;
+  position: relative;
+  overflow: hidden;
+  height: clamp(130px, 28vw, 200px);
+}
+/* The whole scene always fits (no cropping), centred; ground, smoke, lights
+   and stars run past the drawing to the frame's edges at any width. */
+.ms-art svg {
+  position: absolute;
+  inset: 0;
   width: 100%;
-  height: clamp(120px, 22vw, 180px);
+  height: 100%;
+  overflow: visible;
 }
 .ms-text {
   display: grid;
@@ -1953,13 +1963,9 @@ details > summary::-webkit-details-marker {
 .ms-onair {
   fill: var(--ms-2);
 }
-.ms-onair-dot {
-  fill: #fff;
-}
-.ms-onair-text {
-  fill: #fff;
-  font: 700 11px var(--font-sans, sans-serif);
-  letter-spacing: 0.08em;
+.ms-onair-glow {
+  fill: var(--ms-2);
+  opacity: 0.25;
 }
 
 /* Tower. */

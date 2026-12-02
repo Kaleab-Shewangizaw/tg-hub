@@ -3,24 +3,31 @@ import type { DayMilestone } from '@emberly/core';
 
 /**
  * Wide illustrations for grid milestones, like the rocket GitHub draws for the
- * day you joined. Drawn in a 320×120 box and scaled to the card's width; the
+ * day you joined. Drawn in a 320×120 box and scaled to fit the card whole,
+ * never cropped (the card's sky gradient fills any room around it); the
  * colours come from CSS (--ms-sky, --ms-1, --ms-2, --ms-3) so each kind and
  * theme can tint them. `photoUrl` is the channel's picture, shown in the
  * "connected" scene instead of a paper plane when there is one.
  */
 export function MilestoneArt({ kind, photoUrl = null }: { kind: DayMilestone['kind']; photoUrl?: string | null }) {
   return (
-    <svg className={`ms-art is-${kind}`} viewBox="0 0 320 120" preserveAspectRatio="xMidYMid slice" aria-hidden>
-      <rect width="320" height="120" className="ms-sky" />
-      <Stars />
-      {kind === 'joined' ? <Rocket /> : kind === 'connected' ? <LinkScene photoUrl={photoUrl} /> : kind === 'live' ? <OnAir /> : <Tower />}
-    </svg>
+    <div className={`ms-art is-${kind}`} aria-hidden>
+      <svg viewBox="0 0 320 120" preserveAspectRatio="xMidYMid meet">
+        {/* Sets the drawing's size; the sky itself is the frame's background. */}
+        <rect width="320" height="120" className="ms-sky" />
+        <Stars />
+        {kind === 'joined' ? <Rocket /> : kind === 'connected' ? <LinkScene photoUrl={photoUrl} /> : kind === 'live' ? <OnAir /> : <Tower />}
+      </svg>
+    </div>
   );
 }
 
 const STARS: [number, number, number][] = [
   [22, 18, 1.2], [58, 40, 0.9], [96, 14, 1.4], [140, 30, 0.8], [182, 12, 1.1], [214, 44, 0.9],
   [252, 20, 1.3], [292, 36, 1], [306, 90, 0.8], [36, 86, 0.9], [270, 70, 0.7], [120, 96, 0.7],
+  // Past the edges, for cards wider than the drawing.
+  [-30, 24, 1.1], [-80, 60, 0.9], [-140, 16, 1.2], [-190, 84, 0.8], [-110, 104, 0.7],
+  [350, 22, 1.2], [400, 64, 0.9], [450, 18, 1.1], [500, 90, 0.8], [372, 100, 0.7],
 ];
 
 function Stars() {
@@ -115,7 +122,7 @@ function Tower() {
   return (
     <g>
       <circle cx="250" cy="104" r="34" className="ms-sun" />
-      <path d="M0 104 C 60 92, 110 92, 160 100 C 210 108, 270 98, 320 94 L 320 120 L 0 120 Z" className="ms-hill" />
+      <path d="M-400 100 L 0 104 C 60 92, 110 92, 160 100 C 210 108, 270 98, 320 94 L 720 92 L 720 400 L -400 400 Z" className="ms-hill" />
       {/* Waves. */}
       <g className="ms-waves">
         <path d="M134 34 a 22 22 0 0 0 0 28" />
@@ -135,13 +142,13 @@ function Tower() {
   );
 }
 
-/** Went live: a microphone on stage under the lights, an ON AIR sign glowing. */
+/** Went live: a microphone on stage under the lights, its red recording light glowing. */
 function OnAir() {
   return (
     <g>
       {/* Stage lights. */}
-      <path d="M70 0 L 130 120 L 90 120 Z" className="ms-beam-light" />
-      <path d="M250 0 L 190 120 L 230 120 Z" className="ms-beam-light" />
+      <path d="M70 0 L 170 200 L 103 200 Z" className="ms-beam-light" />
+      <path d="M250 0 L 150 200 L 217 200 Z" className="ms-beam-light" />
       {/* Sound, rising on both sides. */}
       <g className="ms-bars">
         <rect x="104" y="70" width="6" height="22" rx="3" />
@@ -158,13 +165,10 @@ function OnAir() {
         <rect x="-10" y="38" width="20" height="36" rx="10" className="ms-mic" />
         <path d="M-10 50 H 10 M-10 57 H 10 M-10 64 H 10" className="ms-grille" />
       </g>
-      {/* The sign. */}
-      <g transform="translate(160 20)">
-        <rect x="-32" y="-11" width="64" height="22" rx="11" className="ms-onair" />
-        <circle cx="-19" cy="0" r="4" className="ms-onair-dot" />
-        <text x="5" y="4.5" textAnchor="middle" className="ms-onair-text">
-          LIVE
-        </text>
+      {/* The recording light. */}
+      <g transform="translate(160 24)">
+        <circle r="11" className="ms-onair-glow" />
+        <circle r="6" className="ms-onair" />
       </g>
     </g>
   );
