@@ -8,7 +8,6 @@ import { HeaderSearch } from './ExploreSearch';
 import { IconLogout, IconShield, IconSliders, IconStar, IconUser, Logo } from './icons';
 import { MenuDetails } from './MenuDetails';
 import { NavLinks } from './NavLinks';
-import { ShellFrame } from './ShellFrame';
 import { SiteFooter } from './SiteFooter';
 import { ThemeToggle } from './ThemeToggle';
 
@@ -19,7 +18,7 @@ import { ThemeToggle } from './ThemeToggle';
  */
 export function SiteShell({ children }: { children: React.ReactNode }) {
   return (
-    <ShellFrame>
+    <div className="shell">
       <header className="topbar">
         <div className="topbar-inner">
           <Suspense fallback={<HeaderFallback />}>
@@ -34,7 +33,7 @@ export function SiteShell({ children }: { children: React.ReactNode }) {
       <Suspense fallback={null}>
         <BottomNav />
       </Suspense>
-    </ShellFrame>
+    </div>
   );
 }
 

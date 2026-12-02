@@ -3386,11 +3386,11 @@ a.pchannel-title:hover {
    what's new and who to follow. The dashboard and its header share a wider
    centred width than other pages, with equal gaps around the middle. */
 
-.is-dashboard .topbar-inner,
-.is-dashboard > .main {
+.shell:has(.dboard) .topbar-inner,
+.shell:has(.dboard) > .main {
   max-width: 1440px;
 }
-.is-dashboard > .main {
+.shell:has(.dboard) > .main {
   padding-top: 24px;
 }
 .dboard {

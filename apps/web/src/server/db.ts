@@ -345,8 +345,9 @@ let migrated = false;
 function restrictPermissions(file: string) {
   if (process.platform === 'win32') return;
   try {
-    chmodSync(config.dataDir, 0o700);
-    for (const f of [file, `${file}-wal`, `${file}-shm`]) if (existsSync(f)) chmodSync(f, 0o600);
+    // turbopackIgnore: runtime paths in the data folder, not files to bundle.
+    chmodSync(/*turbopackIgnore: true*/ config.dataDir, 0o700);
+    for (const f of [file, `${file}-wal`, `${file}-shm`]) if (existsSync(/*turbopackIgnore: true*/ f)) chmodSync(/*turbopackIgnore: true*/ f, 0o600);
   } catch (e) {
     console.warn('[db] could not restrict file permissions', e);
   }
