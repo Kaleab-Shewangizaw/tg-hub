@@ -57,3 +57,28 @@ export async function signIn(input: { login: unknown; password: unknown }, ip: s
   if (user.suspendedAt) return { ok: false, error: 'This account is suspended. Contact support if you think this is a mistake.' };
   return { ok: true, user };
 }
+
+export type SetPasswordResult = { ok: true } | { ok: false; error: string; field?: 'current' | 'password' };
+
+/**
+ * Settings → Password. Accounts made with Telegram have no password; setting
+ * one lets them sign in with their @username too. Changing one needs the
+ * current password, counted like sign-in attempts, so a borrowed session
+ * can't guess it. Either way every other session is signed out.
+ */
+export async function setPassword(user: repo.UserRecord, input: { current: string; password: string }): Promise<SetPasswordResult> {
+  const hash = repo.getPasswordHash(user.id);
+  if (hash) {
+    const limited = check(LIMITS.signInAccount(user.id));
+    if (!limited.ok) return { ok: false, error: limited.message, field: 'current' };
+    if (!input.current || !(await verifyPassword(input.current, hash))) {
+      consume(LIMITS.signInAccount(user.id));
+      return { ok: false, error: 'That isn’t your current password.', field: 'current' };
+    }
+  }
+  const parsed = signUpSchema.shape.password.safeParse(input.password);
+  if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? 'Choose another password.', field: 'password' };
+  repo.setPasswordHash(user.id, await hashPassword(parsed.data));
+  repo.revokeUserSessions(user.id);
+  return { ok: true };
+}

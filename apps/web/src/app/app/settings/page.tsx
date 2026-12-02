@@ -4,6 +4,7 @@ import { Suspense } from 'react';
 import { runRemindersNowAction } from '@/app/actions/channels';
 import { MadeBy } from '@/components/MadeBy';
 import { MedalMessagesToggle } from '@/components/NotifyToggle';
+import { PasswordSettings } from '@/components/PasswordSettings';
 import { ProfileForm } from '@/components/ProfileForm';
 import { TelegramAccount } from '@/components/TelegramAccount';
 import { SettingsForm } from '@/components/SettingsForm';
@@ -50,6 +51,10 @@ async function Settings() {
 
       <div className="settings">
         <TelegramAccount linked={!!user.telegramUserId} name={user.telegramName} username={user.telegramUsername || null} />
+      </div>
+
+      <div className="settings">
+        <PasswordSettings hasPassword={repo.getPasswordHash(user.id) != null} hasEmail={!user.email.endsWith('@telegram.invalid')} telegramUsername={user.telegramUsername || null} />
       </div>
 
       <SettingsForm initial={user.settings} />
