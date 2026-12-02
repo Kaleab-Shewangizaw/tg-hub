@@ -180,11 +180,6 @@ export default function PrivacyPage() {
           ),
         },
         {
-          id: 'children',
-          title: 'Children',
-          body: <p>Tally isn’t meant for children under 13, and we don’t knowingly collect their data. If you think a child has an account, tell us and we’ll remove it.</p>,
-        },
-        {
           id: 'changes',
           title: 'Changes to this policy',
           body: <p>When this policy changes, the date at the top changes too. If a change matters, we’ll also say so in Tally or through the bot.</p>,
