@@ -3,12 +3,9 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { Suspense } from 'react';
 import { Avatar } from '@/components/Avatar';
-import { channelPath } from '@/components/channelPath';
-import { GridPreview } from '@/components/GridPreview';
-import { ChannelAvatar } from '@/components/ChannelAvatar';
+import { ChannelCard } from '@/components/ChannelCard';
 import { monthYear } from '@/components/ProfileView';
 import { PanelSkeleton } from '@/components/Skeletons';
-import { StarButton } from '@/components/SocialButtons';
 import { currentUser } from '@/server/auth';
 import { loadCreatorChannels } from '@/server/profile';
 import * as repo from '@/server/repo';
@@ -26,14 +23,6 @@ export default function CreatorChannelsPage({ params }: PageProps<'/u/[handle]/c
       <Channels params={params} />
     </Suspense>
   );
-}
-
-const fmt = (n: number) => n.toLocaleString('en-US');
-
-function lastPost(iso: string | null): string {
-  if (!iso) return 'No posts yet';
-  const days = Math.floor((Date.now() - Date.parse(iso)) / 86_400_000);
-  return days <= 0 ? 'Posted today' : days === 1 ? 'Posted yesterday' : days < 30 ? `Posted ${days} days ago` : `Last post ${monthYear(iso)}`;
 }
 
 async function Channels({ params }: { params: Promise<{ handle: string }> }) {
@@ -66,48 +55,20 @@ async function Channels({ params }: { params: Promise<{ handle: string }> }) {
 
       <ul className="cc-list">
         {channels.map((c, i) => (
-          <li key={c.id} className="cc-card" style={{ ['--i' as string]: i }}>
-            <div className="cc-head">
-              <ChannelAvatar src={c.photoUrl} title={c.title} size={44} />
-              <div className="cc-names">
-                <span className="pchannel-line">
-                  <Link href={channelPath(c)} className="cc-title">
-                    {c.title}
-                  </Link>
-                  {c.contributor ? <span className="chip chip-accent pchannel-tag">Contributor</span> : null}
-                </span>
-                <span className="faint small">
-                  {c.handle ? `t.me/${c.handle}` : 'Private channel'}
-                  {c.contributor ? (
-                    <>
-                      {' · '}connected by <Link href={`/u/${c.contributor.ownerHandle}`}>{c.contributor.ownerName}</Link>
-                    </>
-                  ) : null}
-                </span>
-              </div>
-              <StarButton channelId={c.id} starred={c.starredByViewer} count={c.stars} signedIn={!!viewer} />
-            </div>
-
-            <dl className="cc-stats">
-              <div>
-                <dt>Since</dt>
-                <dd>{monthYear(c.since)}</dd>
-              </div>
-              <div>
-                <dt>Posts tracked</dt>
-                <dd className="mono">{fmt(c.posts)}</dd>
-              </div>
-              <div>
-                <dt>Subscribers</dt>
-                <dd className="mono">{c.memberCount != null ? fmt(c.memberCount) : '—'}</dd>
-              </div>
-            </dl>
-
-            <div className="cc-grid">
-              <GridPreview grid={c.grid} weeks={26} />
-            </div>
-            <p className="faint small">{lastPost(c.lastPostAt)}</p>
-          </li>
+          <ChannelCard
+            key={c.id}
+            c={c}
+            index={i}
+            signedIn={!!viewer}
+            tag={c.contributor ? <span className="chip chip-accent pchannel-tag">Contributor</span> : null}
+            byline={
+              c.contributor ? (
+                <>
+                  connected by <Link href={`/u/${c.contributor.ownerHandle}`}>{c.contributor.ownerName}</Link>
+                </>
+              ) : null
+            }
+          />
         ))}
       </ul>
     </div>

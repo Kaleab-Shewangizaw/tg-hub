@@ -209,3 +209,42 @@ export function searchExplore(q: string, viewer: repo.UserRecord | null): Search
     })),
   };
 }
+
+export interface ExploreChannel extends Omit<PublicChannel, 'contributor'> {
+  owner: { name: string; handle: string };
+  grid: ActivityGrid;
+}
+
+/** Channels to discover on Explore, each with its activity grid (in its owner's time zone). */
+export function loadExploreChannels(viewer: repo.UserRecord | null, now = new Date()): ExploreChannel[] {
+  const channels = repo.listPublicChannels(24);
+  const ids = channels.map((c) => c.id);
+  const stats = repo.channelPostStats(ids);
+  const photos = channelPhotos(channels);
+  const { counts, mine } = repo.channelStars(ids, viewer?.id ?? null);
+  const owners = new Map<string, repo.UserRecord | null>();
+  return channels.flatMap((c) => {
+    if (!owners.has(c.userId!)) owners.set(c.userId!, repo.getUser(c.userId!));
+    const owner = owners.get(c.userId!);
+    if (!owner) return [];
+    const st = stats.get(c.id);
+    const since = [st?.firstPostAt, c.connectedAt].filter((x): x is string => !!x).sort()[0]!;
+    const tz = owner.settings.timeZone;
+    return [
+      {
+        id: c.id,
+        title: c.title,
+        photoUrl: photos.get(c.id) ?? null,
+        handle: c.handle,
+        memberCount: c.memberCount,
+        stars: counts.get(c.id) ?? 0,
+        starredByViewer: mine.has(c.id),
+        posts: st?.posts ?? 0,
+        since,
+        lastPostAt: st?.lastPostAt ?? null,
+        owner: { name: owner.name, handle: owner.handle },
+        grid: buildActivityGrid({ counts: countPostsByDay(repo.listPostsForChannel(c.id), tz), schedule: owner.settings, today: localDate(now, tz), trackingStart: localDate(since, tz) }),
+      },
+    ];
+  });
+}

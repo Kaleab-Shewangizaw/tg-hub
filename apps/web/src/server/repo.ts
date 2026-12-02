@@ -921,6 +921,25 @@ export function searchChannels(q: string, limit = 20): ChannelSearchResult[] {
   return rows.map((r) => ({ channel: toChannel(r), owner: { name: String(r.owner_name), handle: String(r.owner_handle) }, posts: Number(r.post_count), stars: Number(r.star_count) }));
 }
 
+/**
+ * Channels for Explore: every channel on a public profile, most starred
+ * first, then by subscribers and posts.
+ */
+export function listPublicChannels(limit = 24): ChannelRecord[] {
+  return (
+    getDb()
+      .prepare(
+        `SELECT c.*,
+           (SELECT COUNT(*) FROM channel_stars s WHERE s.channel_id = c.id) AS star_count,
+           (SELECT COUNT(*) FROM posts p WHERE p.channel_id = c.id) AS post_count
+         FROM channels c JOIN users u ON u.id = c.user_id
+         WHERE u.profile_public = 1 AND u.suspended_at IS NULL
+         ORDER BY star_count DESC, c.member_count DESC NULLS LAST, post_count DESC, c.title COLLATE NOCASE LIMIT ?`,
+      )
+      .all(limit) as Row[]
+  ).map(toChannel);
+}
+
 /** Which of `userIds` the viewer follows. */
 export function followedAmong(viewerId: string, userIds: string[]): Set<string> {
   if (userIds.length === 0) return new Set();

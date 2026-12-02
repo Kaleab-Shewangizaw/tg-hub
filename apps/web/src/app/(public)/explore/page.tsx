@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { Suspense } from 'react';
 import { Avatar } from '@/components/Avatar';
 import { ChannelAvatar } from '@/components/ChannelAvatar';
+import { ChannelCard } from '@/components/ChannelCard';
 import { channelPath } from '@/components/channelPath';
 import { ExploreSearch } from '@/components/ExploreSearch';
 import { GridPreview } from '@/components/GridPreview';
@@ -10,7 +11,7 @@ import { IconFlame, IconStar, IconUsers } from '@/components/icons';
 import { PanelSkeleton } from '@/components/Skeletons';
 import { FollowButton } from '@/components/SocialButtons';
 import { currentUser } from '@/server/auth';
-import { loadExplore, searchExplore } from '@/server/profile';
+import { loadExplore, loadExploreChannels, searchExplore } from '@/server/profile';
 
 export const metadata: Metadata = { title: 'Explore' };
 
@@ -20,7 +21,7 @@ export default function ExplorePage({ searchParams }: PageProps<'/explore'>) {
       <div className="page-head">
         <div>
           <h1>Explore</h1>
-          <p className="page-head-desc">Find Telegram creators to follow, and star the channels you love.</p>
+          <p className="page-head-desc">Find Telegram creators to follow, and channels to star.</p>
         </div>
       </div>
       <Suspense fallback={<PanelSkeleton rows={2} />}>
@@ -33,11 +34,56 @@ export default function ExplorePage({ searchParams }: PageProps<'/explore'>) {
 async function Explore({ searchParams }: { searchParams: PageProps<'/explore'>['searchParams'] }) {
   const sp = await searchParams;
   const q = typeof sp.q === 'string' ? sp.q.slice(0, 60) : '';
+  const tab = sp.tab === 'channels' ? 'channels' : 'creators';
   return (
     <div className="stack">
       <ExploreSearch />
-      {q.trim() ? <Results q={q.trim()} /> : <Creators />}
+      {q.trim() ? (
+        <Results q={q.trim()} />
+      ) : (
+        <>
+          <nav className="tabs" aria-label="Explore">
+            <Link href="/explore" aria-current={tab === 'creators' ? 'page' : undefined} scroll={false}>
+              Creators
+            </Link>
+            <Link href="/explore?tab=channels" aria-current={tab === 'channels' ? 'page' : undefined} scroll={false}>
+              Channels
+            </Link>
+          </nav>
+          {tab === 'channels' ? <Channels /> : <Creators />}
+        </>
+      )}
     </div>
+  );
+}
+
+async function Channels() {
+  const viewer = await currentUser();
+  const channels = loadExploreChannels(viewer);
+  if (channels.length === 0) {
+    return (
+      <div className="onboard">
+        <h1>No public channels yet</h1>
+        <p className="muted">Once creators connect a channel, it’ll show up here.</p>
+      </div>
+    );
+  }
+  return (
+    <ul className="cc-list">
+      {channels.map((c, i) => (
+        <ChannelCard
+          key={c.id}
+          c={c}
+          index={i}
+          signedIn={!!viewer}
+          byline={
+            <>
+              by <Link href={`/u/${c.owner.handle}`}>{c.owner.name}</Link>
+            </>
+          }
+        />
+      ))}
+    </ul>
   );
 }
 

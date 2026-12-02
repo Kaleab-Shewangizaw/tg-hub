@@ -63,3 +63,32 @@ describe('Explore creators', () => {
     expect(cards.some((x) => x.id === 'tally')).toBe(false);
   });
 });
+
+describe('Explore channels', () => {
+  it('lists channels on public profiles, most starred first, with their owner and activity', async () => {
+    const repo = await import('@/server/repo');
+    const { loadExploreChannels } = await import('@/server/profile');
+    const make = (email: string, name: string, isPublic = true) => {
+      const u = repo.createUser({ email, name, passwordHash: 'x', settings: repo.defaultSettings('UTC') })!;
+      if (!isPublic) repo.updateProfile(u.id, { name, handle: u.handle, bio: null, profilePublic: false, website: null, socials: [] });
+      return u;
+    };
+    const a = make('chan-a@example.com', 'Chan A');
+    const b = make('chan-b@example.com', 'Chan B');
+    const hidden = make('chan-h@example.com', 'Chan Hidden', false);
+    const fan = make('chan-fan@example.com', 'Fan');
+    const ch = (userId: string, title: string, ext: string) => repo.upsertChannel({ platform: 'telegram', externalId: ext, title, handle: null, status: 'active', statusDetail: null, source: 'live', userId })!;
+    const quiet = ch(a.id, 'Quiet One', '-1008001');
+    const loved = ch(b.id, 'Loved One', '-1008002');
+    ch(hidden.id, 'Hidden One', '-1008003');
+    repo.starChannel(fan.id, loved.id);
+    repo.upsertPost(quiet.id, { externalId: '1', publishedAt: new Date().toISOString(), kind: 'text', textPreview: 'hi', url: null }, 'live');
+
+    const list = loadExploreChannels(fan);
+    const titles = list.map((c) => c.title);
+    expect(titles.indexOf('Loved One')).toBeLessThan(titles.indexOf('Quiet One'));
+    expect(titles).not.toContain('Hidden One');
+    expect(list.find((c) => c.title === 'Loved One')).toMatchObject({ stars: 1, starredByViewer: true, owner: { name: 'Chan B' } });
+    expect(list.find((c) => c.title === 'Quiet One')!.grid.totals.posts).toBe(1);
+  });
+});
