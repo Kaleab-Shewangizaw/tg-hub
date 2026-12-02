@@ -851,6 +851,65 @@ export function listPublicProfiles(limit = 24): ProfileSummary[] {
   ).map(toSummary);
 }
 
+// ─── Search (Explore) ───────────────────────────────────────────────────────
+//
+// Finds what anyone can already open: people with a public profile, and the
+// channels on their profiles. Matches handles, names and channel titles
+// (never emails or linked Telegram accounts). Best first: an exact handle,
+// then names starting with the term, then any match; ties by popularity.
+
+/** The term for LIKE, with wildcards escaped; null when there's nothing to search for. */
+function searchTerm(q: string): { exact: string; prefix: string; word: string; any: string } | null {
+  const term = q.trim().replace(/^@/, '').slice(0, 60);
+  if (!term) return null;
+  const e = term.replace(/[%_\\]/g, (c) => `\\${c}`);
+  return { exact: term, prefix: `${e}%`, word: `% ${e}%`, any: `%${e}%` };
+}
+
+export function searchPeople(q: string, limit = 20): ProfileSummary[] {
+  const t = searchTerm(q);
+  if (!t) return [];
+  return (
+    getDb()
+      .prepare(
+        `SELECT ${SUMMARY_COLUMNS},
+           CASE WHEN u.handle = ?1 COLLATE NOCASE THEN 0
+                WHEN u.handle LIKE ?2 ESCAPE '\\' OR u.name LIKE ?2 ESCAPE '\\' THEN 1
+                WHEN u.name LIKE ?3 ESCAPE '\\' THEN 2 ELSE 3 END AS rank
+         FROM users u
+         WHERE u.profile_public = 1 AND u.suspended_at IS NULL AND (u.handle LIKE ?4 ESCAPE '\\' OR u.name LIKE ?4 ESCAPE '\\')
+         ORDER BY rank, followers DESC, posts DESC, u.created_at DESC LIMIT ?5`,
+      )
+      .all(t.exact, t.prefix, t.word, t.any, limit) as Row[]
+  ).map(toSummary);
+}
+
+export interface ChannelSearchResult {
+  channel: ChannelRecord;
+  owner: { name: string; handle: string };
+  posts: number;
+  stars: number;
+}
+
+export function searchChannels(q: string, limit = 20): ChannelSearchResult[] {
+  const t = searchTerm(q);
+  if (!t) return [];
+  const rows = getDb()
+    .prepare(
+      `SELECT c.*, u.name AS owner_name, u.handle AS owner_handle,
+         (SELECT COUNT(*) FROM posts p WHERE p.channel_id = c.id) AS post_count,
+         (SELECT COUNT(*) FROM channel_stars s WHERE s.channel_id = c.id) AS star_count,
+         CASE WHEN c.handle = ?1 COLLATE NOCASE THEN 0
+              WHEN c.handle LIKE ?2 ESCAPE '\\' OR c.title LIKE ?2 ESCAPE '\\' THEN 1
+              WHEN c.title LIKE ?3 ESCAPE '\\' THEN 2 ELSE 3 END AS rank
+       FROM channels c JOIN users u ON u.id = c.user_id
+       WHERE u.profile_public = 1 AND u.suspended_at IS NULL AND (c.title LIKE ?4 ESCAPE '\\' OR c.handle LIKE ?4 ESCAPE '\\')
+       ORDER BY rank, star_count DESC, c.member_count DESC NULLS LAST, post_count DESC LIMIT ?5`,
+    )
+    .all(t.exact, t.prefix, t.word, t.any, limit) as Row[];
+  return rows.map((r) => ({ channel: toChannel(r), owner: { name: String(r.owner_name), handle: String(r.owner_handle) }, posts: Number(r.post_count), stars: Number(r.star_count) }));
+}
+
 /** Which of `userIds` the viewer follows. */
 export function followedAmong(viewerId: string, userIds: string[]): Set<string> {
   if (userIds.length === 0) return new Set();

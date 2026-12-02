@@ -2800,6 +2800,104 @@ a.pchannel-title:hover {
   font-weight: 600;
 }
 
+/* ─── Explore: search ────────────────────────────────────────────────────── */
+
+.xsearch {
+  position: relative;
+  max-width: 560px;
+}
+.xsearch .input {
+  height: 44px;
+  padding-left: 40px;
+  font-size: 15px;
+}
+.xsearch-icon {
+  position: absolute;
+  left: 13px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--ink-3);
+  pointer-events: none;
+}
+.xsearch .input[aria-busy='true'] {
+  border-color: var(--ink-3);
+}
+.xresults {
+  display: grid;
+  gap: 24px;
+}
+.xresults-title {
+  margin: 0 0 8px;
+  font-size: 14px;
+  font-weight: 600;
+}
+.xresults-empty {
+  padding: 24px 0;
+}
+.xlist {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  overflow: hidden;
+}
+.xrow {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+}
+.xrow + .xrow {
+  border-top: 1px solid var(--line);
+}
+.xrow:hover {
+  background: var(--surface-2);
+}
+.xrow-main {
+  display: grid;
+  min-width: 0;
+}
+.xrow-main > * {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.xrow-link {
+  font-weight: 600;
+}
+/* The whole row opens the result; buttons and the owner link sit above. */
+.xrow-link::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+.xrow form,
+.xrow .btn,
+.xrow .chip,
+.xrow-main a:not(.xrow-link) {
+  position: relative;
+  z-index: 1;
+}
+.xrow-stats {
+  display: flex;
+  gap: 12px;
+  white-space: nowrap;
+}
+.xrow-stats > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+@media (max-width: 640px) {
+  .xrow-stats > span:last-child {
+    display: none;
+  }
+}
+
 /* ─── Settings: profile form ─────────────────────────────────────────────── */
 
 .set-section-head-row {

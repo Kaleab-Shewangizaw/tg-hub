@@ -167,3 +167,29 @@ export function loadCreatorChannels(handle: string, viewer: repo.UserRecord | nu
     })),
   };
 }
+
+export interface SearchResults {
+  people: (repo.ProfileSummary & { viewerFollows: boolean; isViewer: boolean })[];
+  channels: { id: string; title: string; handle: string | null; photoUrl: string | null; memberCount: number | null; posts: number; stars: number; owner: { name: string; handle: string } }[];
+}
+
+/** Explore search: public people and the channels on their profiles. */
+export function searchExplore(q: string, viewer: repo.UserRecord | null): SearchResults {
+  const people = repo.searchPeople(q);
+  const followed = viewer ? repo.followedAmong(viewer.id, people.map((p) => p.id)) : new Set<string>();
+  const found = repo.searchChannels(q);
+  const photos = channelPhotos(found.map((f) => f.channel));
+  return {
+    people: people.map((p) => ({ ...p, viewerFollows: followed.has(p.id), isViewer: viewer?.id === p.id })),
+    channels: found.map(({ channel: c, owner, posts, stars }) => ({
+      id: c.id,
+      title: c.title,
+      handle: c.handle,
+      photoUrl: photos.get(c.id) ?? null,
+      memberCount: c.memberCount,
+      posts,
+      stars,
+      owner,
+    })),
+  };
+}

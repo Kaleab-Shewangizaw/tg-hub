@@ -189,6 +189,12 @@ export const IconCompass = (p: P) => (
     <path d="m15.2 8.8-1.9 4.5-4.5 1.9 1.9-4.5 4.5-1.9Z" />
   </Svg>
 );
+export const IconSearch = (p: P) => (
+  <Svg {...p}>
+    <circle cx="11" cy="11" r="6.5" />
+    <path d="m20 20-4.2-4.2" />
+  </Svg>
+);
 export const IconUser = (p: P) => (
   <Svg {...p}>
     <circle cx="12" cy="8.5" r="3.5" />
