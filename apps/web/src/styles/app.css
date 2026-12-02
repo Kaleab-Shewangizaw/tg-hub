@@ -3018,21 +3018,21 @@ a.pchannel-title:hover {
 }
 
 
-/* ─── Dashboard: laid out like GitHub's ──────────────────────────────────────
-   A full-height left sidebar against the window's edge, right under the
-   header; the rest of the window holds a wide center and a right column. The
-   dashboard ignores the site's centred 1080px column. */
+/* ─── Dashboard: three columns, centred like the nav bar ─────────────────────
+   Left: progress, channels, stars. Middle: the year and recent posts. Right:
+   what's new and who to follow. The dashboard and its header share a wider
+   centred width than other pages, with equal gaps around the middle. */
 
+.is-dashboard .topbar-inner,
 .is-dashboard > .main {
-  max-width: none;
-  padding: 0 0 104px;
-  gap: 0;
+  max-width: 1440px;
 }
-.is-dashboard .topbar-inner {
-  max-width: none;
+.is-dashboard > .main {
+  padding-top: 24px;
 }
 .ov {
   display: grid;
+  gap: 24px;
   align-items: start;
 }
 .ov-side {
@@ -3040,7 +3040,6 @@ a.pchannel-title:hover {
   grid-template-columns: minmax(0, 1fr);
   align-content: start;
   gap: 22px;
-  padding: 20px;
   min-width: 0;
 }
 .ov-side > * {
@@ -3049,9 +3048,8 @@ a.pchannel-title:hover {
 .ov-body {
   display: grid;
   grid-template-areas: 'banner' 'main' 'rail';
-  gap: 20px;
+  gap: 24px;
   align-items: start;
-  padding: 4px 20px 0;
   min-width: 0;
 }
 .ov-body > .contrib-bar {
@@ -3070,50 +3068,27 @@ a.pchannel-title:hover {
   gap: 16px;
   min-width: 0;
 }
-.is-dashboard > .main > .site-foot {
-  margin: 32px 20px 0;
-}
 
 @media (min-width: 1024px) {
-  .is-dashboard > .main {
-    padding-bottom: 0;
-  }
   .ov {
-    grid-template-columns: 360px minmax(0, 1fr);
+    grid-template-columns: 300px minmax(0, 1fr);
   }
   .ov-side {
     position: sticky;
-    top: 63px;
-    height: calc(100dvh - 63px);
+    top: 87px;
+    max-height: calc(100dvh - 104px);
     overflow-x: hidden;
     overflow-y: auto;
     scrollbar-width: thin;
-    padding: 16px 24px 32px;
-    border-right: 1px solid var(--line);
-    background: color-mix(in srgb, var(--surface) 55%, var(--bg));
-  }
-  .ov-body {
-    padding: 24px 24px 48px;
-    gap: 24px;
-  }
-  .is-dashboard > .main > .site-foot {
-    margin: 0 24px 24px calc(360px + 24px);
   }
 }
-/* Wide screens: the right column beside a wide center, both from the top. */
 @media (min-width: 1280px) {
-  .ov-body {
-    grid-template-columns: minmax(0, 1fr) 320px;
-    grid-template-areas: 'banner banner' 'main rail';
-    column-gap: 24px;
-  }
-}
-@media (min-width: 1600px) {
   .ov {
-    grid-template-columns: 380px minmax(0, 1fr);
+    grid-template-columns: 320px minmax(0, 1fr);
   }
-  .is-dashboard > .main > .site-foot {
-    margin-left: calc(380px + 24px);
+  .ov-body {
+    grid-template-columns: minmax(0, 1fr) 340px;
+    grid-template-areas: 'banner banner' 'main rail';
   }
 }
 
