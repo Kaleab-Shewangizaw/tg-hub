@@ -55,7 +55,7 @@ async function Overview({ searchParams }: { searchParams: Promise<Record<string,
   const frame = (content: React.ReactNode, opts: { progress?: React.ReactNode; banner?: React.ReactNode } = {}) => (
     <>
       {opts.banner}
-      <div className="ov">
+      <div className="dboard">
         <LeftSidebar progress={opts.progress} channels={[...channels.map((c) => side(c)), ...helping.map((h) => side(h.channel, true))]} starred={starredShown.map((c) => side(c))} starCount={starredAll.length} />
         <div className="ov-body">
           <div className="ov-main">{content}</div>

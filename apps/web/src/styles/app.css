@@ -3030,7 +3030,7 @@ a.pchannel-title:hover {
 .is-dashboard > .main {
   padding-top: 24px;
 }
-.ov {
+.dboard {
   display: grid;
   gap: 24px;
   align-items: start;
@@ -3063,12 +3063,12 @@ a.pchannel-title:hover {
 }
 
 @media (min-width: 1024px) {
-  .ov {
+  .dboard {
     grid-template-columns: 300px minmax(0, 1fr);
   }
 }
 @media (min-width: 1280px) {
-  .ov {
+  .dboard {
     grid-template-columns: 320px minmax(0, 1fr);
   }
   .ov-body {
