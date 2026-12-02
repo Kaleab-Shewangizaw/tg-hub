@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { LegalPage } from '@/components/LegalPage';
-import { CREATOR } from '@/components/MadeBy';
+import { CreatorName, CreatorSite } from '@/components/MadeBy';
 
 export const metadata: Metadata = {
   title: 'Privacy Policy',
@@ -27,7 +27,7 @@ export default function PrivacyPage() {
           title: 'Who runs Tally',
           body: (
             <p>
-              Tally is built and run by {CREATOR.name}, an independent developer. It is not made by, affiliated with or endorsed by Telegram. In this policy,
+              Tally is built and run by <CreatorName />, an independent developer. It is not made by, affiliated with or endorsed by Telegram. In this policy,
               “we” means the person running Tally.
             </p>
           ),
@@ -161,9 +161,7 @@ export default function PrivacyPage() {
               <li>Turn reminders and medal messages off in Settings.</li>
               <li>
                 Ask for a copy of your data, a correction, or for your account to be deleted: contact us through{' '}
-                <a href={CREATOR.url} target="_blank" rel="noopener">
-                  {CREATOR.url.replace(/^https:\/\//, '')}
-                </a>
+                <CreatorSite />
                 .
               </li>
             </ul>

@@ -1,8 +1,9 @@
 'use server';
 
-import { refresh } from 'next/cache';
+import { refresh, updateTag } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { isAdmin, requireAdmin } from '@/server/auth';
+import { CREATOR_TAG, CREATOR_URL_KEY, DEFAULT_CREATOR_URL, parseCreatorUrl } from '@/server/creator';
 import { validateHandle } from '@/server/handles';
 import { saveAvatar, saveProfile, type AvatarFormState, type ProfileFormState } from '@/server/profileEdit';
 import * as repo from '@/server/repo';
@@ -144,4 +145,26 @@ export async function tallyAvatarAction(_prev: AvatarFormState, fd: FormData): P
     refresh();
   }
   return result;
+}
+
+export type CreatorLinkState = { ok: boolean; message: string | null; error: string | null };
+
+/** Admin → Overview: where "Built by Kaleab [Kal_X]" links to. `intent=reset` restores the default. */
+export async function saveCreatorLinkAction(_prev: CreatorLinkState, fd: FormData): Promise<CreatorLinkState> {
+  const admin = await requireAdmin();
+  const before = repo.getAppSetting(CREATOR_URL_KEY) || DEFAULT_CREATOR_URL;
+  let next: string;
+  if (field(fd, 'intent') === 'reset') {
+    repo.setAppSetting(CREATOR_URL_KEY, null);
+    next = DEFAULT_CREATOR_URL;
+  } else {
+    const url = parseCreatorUrl(field(fd, 'url'));
+    if (!url) return { ok: false, message: null, error: 'Enter a full web address, starting with https://' };
+    repo.setAppSetting(CREATOR_URL_KEY, url);
+    next = url;
+  }
+  updateTag(CREATOR_TAG);
+  if (next !== before) log(admin, 'Changed creator link', null, `${before} → ${next}`);
+  refresh();
+  return { ok: true, message: 'Saved. Every page links there now.', error: null };
 }

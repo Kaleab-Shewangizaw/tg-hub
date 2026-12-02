@@ -3,10 +3,12 @@ import Link from 'next/link';
 import { Suspense } from 'react';
 import { Bars } from '@/components/admin/Bars';
 import { ago, fmt } from '@/components/admin/format';
+import { CreatorLinkForm } from '@/components/admin/CreatorLinkForm';
 import { LogList } from '@/components/admin/LogList';
 import { Avatar } from '@/components/Avatar';
 import { PanelSkeleton } from '@/components/Skeletons';
 import { requireAdmin } from '@/server/auth';
+import { CREATOR_NAME, CREATOR_URL_KEY, DEFAULT_CREATOR_URL } from '@/server/creator';
 import * as repo from '@/server/repo';
 
 export const metadata: Metadata = { title: 'Overview' };
@@ -176,6 +178,18 @@ async function Overview() {
               </Link>
             </div>
             <LogList entries={log} />
+          </section>
+
+          <section className="panel" aria-labelledby="creator-h">
+            <div className="panel-head">
+              <h2 id="creator-h" className="panel-title">
+                Creator link
+              </h2>
+            </div>
+            <p className="small muted" style={{ marginBottom: 12 }}>
+              Where “Built by {CREATOR_NAME}” and the name on the privacy and terms pages link to.
+            </p>
+            <CreatorLinkForm current={repo.getAppSetting(CREATOR_URL_KEY) || DEFAULT_CREATOR_URL} isDefault={!repo.getAppSetting(CREATOR_URL_KEY)} />
           </section>
         </div>
       </div>

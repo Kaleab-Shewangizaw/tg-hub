@@ -1,10 +1,10 @@
+import { CREATOR_NAME, creatorUrl } from '@/server/creator';
+
 /**
  * Credit to the person who built Tally: the Kal_X mark (three blades, one in
- * ember) and a link to their site. Shown on the landing page, in Settings,
- * and on the privacy and terms pages.
+ * ember) and a link to their site, which admins set in Admin → Overview.
+ * Shown on the landing page, in Settings, and on the privacy and terms pages.
  */
-
-export const CREATOR = { name: 'Kaleab [Kal_X]', url: 'https://kal-x.vercel.app' };
 
 const BLADE = 'M50,14 A36,36 0 0 1 86,50 C78,34 66,24 50,14 Z';
 
@@ -20,13 +20,34 @@ export function KalMark({ size = 20 }: { size?: number }) {
   );
 }
 
-export function MadeBy({ className = '' }: { className?: string }) {
+export async function MadeBy({ className = '' }: { className?: string }) {
+  const url = await creatorUrl();
   return (
-    <a href={CREATOR.url} target="_blank" rel="noopener" className={`made-by ${className}`.trim()}>
+    <a href={url} target="_blank" rel="noopener" className={`made-by ${className}`.trim()}>
       <KalMark />
       <span>
-        Built by <strong>{CREATOR.name}</strong>
+        Built by <strong>{CREATOR_NAME}</strong>
       </span>
+    </a>
+  );
+}
+
+/** "Kaleab [Kal_X]", linking to their site, for running text. */
+export async function CreatorName() {
+  const url = await creatorUrl();
+  return (
+    <a href={url} target="_blank" rel="noopener" className="creator-link">
+      {CREATOR_NAME}
+    </a>
+  );
+}
+
+/** Their site's address as a link (e.g. "kal-x.vercel.app"). */
+export async function CreatorSite() {
+  const url = await creatorUrl();
+  return (
+    <a href={url} target="_blank" rel="noopener">
+      {url.replace(/^https?:\/\//, '')}
     </a>
   );
 }

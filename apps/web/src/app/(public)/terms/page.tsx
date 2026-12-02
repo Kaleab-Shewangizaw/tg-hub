@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { LegalPage } from '@/components/LegalPage';
-import { CREATOR } from '@/components/MadeBy';
+import { CreatorName } from '@/components/MadeBy';
 
 export const metadata: Metadata = {
   title: 'Terms of Service',
@@ -27,7 +27,7 @@ export default function TermsPage() {
           title: 'Agreeing to these terms',
           body: (
             <p>
-              Tally is run by {CREATOR.name}. By creating an account or using Tally you agree to these terms and to the{' '}
+              Tally is run by <CreatorName />. By creating an account or using Tally you agree to these terms and to the{' '}
               <Link href="/privacy">Privacy Policy</Link>. If you don’t agree, please don’t use Tally.
             </p>
           ),

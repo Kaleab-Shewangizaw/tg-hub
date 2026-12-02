@@ -23,6 +23,17 @@
   outline: none;
   box-shadow: var(--ring);
 }
+/* The creator's name in running text (privacy, terms), linking to their site. */
+.creator-link {
+  color: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-color: var(--line-2);
+  text-underline-offset: 3px;
+}
+.creator-link:hover {
+  text-decoration-color: currentColor;
+}
 .kal-mark {
   flex: none;
   color: var(--ink);
