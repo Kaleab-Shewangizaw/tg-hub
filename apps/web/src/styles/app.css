@@ -4945,3 +4945,74 @@ input[type='file'].input {
   justify-items: end;
   gap: 4px;
 }
+
+/* ─── Channels: find a channel to add ─────────────────────────────────────── */
+
+.finder {
+  display: grid;
+  gap: 12px;
+  margin-top: 8px;
+}
+.finder-search {
+  position: relative;
+  display: block;
+}
+.finder-search svg {
+  position: absolute;
+  left: 11px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--ink-3);
+  pointer-events: none;
+}
+.finder-search .input {
+  padding-left: 33px;
+}
+.finder-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+.finder-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--line);
+  background: var(--surface-2);
+}
+.finder-name {
+  display: grid;
+  min-width: 0;
+}
+.finder-name > b,
+.finder-name > .faint {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.finder-other {
+  display: grid;
+  gap: 8px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+.finder-other p {
+  margin: 0;
+}
+@media (max-width: 480px) {
+  .finder-row {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+  .finder-row > form,
+  .finder-row > .chip {
+    grid-column: 1 / -1;
+  }
+  .finder-row .btn {
+    width: 100%;
+  }
+}

@@ -2,7 +2,8 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { Suspense } from 'react';
 import { simulateAddChannelAction, simulatePostAction, simulateReactionsAction } from '@/app/actions/channels';
-import { ImportForm, LinkTelegram, RemoveChannelButton, VerifyChannelForm } from '@/components/ChannelForms';
+import { ChannelFinder } from '@/components/ChannelFinder';
+import { ImportForm, LinkTelegram, RemoveChannelButton } from '@/components/ChannelForms';
 import { ChannelHistory } from '@/components/ChannelHistory';
 import { ChannelStatusChip, SourceChip } from '@/components/ChannelStatus';
 import { ChannelAvatar } from '@/components/ChannelAvatar';
@@ -13,6 +14,7 @@ import { StarButton } from '@/components/SocialButtons';
 import { isAdmin, requireUser } from '@/server/auth';
 import { telegramMode } from '@/server/botSettings';
 import { channelPhotos } from '@/server/channelPhotos';
+import { findChannelsToAdd } from '@/server/findChannels';
 import { historyAvailability, historyNextAllowedAt, historyStatus } from '@/server/history';
 import { telegramBotUsername } from '@/server/platforms';
 import * as repo from '@/server/repo';
@@ -52,6 +54,8 @@ async function Channels() {
   const step = !linked ? 1 : !connected ? 2 : 3;
   const history = historyAvailability();
   const historyUnavailable = history.ok ? null : isAdmin(user) ? history.reason : 'Fetching past posts isn’t set up on this server yet. You can still import an export.';
+  // Channels the bot is in that Telegram says this person manages, ready to add.
+  const found = linked && mode === 'live' ? await findChannelsToAdd(user) : [];
 
   const setup = (
     <ol className="steps-v">
@@ -72,42 +76,40 @@ async function Channels() {
           )}
         </div>
       </li>
-      <li className={`step-v ${connected ? 'is-done' : step === 2 ? 'is-current' : ''}`}>
-        <span className="step-mark">{connected ? <IconCheck size={16} /> : 2}</span>
+      <li className={`step-v ${linked ? 'is-current' : ''}`}>
+        <span className="step-mark">2</span>
         <div className="step-body">
           <h3>Add {botName} as an admin</h3>
-          {!connected ? (
-            <>
-              <p>In your channel: Administrators → Add admin. You can turn every permission off. The bot only reads.</p>
-              {mode === 'development' && linked ? (
-                <form action={simulateAddChannelAction} className="row-form">
-                  <label htmlFor="sim-title" className="sr-only">
-                    Channel name
-                  </label>
-                  <input id="sim-title" name="title" className="input" placeholder="Channel name" defaultValue="My channel" />
-                  <button className="btn btn-accent" type="submit">
-                    Simulate add
-                  </button>
-                </form>
-              ) : null}
-            </>
+          <p>In your channel: Administrators → Add admin. You can turn every permission off. The bot only reads. Already there? Go to step 3.</p>
+          {mode === 'development' && linked ? (
+            <form action={simulateAddChannelAction} className="row-form">
+              <label htmlFor="sim-title" className="sr-only">
+                Channel name
+              </label>
+              <input id="sim-title" name="title" className="input" placeholder="Channel name" defaultValue="My channel" />
+              <button className="btn btn-accent" type="submit">
+                Simulate add
+              </button>
+            </form>
           ) : null}
         </div>
       </li>
-      <li className={`step-v ${connected ? 'is-done' : ''}`}>
-        <span className="step-mark">{connected ? <IconCheck size={16} /> : 3}</span>
+      <li className={`step-v ${linked ? 'is-current' : ''}`}>
+        <span className="step-mark">3</span>
         <div className="step-body">
-          <h3>Confirm the connection</h3>
-          {!connected ? (
-            mode === 'live' ? (
+          <h3>Add it to your account</h3>
+          {mode === 'live' ? (
+            linked ? (
               <>
-                <p>It usually connects on its own. You can also check by username:</p>
-                <VerifyChannelForm />
+                <p>It usually connects on its own when you add the bot. If it doesn’t, or you removed it from Tally before, add it here:</p>
+                <ChannelFinder found={found} botName={botName} />
               </>
             ) : (
-              <p>Simulated channels connect automatically.</p>
+              <p>Link your Telegram first, so Tally can check you manage the channel.</p>
             )
-          ) : null}
+          ) : (
+            <p>Simulated channels connect automatically.</p>
+          )}
         </div>
       </li>
     </ol>
@@ -248,8 +250,8 @@ async function Channels() {
           ) : null}
 
           {connected ? (
-            <details className="panel disclosure">
-              <summary className="panel-title">Connect another channel</summary>
+            <details className="panel disclosure" open={found.length > 0 || undefined}>
+              <summary className="panel-title">Connect another channel{found.length > 0 ? ` · ${found.length} ready to add` : ''}</summary>
               <div className="disclosure-body">{setup}</div>
             </details>
           ) : (

@@ -80,3 +80,22 @@ export async function runRemindersNowAction() {
   await runReminderJob(new Date(), user.id);
   refresh();
 }
+
+export type AddChannelState = { ok: boolean; message: string | null; error: string | null };
+
+/** Channels → "Found on Telegram": add one to this account. Telegram is asked again before it's added. */
+export async function addFoundChannelAction(_prev: AddChannelState, fd: FormData): Promise<AddChannelState> {
+  const user = await requireUser();
+  const channel = repo.getChannel(String(fd.get('channelId') ?? ''));
+  if (!channel || channel.platform !== 'telegram') return { ok: false, message: null, error: 'That channel isn’t available any more.' };
+  if (channel.userId === user.id) return { ok: true, message: 'Already in your account.', error: null };
+  try {
+    const result = await tg.verifyTelegramChannel(user, channel.externalId);
+    refresh();
+    if (result.ok) return { ok: true, message: `Added ${channel.title}.`, error: null };
+    const missing = result.checks.find((c) => !c.passed);
+    return { ok: false, message: null, error: missing?.help ?? missing?.label ?? 'Telegram didn’t confirm you manage this channel.' };
+  } catch {
+    return { ok: false, message: null, error: 'We couldn’t reach Telegram just now. Please try again in a minute.' };
+  }
+}

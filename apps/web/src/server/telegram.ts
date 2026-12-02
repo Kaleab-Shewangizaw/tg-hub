@@ -18,7 +18,7 @@ import { telegramMode } from './botSettings';
 import { applyInboundEvents, type IngestResult } from './ingest';
 import { historyStatus, startHistoryFetch } from './history';
 import { checkMedalsSafely } from './notify';
-import { botReply, handleBotCallback, type BotMessage } from './botCommands';
+import { botReply, esc, handleBotCallback, type BotMessage } from './botCommands';
 import { telegramBotUsername, telegramProvider } from './platforms';
 import { handleTelegramLoginUpdate } from './telegramLogin';
 import { handlePasswordResetUpdate } from './passwordReset';
@@ -31,6 +31,48 @@ import * as repo from './repo';
 const LINK_TOKEN_MINUTES = 30;
 
 /** Process one webhook update end to end, including replies. Idempotent per update_id. */
+/**
+ * Connect a channel by forwarding any of its posts to the bot. Works for
+ * private channels too (no @username or id to type): the forward carries the
+ * channel, and Telegram confirms the sender owns or manages it.
+ */
+async function handleChannelForward(update: TgUpdate): Promise<boolean> {
+  const m = update.message;
+  if (!m || m.chat.type !== 'private' || !m.from || m.from.is_bot || m.forward_origin?.type !== 'channel') return false;
+  const provider = telegramProvider();
+  if (!provider) return true;
+  const reply = (lines: string[]) => provider.sendReminder!({ recipientExternalUserId: String(m.from!.id), html: true, text: lines.join('\n') }).catch(() => {});
+  const chat = m.forward_origin.chat;
+  const title = esc(chat.title ?? chat.username ?? 'this channel');
+  const user = repo.getUserByTelegramId(String(m.from.id));
+  if (!user || user.suspendedAt) {
+    await reply([`To add <b>${title}</b>, link this Telegram account to Tally first: open Tally → Channels → <b>Link Telegram</b>. Then forward the post again.`]);
+    return true;
+  }
+  const mine = repo.findChannel('telegram', String(chat.id));
+  if (mine?.userId === user.id) {
+    await reply([`<b>${title}</b> is already in your Tally account.`]);
+    return true;
+  }
+  let result: ChannelVerification;
+  try {
+    result = await verifyTelegramChannel(user, String(chat.id));
+  } catch {
+    await reply(['Telegram didn’t answer just now. Forward the post again in a minute.']);
+    return true;
+  }
+  const saved = repo.findChannel('telegram', String(chat.id));
+  if (result.ok && saved?.userId === user.id) {
+    await reply([`✅ <b>${title}</b> is connected to your Tally account.`, '', 'Its past posts are being fetched. Open Tally to see it.']);
+  } else if (saved?.userId && saved.userId !== user.id) {
+    await reply([`<b>${title}</b> is connected to another Tally account. ${result.checks.find((c) => c.label.startsWith('You’re a contributor')) ? 'You’re a contributor on it, so you can see its stats under “Channels you help run”.' : 'Ask its owner, or an admin of this Tally server.'}`]);
+  } else {
+    const todo = result.checks.filter((c) => !c.passed).map((c) => `• ${esc(c.help ?? c.label)}`);
+    await reply([`Couldn’t add <b>${title}</b> yet:`, ...todo]);
+  }
+  return true;
+}
+
 export async function handleTelegramUpdate(update: TgUpdate, source: 'live' | 'simulated' = 'live'): Promise<IngestResult | null> {
   if (typeof update?.update_id !== 'number') return null;
   if (source === 'live' && !repo.markUpdateProcessed('telegram', String(update.update_id))) return null;
@@ -38,6 +80,8 @@ export async function handleTelegramUpdate(update: TgUpdate, source: 'live' | 's
   if (source === 'live' && (await handleTelegramLoginUpdate(update))) return null;
   // Forgot password: `/start reset` sends a code to the linked account that pressed it.
   if (source === 'live' && (await handlePasswordResetUpdate(update))) return null;
+  // A post forwarded from a channel: connect that channel to the sender's account.
+  if (source === 'live' && (await handleChannelForward(update))) return null;
   if (update.callback_query) {
     if (source === 'live') await answerButton(update.callback_query);
     return null;

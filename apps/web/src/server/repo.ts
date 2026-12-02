@@ -681,6 +681,15 @@ export function takeParkedMetrics(platform: PlatformId, channelExternalId: strin
 }
 
 /** Connected Telegram channels with real posts, for the background metrics refresh. */
+/** Telegram channels the bot is in (it has heard from them live) that no account has claimed. */
+export function listUnclaimedLiveChannels(limit = 50): ChannelRecord[] {
+  return (
+    getDb()
+      .prepare("SELECT * FROM channels WHERE platform = 'telegram' AND source = 'live' AND user_id IS NULL AND status <> 'disconnected' ORDER BY COALESCE(last_event_at, connected_at) DESC LIMIT ?")
+      .all(limit) as Row[]
+  ).map(toChannel);
+}
+
 export function listLiveTelegramChannels(): ChannelRecord[] {
   return (
     getDb().prepare("SELECT * FROM channels WHERE platform = 'telegram' AND source = 'live' AND status = 'active' AND user_id IS NOT NULL ORDER BY connected_at").all() as Row[]
