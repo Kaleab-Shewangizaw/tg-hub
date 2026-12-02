@@ -361,3 +361,47 @@
 .repo-people-note {
   line-height: 1.45;
 }
+
+/* Channel photo in the header: a big circle that opens the full picture. */
+.channel-photo-btn {
+  flex: none;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  cursor: zoom-in;
+  line-height: 0;
+}
+.channel-photo-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+@media (max-width: 640px) {
+  .channel-photo-btn .channel-avatar {
+    width: 72px !important;
+    height: 72px !important;
+  }
+}
+.photo-dialog {
+  margin: auto;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  box-shadow: var(--shadow-pop);
+  overflow: hidden;
+  cursor: zoom-out;
+}
+.photo-dialog::backdrop {
+  background: rgb(0 0 0 / 0.75);
+  backdrop-filter: blur(2px);
+}
+.photo-dialog img {
+  display: block;
+  /* Its real size (640×640 from Telegram), shrunk only to fit the window. */
+  max-width: calc(100vw - 32px);
+  max-height: calc(100dvh - 32px);
+  width: auto;
+  height: auto;
+}
+

@@ -5,7 +5,7 @@ import { ActivityGrid } from './ActivityGrid';
 import { Avatar } from './Avatar';
 import { ChannelReadme } from './ChannelReadme';
 import { RecentPosts } from './Dashboard';
-import { ChannelAvatar } from './ChannelAvatar';
+import { ChannelPhotoViewer } from './ChannelPhotoViewer';
 import { IconEye, IconForward, IconHeart, IconLock, IconStar, IconTelegram, IconUsers } from './icons';
 import { monthYear } from './ProfileView';
 import { StarButton } from './SocialButtons';
@@ -24,7 +24,7 @@ export function ChannelView({ c, capabilities, signedIn, path }: { c: ChannelPag
     <div className="repo">
       <header className="repo-head">
         <div className="repo-title">
-          <ChannelAvatar src={c.photoUrl} title={c.title} size={56} />
+          <ChannelPhotoViewer src={c.photoUrl ?? null} title={c.title} size={96} />
           <h1>
             <Link href={`/u/${c.owner.handle}`} className="repo-owner">
               {c.owner.handle}
