@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { formatShortDate, type ProviderCapabilities } from '@emberly/core';
 import type { ChannelPage } from '@/server/channelPage';
+import { buildRecap } from '@/server/recap';
 import { ActivityGrid } from './ActivityGrid';
 import { Avatar } from './Avatar';
 import { ChannelReadme } from './ChannelReadme';
@@ -8,6 +9,7 @@ import { RecentPosts } from './Dashboard';
 import { ChannelPhotoViewer } from './ChannelPhotoViewer';
 import { IconEye, IconForward, IconHeart, IconLock, IconStar, IconTelegram, IconUsers } from './icons';
 import { monthYear } from './ProfileView';
+import { RecapCards } from './RecapCards';
 import { StarButton } from './SocialButtons';
 import { YearList } from './YearList';
 
@@ -20,6 +22,8 @@ const fmt = (n: number) => n.toLocaleString('en-US');
  */
 export function ChannelView({ c, capabilities, signedIn, path }: { c: ChannelPage; capabilities: ProviderCapabilities; signedIn: boolean; path: string }) {
   const d = c.dashboard;
+  const year = d.grid.year ?? Number(d.today.slice(0, 4));
+  const recap = buildRecap(d, year);
   return (
     <div className="repo">
       <header className="repo-head">
@@ -115,6 +119,8 @@ export function ChannelView({ c, capabilities, signedIn, path }: { c: ChannelPag
               {fmt(c.totals.posts)} posts on record · since {monthYear(c.since)}
             </p>
           </section>
+
+          {recap.posts > 0 ? <RecapCards path={path} year={year} partial={recap.partial} hasTopPost={!!recap.topPost} /> : null}
 
           <section className="repo-people" aria-labelledby="ch-people">
             <h2 id="ch-people" className="repo-side-title">
