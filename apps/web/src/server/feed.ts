@@ -1,17 +1,17 @@
 import 'server-only';
-import type { PostKind } from '@emberly/core';
+import { addDays, localDate, zonedTimeToUtc, type MetricValue, type PostKind } from '@emberly/core';
+import { postPath } from '@/components/channelPath';
 import { channelPhotos } from './channelPhotos';
+import { scoreChannel, scorePerson, topSuggestions } from './discover';
+import { isLiveReadable, readPosts, type LivePost } from './liveFeed';
 import * as repo from './repo';
+import { TALLY_USER_ID } from './system';
 
 /**
- * The dashboard's "What's new": posts that took off (20 reactions or more)
- * in your own channels, channels you starred and creators you follow, in the
- * last 30 days,
- * and the few people who followed you most recently.
+ * Posts as the dashboard, the Trending page and a post's own page show them:
+ * stored rows (which posts exist) filled in with their full content, read
+ * live from Telegram and never stored (see liveFeed.ts).
  */
-
-export const POPULAR_REACTIONS = 20;
-const FEED_DAYS = 30;
 
 export interface FeedPerson {
   name: string;
@@ -24,45 +24,279 @@ export interface FeedChannel {
   handle: string | null;
   photoUrl: string | null;
 }
-export interface PopularPost {
+
+export interface FollowingPost {
+  id: string;
   at: string;
   channel: FeedChannel;
+  /** The post's own page on Tally. */
+  path: string;
+  /** The post on Telegram. */
+  url: string | null;
+  postKind: PostKind;
+  mediaCount: number;
+  /** The stored preview: shown when the post can't be read live. */
+  preview: string | null;
+  forwardedFrom: string | null;
+  edited: boolean;
+  /** Read from Telegram just now (public channels); null when it couldn't be. */
+  live: LivePost | null;
+  /** Reactions by emoji, most first, and in total. */
+  reactionList: { emoji: string; count: number }[];
+  reactions: number;
+  views: number;
+  forwards: number;
+  /** Posted in one of your own channels. */
+  yours: boolean;
+  /** From a channel you don't follow yet: a suggestion. */
+  suggested: boolean;
+}
+
+const feedChannel = (c: repo.ChannelRecord, photos: Map<string, string | null>): FeedChannel => ({ id: c.id, title: c.title, handle: c.handle, photoUrl: photos.get(c.id) ?? null });
+
+/**
+ * Fill stored rows in with their live content: one Telegram request per
+ * channel, a few minutes' memory cache. Posts Telegram says were deleted are
+ * left out; when Telegram can't be reached the stored preview shows.
+ */
+async function hydrate(entries: { r: repo.FeedPostRow; suggested?: boolean }[]): Promise<FollowingPost[]> {
+  const records = [...new Set(entries.map(({ r }) => r.channelId))].map((id) => repo.getChannel(id)).filter((c): c is repo.ChannelRecord => !!c);
+  const photos = channelPhotos(records);
+  const live = new Map(await Promise.all(records.map(async (c) => [c.id, await readPosts(c, entries.filter(({ r }) => r.channelId === c.id).map(({ r }) => r))] as const)));
+  return entries.flatMap(({ r, suggested = false }): FollowingPost[] => {
+    const c = records.find((x) => x.id === r.channelId);
+    if (!c) return [];
+    const byId = live.get(c.id);
+    const first = r.messageIds[0];
+    const content = first != null && byId?.has(first) ? byId.get(first)! : undefined;
+    if (content === null) return []; // deleted on Telegram
+    return [
+      {
+        id: r.id,
+        at: r.publishedAt,
+        channel: feedChannel(c, photos),
+        path: postPath(c, r.externalId),
+        url: r.url,
+        postKind: r.kind,
+        mediaCount: r.mediaCount ?? 1,
+        preview: r.textPreview,
+        forwardedFrom: r.forwardedFrom?.title ?? null,
+        edited: !!r.editedAt,
+        live: content ?? null,
+        ...reactionsOf(content ?? null, r.metrics.reactions),
+        views: Math.max(content?.views ?? 0, r.metrics.views?.value ?? 0),
+        forwards: r.metrics.forwards?.value ?? 0,
+        yours: r.yours,
+        suggested,
+      },
+    ];
+  });
+}
+
+/**
+ * A post's reactions. Telegram leaves them out when the bot reads messages
+ * over MTProto, so they usually come from what Tally stored (the Bot API's
+ * reaction updates, with a per-emoji breakdown); a live list wins when
+ * Telegram does send one.
+ */
+function reactionsOf(live: LivePost | null, stored: MetricValue | undefined): { reactionList: { emoji: string; count: number }[]; reactions: number } {
+  if (live && live.reactions.length > 0) return { reactionList: live.reactions, reactions: live.reactions.reduce((n, r) => n + r.count, 0) };
+  const list = (stored?.breakdown ?? [])
+    .filter((r) => r.count > 0)
+    .map((r) => ({ emoji: r.label === 'paid' ? '⭐' : /^[a-z ]+$/i.test(r.label) ? '✨' : r.label, count: r.count }))
+    .sort((a, b) => b.count - a.count);
+  return { reactionList: list, reactions: stored?.value ?? list.reduce((n, r) => n + r.count, 0) };
+}
+
+// ─── Trending ────────────────────────────────────────────────────────────────
+
+/** A post trends with more than this many reactions… */
+export const TRENDING_MIN_REACTIONS = 20;
+/** …posted this week: today and the six days before, in the viewer's time zone. */
+export const TRENDING_DAYS = 7;
+/** The Trending tab and page show up to this many. */
+export const TRENDING_PAGE = 50;
+
+/**
+ * How much attention a post is getting, HN-style: engagement over age, so a
+ * fresh post can beat an older one with more reactions. A reaction counts 3,
+ * a forward 5 (sharing is the strongest signal), and a view 1/20th.
+ */
+export function trendingScore(m: { reactions: number; forwards: number; views: number }, ageHours: number): number {
+  const engagement = m.reactions * 3 + m.forwards * 5 + m.views * 0.05;
+  return engagement > 0 ? engagement / Math.pow(Math.max(0, ageHours) + 2, 1.3) : 0;
+}
+
+/** The first instant of the trending window: midnight six days before today, in this time zone. */
+export function trendingSince(now: Date, timeZone: string): string {
+  return zonedTimeToUtc(addDays(localDate(now, timeZone), -(TRENDING_DAYS - 1)), 0, timeZone).toISOString();
+}
+
+/** Posts with more than 20 reactions from this week, highest score first. */
+function rankTrending(viewer: repo.UserRecord | null, now: Date, limit: number): repo.FeedPostRow[] {
+  const since = trendingSince(now, viewer?.settings.timeZone ?? 'UTC');
+  return repo
+    .trendingCandidates(viewer?.id ?? null, since, TRENDING_MIN_REACTIONS)
+    .map((r) => {
+      const m = { reactions: r.metrics.reactions?.value ?? 0, forwards: r.metrics.forwards?.value ?? 0, views: r.metrics.views?.value ?? 0 };
+      return { r, score: trendingScore(m, (now.getTime() - Date.parse(r.publishedAt)) / 3_600_000) };
+    })
+    .sort((a, b) => b.score - a.score)
+    .slice(0, limit)
+    .map(({ r }) => r);
+}
+
+/** The Trending tab and page: up to 50 trending posts, in full. Signed out, public channels only (by UTC days). */
+export async function loadTrendingPage(viewer: repo.UserRecord | null, now = new Date()): Promise<FollowingPost[]> {
+  return hydrate(rankTrending(viewer, now, TRENDING_PAGE).map((r) => ({ r })));
+}
+
+// ─── The dashboard's right column ───────────────────────────────────────────
+
+/** Each box on the right shows at most this many. */
+export const RAIL_COUNT = 5;
+
+export interface TrendingPost {
+  id: string;
+  at: string;
+  channel: FeedChannel;
+  path: string;
   preview: string | null;
   postKind: PostKind;
   mediaCount: number;
-  url: string | null;
+  /** A small picture from the post, read live from Telegram; null for text or private channels. */
+  thumbUrl: string | null;
   reactions: number;
-  /** Posted in one of your own channels. */
-  yours: boolean;
+  views: number;
+}
+export interface DiscoverChannel extends FeedChannel {
+  reason: string;
+  stars: number;
+}
+export interface DiscoverPerson extends FeedPerson {
+  reason: string;
 }
 export interface Feed {
-  posts: PopularPost[];
+  /** This week's top trending posts. */
+  trending: TrendingPost[];
+  /** Channels to star. */
+  discover: DiscoverChannel[];
+  /** People to follow. */
+  people: DiscoverPerson[];
   followers: (FeedPerson & { at: string; followsBack: boolean })[];
 }
 
+/** The right column: Trending, Discover channels, People to follow, New followers; 5 each at most. */
 export function loadFeed(viewer: repo.UserRecord, now = new Date()): Feed {
-  const since = new Date(now.getTime() - FEED_DAYS * 86_400_000).toISOString();
-  const rows = repo.popularPostsFor(viewer.id, since, POPULAR_REACTIONS);
-  const records = [...new Set(rows.map((r) => r.channelId))].map((id) => repo.getChannel(id)).filter((c): c is repo.ChannelRecord => !!c);
-  const photos = channelPhotos(records);
-  const channels = new Map(records.map((c) => [c.id, { id: c.id, title: c.title, handle: c.handle, photoUrl: photos.get(c.id) ?? null }]));
-  const posts = rows.flatMap((r) => {
-    const channel = channels.get(r.channelId);
-    return channel ? [{ at: r.publishedAt, channel, preview: r.textPreview, postKind: r.kind as PostKind, mediaCount: r.mediaCount, url: r.url, reactions: r.reactions, yours: r.yours }] : [];
+  const since = trendingSince(now, viewer.settings.timeZone);
+
+  const trendRows = rankTrending(viewer, now, RAIL_COUNT);
+  const channels = topSuggestions(
+    repo.discoverChannelCandidates(viewer.id, since).map((c) => scoreChannel(c, now)),
+    RAIL_COUNT,
+    (c) => c.channel.connectedAt,
+  );
+  const trendChannels = [...new Set(trendRows.map((r) => r.channelId))].map((id) => repo.getChannel(id)).filter((c): c is repo.ChannelRecord => !!c);
+  const photos = channelPhotos([...trendChannels, ...channels.map((x) => x.item.channel)]);
+
+  const trending = trendRows.flatMap((r): TrendingPost[] => {
+    const c = trendChannels.find((x) => x.id === r.channelId);
+    if (!c) return [];
+    const pictured = r.kind === 'photo' || r.kind === 'video' || r.kind === 'sticker';
+    return [
+      {
+        id: r.id,
+        at: r.publishedAt,
+        channel: feedChannel(c, photos),
+        path: postPath(c, r.externalId),
+        preview: r.textPreview,
+        postKind: r.kind,
+        mediaCount: r.mediaCount ?? 1,
+        thumbUrl: pictured && r.messageIds[0] && isLiveReadable(c) ? `/api/feed/media/${c.id}/${r.messageIds[0]}?small=1` : null,
+        reactions: r.metrics.reactions?.value ?? 0,
+        views: r.metrics.views?.value ?? 0,
+      },
+    ];
   });
 
-  const recent = repo.recentFollowers(viewer.id, 5);
+  const { counts } = repo.channelStars(channels.map((x) => x.item.channel.id), null);
+  const discover = channels.map((x) => ({ ...feedChannel(x.item.channel, photos), reason: x.reason, stars: counts.get(x.item.channel.id) ?? 0 }));
+
+  const people = topSuggestions(
+    repo.discoverPeopleCandidates(viewer.id, since, [TALLY_USER_ID]).map((p) => scorePerson(p, now)),
+    RAIL_COUNT,
+    (p) => p.createdAt,
+  ).map((x) => ({ name: x.item.name, handle: x.item.handle, avatarUrl: x.item.avatarUrl, reason: x.reason }));
+
+  const recent = repo.recentFollowers(viewer.id, RAIL_COUNT);
   const followingBack = repo.followedAmong(viewer.id, recent.map((f) => f.user.id));
   const followers = recent.map((f) => ({ name: f.user.name, handle: f.user.handle, avatarUrl: f.user.avatarUrl, at: f.at, followsBack: followingBack.has(f.user.id) }));
-  return { posts, followers };
+  return { trending, discover, people, followers };
 }
 
-/** A few creators the viewer doesn't follow yet, most followed first (Explore's order). */
-export function whoToFollow(viewer: repo.UserRecord, limit = 3): (FeedPerson & { bio: string | null })[] {
-  const candidates = repo.listPublicProfiles(limit + 20).filter((p) => p.id !== viewer.id);
-  const followed = repo.followedAmong(viewer.id, candidates.map((p) => p.id));
-  return candidates
-    .filter((p) => !followed.has(p.id))
-    .slice(0, limit)
-    .map((p) => ({ name: p.name, handle: p.handle, avatarUrl: p.avatarUrl, bio: p.bio }));
+// ─── The dashboard's middle column ──────────────────────────────────────────
+
+export const FOLLOWING_PAGE = 20;
+/** The feed covers this many days; older posts live on channel pages. */
+export const FEED_WINDOW_DAYS = 3;
+/** Suggested posts mixed into a full page of posts you follow. */
+export const SUGGESTED_PER_PAGE = 5;
+
+/**
+ * The feed: the last 3 days of posts in your own channels, channels you
+ * starred and creators you follow, newest first, 20 at a time, with up to 5
+ * suggestions per page from other public channels: the posts with the most
+ * reactions in the same span of time, mixed in by date. Once the posts you
+ * follow run out, suggestions fill the page, newest first.
+ */
+export async function loadFollowingFeed(viewer: repo.UserRecord, before: string | null, now = new Date()): Promise<{ posts: FollowingPost[]; older: string | null }> {
+  const since = new Date(now.getTime() - FEED_WINDOW_DAYS * 86_400_000).toISOString();
+  const followed = repo.followingPosts(viewer.id, before, since, FOLLOWING_PAGE + 1);
+  const full = followed.length > FOLLOWING_PAGE;
+  const mine = followed.slice(0, FOLLOWING_PAGE);
+  const suggestLimit = full ? SUGGESTED_PER_PAGE : FOLLOWING_PAGE - mine.length + SUGGESTED_PER_PAGE;
+  const suggested = repo.suggestedPosts(viewer.id, { before, after: full ? mine.at(-1)!.publishedAt : since, limit: suggestLimit + 1, by: full ? 'reactions' : 'time' });
+  const moreSuggested = !full && suggested.length > suggestLimit;
+  const page = [...mine.map((r) => ({ r, suggested: false })), ...suggested.slice(0, suggestLimit).map((r) => ({ r, suggested: true }))].sort((a, b) => b.r.publishedAt.localeCompare(a.r.publishedAt));
+  const posts = await hydrate(page);
+  const older = full || moreSuggested ? (page.at(-1)?.r.publishedAt ?? null) : null;
+  return { posts, older };
+}
+
+/** The Following tab: every post from the channels you starred and those of creators you follow, newest first, 20 at a time. */
+export async function loadFollowingOnly(viewer: repo.UserRecord, before: string | null): Promise<{ posts: FollowingPost[]; older: string | null }> {
+  const rows = repo.followedOnlyPosts(viewer.id, before, FOLLOWING_PAGE + 1);
+  const page = rows.slice(0, FOLLOWING_PAGE);
+  return { posts: await hydrate(page.map((r) => ({ r }))), older: rows.length > FOLLOWING_PAGE ? page.at(-1)!.publishedAt : null };
+}
+
+// ─── A post's own page ───────────────────────────────────────────────────────
+
+export interface PostPage {
+  post: FollowingPost;
+  /** A few more posts from the same channel, newest first. */
+  more: FollowingPost[];
+  /** The time zone to show times in: the viewer's, else the channel owner's. */
+  timeZone: string;
+}
+
+/**
+ * One post on its own page, like a tweet's. Same visibility as the channel's
+ * page: hidden when the owner's profile is private or suspended, except to
+ * the owner. `ref` is the channel's @handle or id; `messageId` the Telegram
+ * message id (an album item's id opens the album).
+ */
+export async function loadPostPage(ref: string, messageId: string, viewer: repo.UserRecord | null): Promise<PostPage | null> {
+  if (!/^\d{1,10}$/.test(messageId)) return null;
+  const channel = repo.findChannelByRef(ref);
+  if (!channel?.userId) return null;
+  const owner = repo.getUser(channel.userId);
+  if (!owner) return null;
+  if ((!owner.profilePublic || owner.suspendedAt) && viewer?.id !== owner.id) return null;
+  const row = repo.getFeedPost(channel.id, messageId, viewer?.id ?? null);
+  if (!row) return null;
+  const [post, ...more] = await hydrate([row, ...repo.channelRecentFeedPosts(channel.id, row.id, viewer?.id ?? null, 4)].map((r) => ({ r })));
+  // Deleted on Telegram since: the page goes with it.
+  if (!post || post.id !== row.id) return null;
+  return { post, more, timeZone: viewer?.settings.timeZone ?? owner.settings.timeZone };
 }

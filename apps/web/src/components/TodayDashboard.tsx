@@ -1,12 +1,9 @@
 import Link from 'next/link';
 import { formatShortDate, type DashboardModel, type GridCell } from '@emberly/core';
-import { ActivityGrid } from './ActivityGrid';
 import { ChannelAvatar } from './ChannelAvatar';
 import { channelPath } from './channelPath';
-import { activitySummary } from './Dashboard';
 import { ago } from './postFormat';
 import { IconCheck, IconChevron, IconFlame, IconLeaf, IconPause, IconTelegram } from './icons';
-import { YearList } from './YearList';
 
 export interface ChannelActivityRow {
   id: string;
@@ -19,27 +16,16 @@ export interface ChannelActivityRow {
 }
 
 /**
- * The dashboard's wide middle column: the year of activity (with day details
- * and the year switcher), then recent activity as one line per channel, each
- * opening the channel's page and its posts. Today's progress sits in the left
- * column (ProgressCard).
+ * The dashboard's wide middle column: recent activity in your own channels as
+ * one line per channel (each opens the channel's page), then the Following
+ * feed. Today's progress sits in the left column (ProgressCard). The year of
+ * activity lives on your profile and channel pages, not here.
  */
-export function CenterDashboard({ model, basePath, channels }: { model: DashboardModel; basePath: string; channels: ChannelActivityRow[] }) {
+export function CenterDashboard({ channels, feed }: { channels: ChannelActivityRow[]; feed: React.ReactNode }) {
   return (
     <div className="today-dash">
-      <section className="panel" aria-labelledby="activity-title">
-        <div className="panel-head">
-          <h2 className="panel-title" id="activity-title">
-            Activity
-          </h2>
-          <p className="panel-sub">{activitySummary(model)}</p>
-        </div>
-        <div className="ag-with-years">
-          <ActivityGrid key={model.grid.range.start} grid={model.grid} dayPosts={model.dayPosts} weekGoals={model.weekGoals} today={model.today} overview={model.overview} channels={channels} milestones={model.milestones} />
-          <YearList years={model.years} active={model.grid.year} href={basePath} />
-        </div>
-      </section>
-      <RecentActivity channels={channels} />
+      {channels.length > 0 ? <RecentActivity channels={channels} /> : null}
+      {feed}
     </div>
   );
 }

@@ -5,15 +5,15 @@ import { formatLongDate, zonedParts } from '@emberly/core';
 import { ChannelStatusChip } from '@/components/ChannelStatus';
 import { channelPath } from '@/components/channelPath';
 import { OverviewFeed } from '@/components/OverviewFeed';
-import { LeftSidebar, WhoToFollow } from '@/components/OverviewSidebar';
+import { LeftSidebar } from '@/components/OverviewSidebar';
 import { CenterDashboard, ProgressCard } from '@/components/TodayDashboard';
 import { IconArrow, IconInfo, IconTelegram } from '@/components/icons';
-import { DashboardSkeleton } from '@/components/Skeletons';
-import { parseYear } from '@/components/YearList';
+import { FeedTabsNav, FollowingFeed, type FeedTab } from '@/components/FollowingFeed';
+import { DashboardSkeleton, PanelSkeleton } from '@/components/Skeletons';
 import { requireUser } from '@/server/auth';
 import { channelPhotos } from '@/server/channelPhotos';
 import { loadContributedDashboard, loadDashboard } from '@/server/dashboard';
-import { loadFeed, whoToFollow } from '@/server/feed';
+import { loadFeed, loadFollowingFeed, loadFollowingOnly, loadTrendingPage } from '@/server/feed';
 import * as repo from '@/server/repo';
 
 export const metadata: Metadata = { title: 'Overview' };
@@ -35,9 +35,10 @@ function greeting(minutes: number) {
 
 async function Overview({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const user = await requireUser();
-  const { year, view } = await searchParams;
+  const { view, before, tab: tabParam } = await searchParams;
+  const tab: FeedTab = tabParam === 'following' || tabParam === 'trending' ? tabParam : 'foryou';
   const now = new Date();
-  const data = loadDashboard(user, now, parseYear(year));
+  const data = loadDashboard(user, now);
   const { channels, dashboard } = data;
   const first = user.name.split(' ')[0];
   const { minutes } = zonedParts(now, user.settings.timeZone);
@@ -46,7 +47,7 @@ async function Overview({ searchParams }: { searchParams: Promise<Record<string,
   const helping = repo.listContributedChannels(user.id);
 
   // Three columns, like GitHub: your progress, channels and stars on the
-  // left; the year and recent posts in the wide middle; what's new and who
+  // left; recent activity and the Following feed in the wide middle; what's new and who
   // to follow on the right. A banner, when there is one, spans all three.
   const own = repo.listChannels(user.id);
   const starredAll = repo.listStarredChannels(user.id);
@@ -66,9 +67,8 @@ async function Overview({ searchParams }: { searchParams: Promise<Record<string,
         <LeftSidebar progress={opts.progress} channels={[...channels.map((c) => side(c)), ...helping.map((h) => side(h.channel, true))]} starred={starredShown.map((c) => side(c))} starCount={starredAll.length} />
         <div className="ov-body">
           <div className="ov-main">{content}</div>
-          <aside className="ov-rail" aria-label="What’s new and who to follow">
+          <aside className="ov-rail" aria-label="Trending, channels and people to discover, new followers">
             <OverviewFeed feed={loadFeed(user, now)} />
-            <WhoToFollow people={whoToFollow(user)} />
           </aside>
         </div>
       </div>
@@ -78,13 +78,24 @@ async function Overview({ searchParams }: { searchParams: Promise<Record<string,
     const c = list.find((x) => x.handle);
     return c ? { telegramUrl: `https://t.me/${c.handle}`, channelTitle: list.length === 1 ? c.title : null } : { telegramUrl: null, channelTitle: null };
   };
+  // The Following feed reads posts live from Telegram, so it streams in after the rest of the page.
+  const olderThan = typeof before === 'string' && !Number.isNaN(Date.parse(before)) ? before : null;
+  const following = (basePath: string) => (
+    <section className="ffeed-section" aria-label="Feed">
+      <FeedTabsNav tab={tab} basePath={basePath} />
+      <Suspense key={`${tab}:${olderThan ?? ''}`} fallback={<PanelSkeleton rows={2} />}>
+        <FeedColumn user={user} tab={tab} before={olderThan} basePath={basePath} />
+      </Suspense>
+    </section>
+  );
   const wanted = typeof view === 'string' ? view : null;
   const helpView =
     helping.length > 0 && (channels.length === 0 || (wanted && wanted !== 'mine'))
-      ? loadContributedDashboard(user, helping.find((h) => h.channel.id === wanted)?.channel.id ?? helping[0]!.channel.id, now, parseYear(year))
+      ? loadContributedDashboard(user, helping.find((h) => h.channel.id === wanted)?.channel.id ?? helping[0]!.channel.id, now)
       : null;
+  // Switch between your own channels and ones you help run; with nothing to switch to, no tabs.
   const tabs =
-    channels.length + helping.length > 1 ? (
+    helping.length > 0 && channels.length + helping.length > 1 ? (
       <nav className="dash-views" aria-label="Dashboards">
         {channels.length > 0 ? (
           <Link href="/dashboard" className="dash-view" aria-current={!helpView ? 'page' : undefined}>
@@ -129,7 +140,7 @@ async function Overview({ searchParams }: { searchParams: Promise<Record<string,
           </div>
         </div>
         {tabs}
-        <CenterDashboard model={d} basePath={`/dashboard?view=${helpView.channel.id}`} channels={activityRows([helpView.channel])} />
+        <CenterDashboard channels={activityRows([helpView.channel])} feed={following(`/dashboard?view=${helpView.channel.id}`)} />
       </>,
       {
         progress: <ProgressCard model={d} {...postFrom([helpView.channel])} />,
@@ -148,6 +159,7 @@ async function Overview({ searchParams }: { searchParams: Promise<Record<string,
 
   if (channels.length === 0) {
     return frame(
+      <>
       <div className="onboard rise">
         <span className="onboard-icon">
           <IconTelegram size={22} />
@@ -162,7 +174,9 @@ async function Overview({ searchParams }: { searchParams: Promise<Record<string,
             Explore the demo
           </Link>
         </div>
-      </div>,
+      </div>
+      {following('/dashboard')}
+    </>,
     );
   }
 
@@ -205,8 +219,15 @@ async function Overview({ searchParams }: { searchParams: Promise<Record<string,
       ) : null}
 
       {tabs}
-      <CenterDashboard model={dashboard} basePath="/dashboard" channels={activityRows(own)} />
+      <CenterDashboard channels={activityRows(own)} feed={following('/dashboard')} />
     </>,
     { progress: <ProgressCard model={dashboard} {...postFrom(channels)} /> },
   );
+}
+
+/** One tab of the feed. Its posts are read live from Telegram, so it streams in after the rest of the page. */
+async function FeedColumn({ user, tab, before, basePath }: { user: repo.UserRecord; tab: FeedTab; before: string | null; basePath: string }) {
+  const { posts, older } =
+    tab === 'trending' ? { posts: await loadTrendingPage(user), older: null } : tab === 'following' ? await loadFollowingOnly(user, before) : await loadFollowingFeed(user, before);
+  return <FollowingFeed tab={tab} posts={posts} older={older} basePath={basePath} />;
 }

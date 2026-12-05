@@ -6,43 +6,47 @@ import { describe, expect, it } from 'vitest';
 process.env.DATA_DIR = mkdtempSync(path.join(os.tmpdir(), 'tally-feed-'));
 delete process.env.TELEGRAM_BOT_TOKEN;
 
-describe("Dashboard: What's new", () => {
-  it('shows posts with 20+ reactions from your channels, people you follow and channels you star, and your 5 newest followers', async () => {
+describe('Trending', () => {
+  it('counts this week: today and the six days before, in the viewer’s time zone', async () => {
+    const { trendingSince } = await import('@/server/feed');
+    expect(trendingSince(new Date('2026-12-05T10:00:00Z'), 'UTC')).toBe('2026-11-29T00:00:00.000Z');
+    expect(trendingSince(new Date('2026-12-05T10:00:00Z'), 'Africa/Addis_Ababa')).toBe('2026-11-28T21:00:00.000Z');
+  });
+
+  it('ranks this week’s posts with more than 20 reactions by engagement over age; suggests channels to star; lists your 5 newest followers', async () => {
     const repo = await import('@/server/repo');
-    const { loadFeed } = await import('@/server/feed');
+    const { loadFeed, loadTrendingPage, loadPostPage, trendingScore } = await import('@/server/feed');
     let n = 0;
     const make = (name: string, isPublic = true) => {
       const u = repo.createUser({ email: `feed${++n}@example.com`, name, passwordHash: 'x', settings: repo.defaultSettings('UTC') })!;
       if (!isPublic) repo.updateProfile(u.id, { name, handle: u.handle, bio: null, profilePublic: false, website: null, socials: [] });
       return u;
     };
-    const ch = (userId: string, title: string) => repo.upsertChannel({ platform: 'telegram', externalId: `-10077${++n}`, title, handle: null, status: 'active', statusDetail: null, source: 'live', userId })!;
+    const ch = (userId: string, title: string, handle: string | null = null) => repo.upsertChannel({ platform: 'telegram', externalId: `-10077${++n}`, title, handle, status: 'active', statusDetail: null, source: 'live', userId })!;
     const now = new Date();
     const at = (hours: number) => new Date(now.getTime() - hours * 3_600_000).toISOString();
-    const post = (channelId: string, id: string, hoursAgo: number, reactions: number) =>
-      repo.upsertPost(channelId, { externalId: id, publishedAt: at(hoursAgo), kind: 'text', textPreview: `post ${id}`, url: `https://t.me/x/${id}`, metrics: { reactions: { value: reactions, observedAt: at(0) } } }, 'live');
+    const post = (channelId: string, id: string, hoursAgo: number, reactions: number, views = 0) =>
+      repo.upsertPost(
+        channelId,
+        { externalId: id, publishedAt: at(hoursAgo), kind: 'text', textPreview: `post ${id}`, url: null, metrics: { reactions: { value: reactions, observedAt: at(0) }, views: { value: views, observedAt: at(0) } } },
+        'live',
+      );
 
     const me = make('Me');
-    const ada = make('Ada');
-    const bo = make('Bo');
     const stranger = make('Stranger');
     const secret = make('Secret', false);
-    const adas = ch(ada.id, 'Ada Channel');
-    const bos = ch(bo.id, 'Bo Channel');
-    const strangers = ch(stranger.id, 'Stranger Channel');
+    const strangers = ch(stranger.id, 'Stranger', 'strangerch');
     const hidden = ch(secret.id, 'Hidden');
     const mine = ch(me.id, 'Mine');
-    repo.follow(me.id, ada.id);
-    repo.starChannel(me.id, bos.id);
-    repo.starChannel(me.id, hidden.id);
 
-    post(adas.id, '1', 1, 45); // followed creator, popular
-    post(adas.id, '2', 2, 20); // exactly 20 counts
-    post(bos.id, '1', 3, 21); // starred channel, popular
-    post(strangers.id, '1', 1, 500); // nobody I follow or starred
-    post(hidden.id, '1', 1, 500); // owner is private
-    post(mine.id, '1', 1.5, 500); // my own channel shows too
-    post(adas.id, '3', 24 * 40, 999); // too old
+    post(strangers.id, 'fresh', 1, 25); // fresh
+    post(strangers.id, 'day', 30, 60); // more reactions, but a day older
+    post(mine.id, 'mine', 2, 21, 200); // my own counts too
+    post(strangers.id, 'twenty', 1, 20); // exactly 20: not more than 20
+    post(hidden.id, 'hidden', 1, 500); // owner is private
+    post(strangers.id, 'old', 24 * 8, 999); // before this week
+
+    expect(trendingScore({ reactions: 25, forwards: 0, views: 0 }, 1)).toBeGreaterThan(trendingScore({ reactions: 60, forwards: 0, views: 0 }, 30));
 
     // Seven followers: only the five newest show; private ones never.
     const fans = Array.from({ length: 7 }, (_, i) => make(`Fan ${i}`));
@@ -53,28 +57,35 @@ describe("Dashboard: What's new", () => {
     repo.follow(secret.id, me.id);
     repo.follow(me.id, fans[6]!.id);
 
+    const trending = await loadTrendingPage(me, now);
+    expect(trending.map((p) => p.preview)).toEqual(['post fresh', 'post mine', 'post day']);
+    expect(trending.map((p) => p.yours)).toEqual([false, true, false]);
+    expect(trending[0]!.path).toBe('/c/strangerch/p/fresh');
+    expect(trending[1]).toMatchObject({ reactions: 21, views: 200 });
+
+    // The right column: the top trending posts, and channels to discover: not yours, not private, not starred yet.
     const feed = loadFeed(me, now);
-    expect(feed.posts.map((p) => `${p.channel.title}:${p.reactions}`)).toEqual(['Ada Channel:45', 'Mine:500', 'Ada Channel:20', 'Bo Channel:21']);
-    expect(feed.posts.map((p) => p.yours)).toEqual([false, true, false, false]);
+    expect(feed.trending.map((t) => t.preview)).toEqual(['post fresh', 'post mine', 'post day']);
+    expect(feed.trending[0]!.path).toBe('/c/strangerch/p/fresh');
+    expect(feed.discover.map((c) => `${c.title}: ${c.reason}`)).toEqual(['Stranger: 105 reactions this week']);
+    repo.starChannel(me.id, strangers.id);
+    expect(loadFeed(me, now).discover).toEqual([]);
+    repo.unstarChannel(me.id, strangers.id);
     expect(feed.followers.map((f) => f.name)).toEqual(['Fan 6', 'Fan 5', 'Fan 4', 'Fan 3', 'Fan 2']);
     expect(feed.followers[0]!.followsBack).toBe(true);
     expect(feed.followers[1]!.followsBack).toBe(false);
-  });
-});
 
-describe('Creators to follow', () => {
-  it('suggests public creators you don’t follow yet, never yourself', async () => {
-    const repo = await import('@/server/repo');
-    const { whoToFollow } = await import('@/server/feed');
-    const make = (email: string, name: string) => repo.createUser({ email, name, passwordHash: 'x', settings: repo.defaultSettings('UTC') })!;
-    const me = make('wtf-me@example.com', 'Viewer');
-    const followed = make('wtf-a@example.com', 'Already');
-    const fresh = make('wtf-b@example.com', 'Fresh');
-    for (const u of [me, followed, fresh]) repo.upsertChannel({ platform: 'telegram', externalId: `-1006${u.id.slice(0, 6)}`, title: u.name, handle: null, status: 'active', statusDetail: null, source: 'live', userId: u.id });
-    repo.follow(me.id, followed.id);
-    const names = whoToFollow(me, 10).map((p) => p.name);
-    expect(names).toContain('Fresh');
-    expect(names).not.toContain('Already');
-    expect(names).not.toContain('Viewer');
+    // The Trending page: signed out, public channels only (Me's profile is public too).
+    expect((await loadTrendingPage(null, now)).map((p) => p.preview)).toEqual(['post fresh', 'post mine', 'post day']);
+
+    // A post's own page (ids are Telegram message numbers in real channels).
+    post(strangers.id, '77', 3, 4);
+    const page = await loadPostPage('strangerch', '77', null);
+    expect(page?.post).toMatchObject({ preview: 'post 77', reactions: 4, path: '/c/strangerch/p/77' });
+    expect(page?.more.map((m) => m.preview)).toContain('post fresh');
+    post(hidden.id, '5', 1, 1);
+    expect(await loadPostPage(hidden.id, '5', null)).toBeNull(); // private owner
+    expect(await loadPostPage(hidden.id, '5', secret)).not.toBeNull(); // except to the owner
+    expect(await loadPostPage('strangerch', '9999', null)).toBeNull();
   });
 });

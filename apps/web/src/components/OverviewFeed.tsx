@@ -1,70 +1,101 @@
 import Link from 'next/link';
-import type { Feed } from '@/server/feed';
-import { POPULAR_REACTIONS } from '@/server/feed';
+import type { Feed, TrendingPost } from '@/server/feed';
 import { Avatar } from './Avatar';
 import { ChannelAvatar } from './ChannelAvatar';
 import { channelPath } from './channelPath';
-import { IconHeart } from './icons';
+import { compact } from './FollowingFeed';
+import { IconEye, IconHeart } from './icons';
 import { ago, kindLabel } from './postFormat';
-import { FollowButton } from './SocialButtons';
+import { FollowButton, StarButton } from './SocialButtons';
 
 /**
- * Dashboard → What's new: posts that took off (20 reactions or more) in your
- * channels, channels you starred and creators you follow, and who followed
- * you lately.
+ * Dashboard → right column, top to bottom, at most 5 in each box: Trending
+ * (this week's posts with more than 20 reactions, each opening its page),
+ * Discover channels (to star) and People to follow (each with why it's
+ * suggested, see server/discover.ts), and New followers.
  */
 export function OverviewFeed({ feed }: { feed: Feed }) {
   return (
-    <section className="panel feed" aria-labelledby="feed-h">
-      <div className="ov-side-head">
-        <h2 id="feed-h">What’s new</h2>
-      </div>
+    <>
+      {feed.trending.length > 0 ? (
+        <section className="panel rail-box" aria-labelledby="trend-h">
+          <div className="ov-side-head">
+            <h2 id="trend-h">Trending</h2>
+            <Link href="/dashboard?tab=trending" className="rail-all small">
+              See all
+            </Link>
+          </div>
+          <ol className="trend-list">
+            {feed.trending.map((t, i) => (
+              <li key={t.id}>
+                <TrendingItem item={t} rank={i + 1} />
+              </li>
+            ))}
+          </ol>
+        </section>
+      ) : null}
 
-      {feed.posts.length === 0 ? (
-        <p className="feed-empty small muted">
-          Posts with {POPULAR_REACTIONS} or more reactions in your channels, channels you star and <Link href="/explore">creators you follow</Link> show up here.
-        </p>
-      ) : (
-        <ol className="feed-list">
-          {feed.posts.map((p) => (
-            <li key={`${p.channel.id}:${p.at}`} className="feed-post">
-              <div className="feed-post-head">
-                <ChannelAvatar src={p.channel.photoUrl} title={p.channel.title} size={22} />
-                <Link href={channelPath(p.channel)} className="feed-strong">
-                  {p.channel.title}
+      {feed.discover.length > 0 ? (
+        <section className="panel ov-suggest rail-box discover" aria-labelledby="discover-h">
+          <div className="ov-side-head">
+            <h2 id="discover-h">Discover channels</h2>
+            <Link href="/explore?tab=channels" className="rail-all small">
+              More
+            </Link>
+          </div>
+          <ul className="ov-suggest-list">
+            {feed.discover.map((c) => (
+              <li key={c.id}>
+                <ChannelAvatar src={c.photoUrl} title={c.title} size={40} />
+                <Link href={channelPath(c)} className="ov-suggest-name">
+                  <strong>{c.title}</strong>
+                  {c.handle ? <span className="faint small">@{c.handle}</span> : null}
+                  <span className="small muted rail-reason">{c.reason}</span>
                 </Link>
-                {p.yours ? <span className="feed-yours">Your channel</span> : null}
-                <time className="faint small" dateTime={p.at} suppressHydrationWarning>
-                  · {ago(p.at)}
-                </time>
-              </div>
-              <p className="feed-post-text">{p.preview ?? kindLabel(p.postKind, p.mediaCount)}</p>
-              <div className="feed-post-foot small">
-                <span className="feed-hot">
-                  <IconHeart size={13} /> {p.reactions.toLocaleString('en-US')} reactions
-                </span>
-                {p.url ? (
-                  <a href={p.url} target="_blank" rel="noopener noreferrer" className="faint">
-                    Open in Telegram
-                  </a>
-                ) : null}
-              </div>
-            </li>
-          ))}
-        </ol>
-      )}
+                <StarButton channelId={c.id} starred={false} count={c.stars} signedIn />
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
+
+      {feed.people.length > 0 ? (
+        <section className="panel ov-suggest rail-box" aria-labelledby="people-h">
+          <div className="ov-side-head">
+            <h2 id="people-h">People to follow</h2>
+            <Link href="/explore" className="rail-all small">
+              More
+            </Link>
+          </div>
+          <ul className="ov-suggest-list">
+            {feed.people.map((p) => (
+              <li key={p.handle}>
+                <Avatar name={p.name} seed={p.handle} src={p.avatarUrl} size={40} />
+                <Link href={`/u/${p.handle}`} className="ov-suggest-name">
+                  <strong>{p.name}</strong>
+                  <span className="faint small">@{p.handle}</span>
+                  <span className="small muted rail-reason">{p.reason}</span>
+                </Link>
+                <FollowButton handle={p.handle} following={false} signedIn size="sm" />
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
 
       {feed.followers.length > 0 ? (
-        <div className="feed-followers">
-          <h3 className="feed-sub">New followers</h3>
+        <section className="panel feed-followers rail-box" aria-labelledby="followers-h">
+          <div className="ov-side-head">
+            <h2 id="followers-h">New followers</h2>
+          </div>
           <ul>
             {feed.followers.map((f) => (
               <li key={f.handle}>
-                <Avatar name={f.name} seed={f.handle} src={f.avatarUrl} size={28} />
+                <Avatar name={f.name} seed={f.handle} src={f.avatarUrl} size={32} />
                 <span className="feed-follower-text">
                   <Link href={`/u/${f.handle}`} className="feed-strong">
                     {f.name}
-                  </Link>{' '}
+                  </Link>
                   <span className="faint small" suppressHydrationWarning>
                     followed you · {ago(f.at)}
                   </span>
@@ -73,8 +104,39 @@ export function OverviewFeed({ feed }: { feed: Feed }) {
               </li>
             ))}
           </ul>
-        </div>
+        </section>
       ) : null}
-    </section>
+    </>
+  );
+}
+
+/** One trending post: rank, channel, a line of text, its numbers and a thumbnail; opens the post's page. */
+function TrendingItem({ item: t, rank }: { item: TrendingPost; rank: number }) {
+  return (
+    <Link href={t.path} className="trend-item">
+      <span className={`trend-rank r${rank}`}>{rank}</span>
+      <span className="trend-main">
+        <span className="trend-ch">
+          <ChannelAvatar src={t.channel.photoUrl} title={t.channel.title} size={18} />
+          <span className="trend-ch-name">{t.channel.title}</span>
+          <time className="trend-time" dateTime={t.at} suppressHydrationWarning>
+            {ago(t.at)}
+          </time>
+        </span>
+        <span className={`trend-text ${t.preview ? '' : 'is-kind'}`}>{t.preview ?? kindLabel(t.postKind, t.mediaCount)}</span>
+        <span className="trend-stats">
+          <span title={`${t.reactions.toLocaleString('en-US')} reactions`}>
+            <IconHeart size={12} /> {compact(t.reactions)}
+          </span>
+          <span title={`${t.views.toLocaleString('en-US')} views`}>
+            <IconEye size={12} /> {compact(t.views)}
+          </span>
+        </span>
+      </span>
+      {t.thumbUrl ? (
+        // eslint-disable-next-line @next/next/no-img-element -- a 320px thumbnail read live from Telegram through our route; not stored
+        <img className="trend-thumb" src={t.thumbUrl} alt="" width={52} height={52} loading="lazy" decoding="async" />
+      ) : null}
+    </Link>
   );
 }

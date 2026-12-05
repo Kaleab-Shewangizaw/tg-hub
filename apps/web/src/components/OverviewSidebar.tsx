@@ -1,8 +1,6 @@
 import Link from 'next/link';
-import { Avatar } from './Avatar';
 import { ChannelAvatar } from './ChannelAvatar';
 import { channelPath } from './channelPath';
-import { FollowButton } from './SocialButtons';
 
 interface SideChannel {
   id: string;
@@ -70,29 +68,3 @@ export function LeftSidebar({ progress, channels, starred, starCount }: { progre
 }
 
 /** Dashboard, right column: a few creators to follow, the way X suggests them. */
-export function WhoToFollow({ people }: { people: { name: string; handle: string; avatarUrl: string | null; bio: string | null }[] }) {
-  if (people.length === 0) return null;
-  return (
-    <section className="panel ov-suggest" aria-labelledby="suggest-h">
-      <div className="ov-side-head">
-        <h2 id="suggest-h">Who to follow</h2>
-      </div>
-      <ul className="ov-suggest-list">
-        {people.map((p) => (
-          <li key={p.handle}>
-            <Avatar name={p.name} seed={p.handle} src={p.avatarUrl} size={40} />
-            <Link href={`/u/${p.handle}`} className="ov-suggest-name">
-              <strong>{p.name}</strong>
-              <span className="faint small">@{p.handle}</span>
-              {p.bio ? <span className="small muted ov-suggest-bio">{p.bio}</span> : null}
-            </Link>
-            <FollowButton handle={p.handle} following={false} signedIn size="sm" />
-          </li>
-        ))}
-      </ul>
-      <Link href="/explore" className="ov-more small">
-        Show more
-      </Link>
-    </section>
-  );
-}
