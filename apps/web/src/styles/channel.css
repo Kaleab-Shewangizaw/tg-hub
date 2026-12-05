@@ -837,3 +837,14 @@
   letter-spacing: 0.04em;
   pointer-events: none;
 }
+
+/* The profile's main button, with the profile card download beside it. */
+.profile-cta:has(.profile-card-dl) {
+  grid-template-columns: 1fr auto;
+  gap: 8px;
+}
+.profile-cta .profile-card-dl {
+  width: auto;
+  place-items: center;
+  padding-inline: 11px;
+}

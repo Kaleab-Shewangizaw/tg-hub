@@ -52,6 +52,8 @@ export interface Recap {
   weekdays: number[];
   /** Posts per local hour, midnight first. */
   hours: number[];
+  /** Posts and reactions per channel this year, busiest first. */
+  byChannel: { channelId: string; posts: number; reactions: number }[];
   /** Medals first earned this year. */
   medals: { name: string; mark: string }[];
   /** Week columns, Sunday or Monday first like the page's grid. */
@@ -145,6 +147,12 @@ export function buildRecap(d: DashboardModel, year: number): Recap {
     busiestMonth: month ? { label: MONTHS[month[0]]!, posts: month[1] } : null,
     busiestWeekday: weekday ? { label: WEEKDAYS[weekday[0]]!, posts: weekday[1] } : null,
     peakHour: hour ? { hour: hour[0], posts: hour[1] } : null,
+    byChannel: [...posts.reduce((m, p) => {
+      const c = m.get(p.channelId) ?? { channelId: p.channelId, posts: 0, reactions: 0 };
+      c.posts += 1;
+      c.reactions += p.reactions ?? 0;
+      return m.set(p.channelId, c);
+    }, new Map<string, { channelId: string; posts: number; reactions: number }>()).values()].sort((a, b) => b.reactions - a.reactions || b.posts - a.posts),
     monthly: Array.from({ length: 12 }, (_, i) => months.get(i) ?? 0),
     weekdays: [1, 2, 3, 4, 5, 6, 0].map((i) => weekdays.get(i) ?? 0),
     hours: Array.from({ length: 24 }, (_, i) => hours.get(i) ?? 0),

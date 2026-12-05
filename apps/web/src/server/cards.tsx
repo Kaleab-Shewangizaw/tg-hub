@@ -5,7 +5,6 @@ import path from 'node:path';
 import { emojiSrc } from '@/components/ReactionEmoji';
 import type { DashboardModel } from '@emberly/core';
 import type { PublicProfile } from './profile';
-import { config } from './config';
 import { clip, compact, OgAvatar } from './og';
 import { buildRecap, hourLabel, MONTHS, type Recap, type RecapCell } from './recap';
 
@@ -28,9 +27,12 @@ export const CARD_KINDS = {
   months: { ...FEED, label: 'Month by month' },
   rhythm: { ...FEED, label: 'When you post' },
   reactions: { ...FEED, label: 'Reactions' },
+  channels: { ...FEED, label: 'Your channels' },
   medals: { ...FEED, label: 'Medals' },
   top: { ...FEED, label: 'Top post' },
   square: { width: 1080, height: 1080, label: 'Square' },
+  /** Not part of the recap: the profile itself, as a picture to share any time. */
+  profile: { ...FEED, label: 'Profile card' },
 } as const;
 
 export type CardKind = keyof typeof CARD_KINDS;
@@ -71,7 +73,6 @@ function Emoji({ label, size }: { label: string; size: number }) {
 
 const fmt = (n: number) => n.toLocaleString('en-US');
 const plural = (n: number, one: string, many = `${one}s`) => (n === 1 ? one : many);
-const host = () => new URL(config.appUrl).host;
 
 /** Whose year a card shows: a person across their channels. The cards need only this much. */
 export interface CardSubject {
@@ -83,10 +84,23 @@ export interface CardSubject {
   /** The page the card points back to: /u/handle. */
   path: string;
   dashboard: DashboardModel;
+  /** Their own channels that everyone can see (hidden ones never go on a card). */
+  channels: { id: string; title: string; handle: string | null; photoUrl: string | null; memberCount: number | null; posts: number; stars: number }[];
+  /** What the profile card shows besides the activity. */
+  profile: { bio: string | null; followers: number; following: number; stars: number };
 }
 
 export function profileSubject(p: PublicProfile): CardSubject {
-  return { id: p.handle, title: p.name, photoUrl: p.avatarUrl, byline: `@${p.handle}`, path: `/u/${p.handle}`, dashboard: p.dashboard };
+  return {
+    id: p.handle,
+    title: p.name,
+    photoUrl: p.avatarUrl,
+    byline: `@${p.handle}`,
+    path: `/u/${p.handle}`,
+    dashboard: p.dashboard,
+    channels: p.channels.filter((c) => !c.contributor && !c.hidden),
+    profile: { bio: p.bio, followers: p.followers, following: p.following, stars: p.stars },
+  };
 }
 
 /** One card's colours: a bold background and the ink that reads on it. */
@@ -119,6 +133,7 @@ const THEMES = {
   pink: onDark('#ffffff', 'rgba(255,255,255,0.85)', '#ff4f8b'),
   cream: onLight('#141414', 'rgba(20,20,20,0.62)', '#fff4d6', '20,20,20'),
   paper: onLight('#111111', 'rgba(17,17,17,0.6)', '#f4f2ec', '17,17,17'),
+  violet: onDark('#ffffff', 'rgba(255,255,255,0.8)', '#6d4dff'),
 } satisfies Record<string, Theme>;
 
 /** Tally's squares, big and faint, tumbling out of a corner. */
@@ -164,7 +179,7 @@ function Shell({ c, t, width, height, pad = 80, children }: { c: CardSubject; t:
           <Brand t={t} />
         </div>
         <div style={{ display: 'flex', flexDirection: 'column', flex: 1 }}>{children}</div>
-        <div style={{ display: 'flex', fontSize: 26, fontWeight: 600, color: t.sub }}>{`${host()}${c.path}`}</div>
+        <div style={{ display: 'flex', fontSize: 30, fontWeight: 900, color: t.sub }}>{c.byline}</div>
       </div>
     </div>
   );
@@ -517,6 +532,116 @@ export function TopPostCard({ c, r }: { c: CardSubject; r: Recap }) {
   );
 }
 
+/** Their channels with this year's numbers, the best (most reactions, then posts) first. */
+function channelRows(c: CardSubject, r: Recap) {
+  const year = new Map(r.byChannel.map((x) => [x.channelId, x]));
+  return c.channels
+    .map((ch) => ({ ...ch, posts: year.get(ch.id)?.posts ?? 0, reactions: year.get(ch.id)?.reactions ?? 0 }))
+    .sort((a, b) => b.reactions - a.reactions || b.posts - a.posts);
+}
+
+export function ChannelsCard({ c, r }: { c: CardSubject; r: Recap }) {
+  const t = THEMES.violet;
+  const rows = channelRows(c, r).filter((x) => x.posts > 0).slice(0, 4);
+  const best = rows[0]!;
+  return (
+    <Topic c={c} t={t} eyebrow={`Your channels in ${r.year}`} title={clip(best.title, 16)} titleSize={best.title.length > 10 ? 110 : 140} sub="led the way">
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
+        {rows.map((ch, i) => {
+          const top = i === 0;
+          return (
+            <div key={ch.id} style={{ display: 'flex', alignItems: 'center', gap: 26, padding: top ? '30px 34px' : '22px 30px', borderRadius: 32, background: top ? '#ffffff' : t.wash, color: top ? '#1b1140' : t.ink }}>
+              <OgAvatar name={ch.title} seed={ch.id} src={ch.photoUrl} size={top ? 110 : 80} />
+              <div style={{ display: 'flex', flexDirection: 'column', flex: 1 }}>
+                {top ? <div style={{ display: 'flex', fontSize: 22, fontWeight: 900, letterSpacing: 4, color: '#6d4dff' }}>TOP CHANNEL</div> : null}
+                <div style={{ display: 'flex', fontSize: top ? 44 : 36, fontWeight: 900, letterSpacing: -0.5 }}>{clip(ch.title, top ? 20 : 24)}</div>
+                <div style={{ display: 'flex', fontSize: 26, fontWeight: 600, opacity: 0.7 }}>{`${fmt(ch.posts)} ${plural(ch.posts, 'post')}${ch.reactions ? ` · ${compact(ch.reactions)} ${plural(ch.reactions, 'reaction')}` : ''}`}</div>
+              </div>
+              {top ? <Emoji label="🏆" size={96} /> : null}
+            </div>
+          );
+        })}
+      </div>
+    </Topic>
+  );
+}
+
+/**
+ * The profile as a picture: who they are, their numbers, the last year of
+ * activity, medals and channels. Made to share any time, like a screenshot of
+ * the page but laid out for a phone screen.
+ */
+export function ProfileCard({ c }: { c: CardSubject; r: Recap }) {
+  const t = THEMES.paper;
+  const d = c.dashboard;
+  const blue: Theme = { ...t, levels: ['rgba(47,107,255,0.1)', 'rgba(47,107,255,0.35)', 'rgba(47,107,255,0.55)', 'rgba(47,107,255,0.78)', '#2f6bff'] };
+  const weeks: RecapCell[][] = d.grid.weeks.map((col) => col.map((g) => ({ date: g.date, posts: g.count, level: g.level, state: g.state === 'future' ? 'future' : g.state === 'untracked' ? 'untracked' : 'tracked' })));
+  const medals = earnedMedals(c).slice(0, 6);
+  const stats = [
+    { value: compact(d.grid.totals.posts), label: 'posts this year' },
+    { value: compact(c.profile.followers), label: plural(c.profile.followers, 'follower') },
+    { value: compact(c.profile.stars), label: plural(c.profile.stars, 'star') },
+    { value: `${fmt(d.streaks.best)}`, label: `best ${d.streaks.unit} streak` },
+  ];
+  return (
+    <div style={{ width: FEED.width, height: FEED.height, display: 'flex', position: 'relative', background: t.bg, color: t.ink, fontFamily: 'Geist', overflow: 'hidden' }}>
+      <div style={{ position: 'absolute', left: 0, top: 0, width: FEED.width, height: 330, display: 'flex', background: '#2f6bff' }}>
+        <Squares t={THEMES.blue} width={FEED.width} />
+      </div>
+      <div style={{ display: 'flex', flexDirection: 'column', width: FEED.width, height: FEED.height, padding: '70px 80px 64px' }}>
+        <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+          <Brand t={THEMES.blue} />
+        </div>
+        <div style={{ display: 'flex', alignItems: 'flex-end', gap: 36, marginTop: 40 }}>
+          <div style={{ display: 'flex', padding: 8, borderRadius: 999, background: t.bg }}>
+            <OgAvatar name={c.title} seed={c.id} src={c.photoUrl} size={210} />
+          </div>
+          <div style={{ display: 'flex', flexDirection: 'column', paddingBottom: 10 }}>
+            <div style={{ display: 'flex', fontSize: 70, fontWeight: 900, letterSpacing: -2, lineHeight: 1 }}>{clip(c.title, 18)}</div>
+            <div style={{ display: 'flex', fontSize: 34, fontWeight: 600, color: t.sub, marginTop: 8 }}>{c.byline}</div>
+          </div>
+        </div>
+        {c.profile.bio ? <div style={{ display: 'flex', fontSize: 32, lineHeight: 1.35, color: t.sub, marginTop: 28 }}>{clip(c.profile.bio.replace(/\s+/g, ' '), 120)}</div> : null}
+
+        {/* The rest spreads down the card, so a short profile still fills it. */}
+        <div style={{ display: 'flex', flexDirection: 'column', flex: 1, justifyContent: 'space-around', marginTop: 10 }}>
+        <div style={{ display: 'flex', gap: 16 }}>
+          {stats.map((x) => (
+            <div key={x.label} style={{ display: 'flex', flexDirection: 'column', flex: 1, padding: '20px 22px', borderRadius: 26, background: t.wash }}>
+              <div style={{ display: 'flex', fontSize: 50, fontWeight: 900, letterSpacing: -1.5 }}>{x.value}</div>
+              <div style={{ display: 'flex', fontSize: 22, fontWeight: 600, color: t.sub }}>{x.label}</div>
+            </div>
+          ))}
+        </div>
+
+        <div style={{ display: 'flex' }}>
+          <Panel t={t} padding={28} grow>
+            <YearGrid t={blue} weeks={weeks} width={FEED.width - 2 * 80 - 2 * 28} />
+          </Panel>
+        </div>
+
+        {medals.length ? (
+          <div style={{ display: 'flex', alignItems: 'center', gap: 18 }}>
+            {medals.map((m) => (
+              <Coin key={m.id} mark={m.mark} tier={m.tier} size={112} />
+            ))}
+          </div>
+        ) : null}
+
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 14 }}>
+          {c.channels.slice(0, 4).map((ch) => (
+            <div key={ch.id} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '10px 20px 10px 10px', borderRadius: 999, background: t.wash }}>
+              <OgAvatar name={ch.title} seed={ch.id} src={ch.photoUrl} size={48} />
+              <div style={{ display: 'flex', fontSize: 26, fontWeight: 900 }}>{clip(ch.title, 20)}</div>
+            </div>
+          ))}
+        </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 /** Earned medals, best tier first. */
 const earnedMedals = (c: CardSubject) => c.dashboard.medals.filter((m) => m.earned).sort((a, b) => b.tier - a.tier);
 
@@ -535,6 +660,8 @@ export function availableCards(c: CardSubject, r: Recap): CardKind[] {
     if (k === 'reactions') return r.reactions >= 5 && r.topReactions.length > 0;
     if (k === 'top') return r.topPost != null;
     if (k === 'medals') return earnedMedals(c).length > 0;
+    if (k === 'channels') return channelRows(c, r).filter((x) => x.posts > 0).length >= 2;
+    if (k === 'profile') return false;
     return true;
   });
 }
@@ -548,7 +675,9 @@ export const CARD_VIEWS: Record<CardKind, (props: { c: CardSubject; r: Recap }) 
   reactions: ReactionsCard,
   medals: MedalsCard,
   top: TopPostCard,
+  channels: ChannelsCard,
   square: SquareCard,
+  profile: ProfileCard,
 };
 
 /** The year a subject's dashboard covers: its ?year=, else the current one. */
@@ -560,7 +689,8 @@ export function cardResponse(subject: CardSubject, kind: string, download: boole
   const year = recapYear(subject.dashboard);
   const Card = CARD_VIEWS[kind];
   const { width, height } = CARD_KINDS[kind];
-  const file = `tally-${subject.path.split('/').pop()!.toLowerCase()}-${year}-${kind}.png`;
+  const who = subject.path.split('/').pop()!.toLowerCase();
+  const file = kind === 'profile' ? `tally-${who}.png` : `tally-${who}-${year}-${kind}.png`;
   return new ImageResponse(<Card c={subject} r={buildRecap(subject.dashboard, year)} />, {
     width,
     height,
