@@ -6,7 +6,9 @@ import { requireAdmin } from '@/server/auth';
 import { BOT_COMMANDS, BOT_DESCRIPTION, BOT_SHORT_DESCRIPTION } from '@/server/botCommands';
 import { botSettings, KEYS, type Delivery } from '@/server/botSettings';
 import { config } from '@/server/config';
-import { checkMtprotoCredentials, historyLimits, HISTORY_LIMITS_MAX, setHistoryLimits, type HistoryLimits } from '@/server/history';
+import { checkMtprotoCredentials, historyLimits, HISTORY_LIMITS_MAX, refreshAllMetricsNow, setHistoryLimits, type HistoryLimits } from '@/server/history';
+import { cancelReaderSignIn, readerAccount, signOutReader, startReaderSignIn, submitReaderCode, submitReaderPassword, type ReaderStep } from '@/server/reader';
+import { consume } from '@/server/rateLimit';
 import { runReminderJob } from '@/server/reminders';
 import * as repo from '@/server/repo';
 import { ALLOWED_UPDATES } from '@emberly/telegram';
@@ -177,4 +179,43 @@ export async function saveHistoryLimitsAction(_prev: BotActionState, fd: FormDat
   log(admin, 'Changed history fetch limits', `${describe(before)} → ${describe(next)}`);
   refresh();
   return { ok: true, message: 'Saved. Applies to the next fetch.', error: null };
+}
+
+/**
+ * The reader account's sign-in, one step per submit: `intent` is phone, code,
+ * password or cancel. Telegram limits attempts itself; this adds a cap per
+ * admin so a stuck form can't hammer it.
+ */
+export async function readerSignInAction(prev: ReaderStep, fd: FormData): Promise<ReaderStep> {
+  const admin = await requireAdmin();
+  const intent = String(fd.get('intent') ?? '');
+  if (intent === 'cancel') {
+    cancelReaderSignIn();
+    return { step: 'phone', error: null };
+  }
+  if (!consume([{ key: `reader-signin:${admin.id}`, max: 20, windowMs: 60 * 60_000 }]).ok) {
+    const error = 'Too many tries. Wait an hour and try again.';
+    return prev.step === 'done' ? { step: 'phone', error } : { ...prev, error };
+  }
+  const next =
+    intent === 'code'
+      ? await submitReaderCode(String(fd.get('code') ?? ''))
+      : intent === 'password'
+        ? await submitReaderPassword(String(fd.get('password') ?? ''))
+        : await startReaderSignIn(String(fd.get('phone') ?? ''));
+  if (next.step === 'done') {
+    log(admin, 'Signed in reader account', `${next.account.name}${next.account.username ? ` (@${next.account.username})` : ''}`);
+    // Fill in reactions on every post now, not at tomorrow's daily refresh.
+    refreshAllMetricsNow();
+    refresh();
+  }
+  return next;
+}
+
+export async function signOutReaderAction() {
+  const admin = await requireAdmin();
+  const account = readerAccount();
+  await signOutReader();
+  log(admin, 'Signed out reader account', account?.name);
+  refresh();
 }

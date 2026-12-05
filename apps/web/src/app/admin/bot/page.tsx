@@ -1,15 +1,16 @@
 import type { Metadata } from 'next';
 import { Suspense } from 'react';
-import { clearApiCredentialsAction, removeBotAction, webhookInfo } from '@/app/actions/bot';
+import { clearApiCredentialsAction, removeBotAction, signOutReaderAction, webhookInfo } from '@/app/actions/bot';
 import { ConfirmSubmit } from '@/components/admin/AdminForms';
 import { BotStatusRows } from '@/components/admin/BotStatus';
-import { ApiCredentialsForm, DeliveryForm, HistoryLimitsForm, RunRemindersButton, TestMessageButton, TokenForm } from '@/components/admin/BotForms';
+import { ApiCredentialsForm, DeliveryForm, HistoryLimitsForm, ReaderSignInForm, RunRemindersButton, TestMessageButton, TokenForm } from '@/components/admin/BotForms';
 import { ago } from '@/components/admin/format';
 import { PanelSkeleton } from '@/components/Skeletons';
 import { requireAdmin } from '@/server/auth';
 import { botSettings, KEYS } from '@/server/botSettings';
 import { config } from '@/server/config';
 import { DEFAULT_HISTORY_LIMITS, historyLimits } from '@/server/history';
+import { readerAccount, readerError, readerPendingStep } from '@/server/reader';
 import * as repo from '@/server/repo';
 
 export const metadata: Metadata = { title: 'Bot' };
@@ -46,6 +47,8 @@ async function Bot() {
     }
   })();
   const linked = repo.countTelegramLinked();
+  const reader = readerAccount();
+  const readerProblem = readerError();
 
   const rows: { label: string; value: string; tone?: 'ok' | 'warn' }[] = [
     { label: 'Bot', value: connected ? (s.botUsername ? `@${s.botUsername}` : 'Connected') : 'Not connected', tone: connected ? 'ok' : 'warn' },
@@ -175,6 +178,44 @@ async function Bot() {
               </form>
             ) : null}
             <p className="faint small">These identify this Tally server as an app, not a person. The bot still signs in with its own token, so nobody’s Telegram account is used.</p>
+          </section>
+        ) : null}
+
+        {connected && s.apiId && s.apiHash ? (
+          <section className="panel" aria-labelledby="reader-h">
+            <div className="panel-head">
+              <h2 id="reader-h" className="panel-title">
+                Reader account
+              </h2>
+              <span className={`chip ${reader ? 'chip-mint' : 'chip-outline'}`}>{reader ? 'On' : 'Off'}</span>
+            </div>
+            <p className="small muted" style={{ marginBottom: 14 }}>
+              Telegram hides reaction counts from bots, so the bot only sees reactions that happen after it joins a channel. A regular Telegram account signed in here reads the reactions on every post, old and new, along with views and forwards. Public channels need nothing more; for a private channel, join it with this account.
+            </p>
+            {readerProblem ? (
+              <p className="err small" role="alert" style={{ marginBottom: 14 }}>
+                {readerProblem}
+              </p>
+            ) : null}
+            {reader ? (
+              <>
+                <BotStatusRows
+                  rows={[
+                    { label: 'Signed in as', value: `${reader.name}${reader.username ? ` (@${reader.username})` : ''}`, tone: 'ok' },
+                    { label: 'Phone', value: `Ends in ${reader.phoneHint}` },
+                    { label: 'Since', value: ago(reader.signedInAt) },
+                  ]}
+                />
+                <form action={signOutReaderAction} className="adm-remove-bot">
+                  <ConfirmSubmit message="Sign out the reader account? Reactions on older posts stop updating; new reactions still arrive through the bot." className="btn btn-sm btn-ghost btn-warn">
+                    Sign out
+                  </ConfirmSubmit>
+                </form>
+              </>
+            ) : (
+              <ReaderSignInForm start={readerPendingStep() ?? { step: 'phone', error: null }} />
+            )}
+            <p className="faint small">Use an account made just for this, never your personal one. Its session is stored in this server’s database and its backups, and gives full access to that account. Signing out here ends the session on Telegram too.</p>
           </section>
         ) : null}
 

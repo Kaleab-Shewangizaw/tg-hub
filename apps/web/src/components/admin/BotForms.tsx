@@ -2,15 +2,16 @@
 
 import { useActionState } from 'react';
 import { useFormStatus } from 'react-dom';
-import { runRemindersAction, saveApiCredentialsAction, saveBotTokenAction, saveHistoryLimitsAction, sendTestAction, setDeliveryAction, type BotActionState } from '@/app/actions/bot';
+import { readerSignInAction, runRemindersAction, saveApiCredentialsAction, saveBotTokenAction, saveHistoryLimitsAction, sendTestAction, setDeliveryAction, type BotActionState } from '@/app/actions/bot';
 import type { HistoryLimits } from '@/server/history';
+import type { ReaderStep } from '@/server/reader';
 
 const initial: BotActionState = { ok: false, message: null, error: null };
 
-function Submit({ children, className = 'btn btn-sm', pending: label }: { children: React.ReactNode; className?: string; pending?: string }) {
+function Submit({ children, className = 'btn btn-sm', pending: label, name, value }: { children: React.ReactNode; className?: string; pending?: string; name?: string; value?: string }) {
   const { pending } = useFormStatus();
   return (
-    <button type="submit" className={className} disabled={pending}>
+    <button type="submit" className={className} disabled={pending} name={name} value={value}>
       {pending ? (label ?? 'Working…') : children}
     </button>
   );
@@ -162,6 +163,79 @@ export function RunRemindersButton() {
         Run reminders now
       </Submit>
       <Result state={state} />
+    </form>
+  );
+}
+
+/** Admin → Bot → Reader account: phone, then the code Telegram sends, then the 2-step password if there is one. */
+export function ReaderSignInForm({ start }: { start: ReaderStep }) {
+  const [state, action] = useActionState(readerSignInAction, start);
+  if (state.step === 'done')
+    return (
+      <p className="saved-note small" role="status">
+        Signed in as {state.account.name}. Reading the reactions on every post now; this takes a few minutes.
+      </p>
+    );
+  const error = state.error ? (
+    <p className="err small" role="alert">
+      {state.error}
+    </p>
+  ) : null;
+  const startOver = (
+    <button type="submit" name="intent" value="cancel" className="btn btn-sm btn-ghost" formNoValidate>
+      Start over
+    </button>
+  );
+
+  if (state.step === 'code')
+    return (
+      <form action={action} className="adm-form">
+        <div className="field">
+          <label htmlFor="reader-code">Login code</label>
+          <div className="row-form">
+            <input id="reader-code" name="code" inputMode="numeric" className="input mono" placeholder="12345" autoComplete="one-time-code" spellCheck={false} autoFocus required />
+            <Submit name="intent" value="code" pending="Checking…">
+              Sign in
+            </Submit>
+          </div>
+          <span className="hint">{state.via === 'app' ? 'Telegram sent it to the account’s Telegram app, as a message from “Telegram”.' : 'Telegram sent it by SMS.'}</span>
+        </div>
+        {error}
+        {startOver}
+      </form>
+    );
+
+  if (state.step === 'password')
+    return (
+      <form action={action} className="adm-form">
+        <div className="field">
+          <label htmlFor="reader-password">2-step verification password</label>
+          <div className="row-form">
+            <input id="reader-password" name="password" type="password" className="input" autoComplete="off" autoFocus required />
+            <Submit name="intent" value="password" pending="Checking…">
+              Sign in
+            </Submit>
+          </div>
+          <span className="hint">This account has a cloud password.{state.hint ? ` Hint: ${state.hint}` : ''}</span>
+        </div>
+        {error}
+        {startOver}
+      </form>
+    );
+
+  return (
+    <form action={action} className="adm-form">
+      <div className="field">
+        <label htmlFor="reader-phone">Phone number</label>
+        <div className="row-form">
+          <input id="reader-phone" name="phone" type="tel" className="input mono" placeholder="+251 91 234 5678" autoComplete="off" required />
+          <Submit name="intent" value="phone" pending="Sending…">
+            Send code
+          </Submit>
+        </div>
+        <span className="hint">The reader account’s number, with its country code.</span>
+      </div>
+      {error}
     </form>
   );
 }

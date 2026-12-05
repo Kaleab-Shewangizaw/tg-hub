@@ -8,6 +8,7 @@ import { botSettings, KEYS } from './botSettings';
 import { sha256 } from './auth';
 import { checkMedals } from './notify';
 import { consume } from './rateLimit';
+import { connectReader, dropRevokedReader, isReaderRevoked, resolveChannelAsReader } from './reader';
 import * as repo from './repo';
 
 /**
@@ -21,7 +22,9 @@ import * as repo from './repo';
  * a manual import, so posts look identical whichever way they arrived.
  *
  * Needs an api_id and api_hash (my.telegram.org). They identify the app, not
- * a person; the bot still signs in with its own token.
+ * a person; the bot still signs in with its own token. When a reader account
+ * is signed in (reader.ts), channels it can see are read through it instead,
+ * because only a user account gets reaction counts.
  */
 
 const BATCH = 100;
@@ -177,9 +180,9 @@ async function fetchHistory(channelId: string) {
   if (!channel || channel.platform !== 'telegram') throw new Error('Channel not found');
   const bareId = channel.externalId.replace(/^-100/, '');
 
-  const client = await connect();
+  const conns = new Connections();
   try {
-    const input = await resolveChannel(client, bareId);
+    const { client, input } = await conns.channel(channel);
 
     const newestKnown = repo.maxExternalPostId(channel.id);
     const { messages: exported, scannedTo, createdAt, liveStreams, changes } = await scanMessages(
@@ -207,7 +210,7 @@ async function fetchHistory(channelId: string) {
     // Medals earned in the past are recorded quietly: no burst of messages for old posts.
     if (channel.userId) await checkMedals(channel.userId, { silent: true });
   } finally {
-    await client.disconnect().catch(() => {});
+    await conns.close();
   }
 }
 
@@ -219,13 +222,58 @@ export async function resolveChannel(client: TelegramClient, bareId: string): Pr
   return new Api.InputChannel({ channelId: chat.id, accessHash: chat.accessHash ?? helpers.returnBigInt(0) });
 }
 
+/**
+ * The connections one run uses: the reader account, when one is signed in,
+ * for every channel it can see (only it gets reaction counts), and the bot for
+ * the rest. Each is opened on first use; close() ends both.
+ */
+export class Connections {
+  private bot: Promise<TelegramClient> | null = null;
+  private reader: Promise<TelegramClient | null> | null = null;
+
+  async channel(channel: { externalId: string; handle: string | null }): Promise<{ client: TelegramClient; input: Api.InputChannel }> {
+    const bareId = channel.externalId.replace(/^-100/, '');
+    this.reader ??= connectReader().catch((e) => {
+      noteFailure(e, '[reader] connect failed');
+      return null;
+    });
+    const reader = await this.reader;
+    if (reader) {
+      try {
+        return { client: reader, input: await resolveChannelAsReader(reader, bareId, channel.handle) };
+      } catch (e) {
+        // Not a member of this private channel: the bot reads it, as before.
+        if (!/READER_NOT_MEMBER/.test(String(e))) noteFailure(e, `[reader] channel ${bareId} lookup failed`);
+        if (isReaderRevoked(e)) this.reader = Promise.resolve(null);
+      }
+    }
+    this.bot ??= connect();
+    const bot = await this.bot;
+    return { client: bot, input: await resolveChannel(bot, bareId) };
+  }
+
+  async close() {
+    for (const pending of [this.reader, this.bot]) {
+      const client = pending ? await pending.catch(() => null) : null;
+      await client?.disconnect().catch(() => {});
+    }
+  }
+}
+
+/** Log a failed read; a reader session Telegram has ended is dropped and shown in Admin → Bot. */
+function noteFailure(e: unknown, label: string) {
+  if (isReaderRevoked(e)) dropRevokedReader(e);
+  console.error(label, friendlyError(e));
+}
+
 // ─── Background refresh of views, forwards and reactions ─────────────────────
 
 /**
  * Views and forwards only exist over MTProto, and they keep growing after a
  * post goes out, so the background worker re-reads them for posts we already
  * have: recent posts every hour, every post once a day. One request covers
- * 100 posts, so this is far lighter than a history fetch.
+ * 100 posts, so this is far lighter than a history fetch. Reactions come along
+ * only through a reader account: Telegram leaves them out for bots.
  */
 export const METRICS_RECENT_EVERY_MS = 60 * 60_000;
 export const METRICS_FULL_EVERY_MS = 24 * 60 * 60_000;
@@ -278,12 +326,12 @@ export async function backfillChannelChanges(now = Date.now()): Promise<number> 
   gx.__tallyChangesRunning = true;
   let found = 0;
   try {
-    const client = await connect();
+    const conns = new Connections();
     try {
       for (const channel of todo) {
         tried.set(channel.id, now);
         try {
-          const input = await resolveChannel(client, channel.externalId.replace(/^-100/, ''));
+          const { client, input } = await conns.channel(channel);
           const { changes } = await scanMessages(async (from, count) => {
             const ids = Array.from({ length: count }, (_, i) => new Api.InputMessageID({ id: from + i }));
             const res = await client.invoke(new Api.channels.GetMessages({ channel: input, id: ids }));
@@ -293,11 +341,11 @@ export async function backfillChannelChanges(now = Date.now()): Promise<number> 
           repo.setAppSetting(changesKey(channel.id), new Date().toISOString());
           found += changes.length;
         } catch (e) {
-          console.error('[channel-changes] catch-up failed', channel.id, friendlyError(e));
+          noteFailure(e, `[channel-changes] catch-up failed ${channel.id}`);
         }
       }
     } finally {
-      await client.disconnect().catch(() => {});
+      await conns.close();
     }
   } finally {
     gx.__tallyChangesRunning = false;
@@ -324,12 +372,12 @@ export async function backfillCreationDates(now = Date.now()): Promise<number> {
   gc.__tallyCreatedRunning = true;
   let found = 0;
   try {
-    const client = await connect();
+    const conns = new Connections();
     try {
       for (const channel of todo) {
         tried.set(channel.id, now);
         try {
-          const input = await resolveChannel(client, channel.externalId.replace(/^-100/, ''));
+          const { client, input } = await conns.channel(channel);
           const res = await client.invoke(new Api.channels.GetMessages({ channel: input, id: [new Api.InputMessageID({ id: 1 })] }));
           const createdAt = channelCreatedAt('messages' in res ? res.messages : []);
           if (createdAt) {
@@ -337,11 +385,11 @@ export async function backfillCreationDates(now = Date.now()): Promise<number> {
             found += 1;
           }
         } catch (e) {
-          console.error('[created] lookup failed', channel.id, friendlyError(e));
+          noteFailure(e, `[created] lookup failed ${channel.id}`);
         }
       }
     } finally {
-      await client.disconnect().catch(() => {});
+      await conns.close();
     }
   } finally {
     gc.__tallyCreatedRunning = false;
@@ -373,7 +421,7 @@ export async function runMetricsRefreshIfDue(now = new Date()): Promise<void> {
 async function refreshMetrics(since: string | null, opts: { silent: boolean }) {
   const channels = repo.listLiveTelegramChannels();
   if (channels.length === 0) return;
-  const client = await connect();
+  const conns = new Connections();
   try {
     const owners = new Set<string>();
     for (const channel of channels) {
@@ -382,7 +430,7 @@ async function refreshMetrics(since: string | null, opts: { silent: boolean }) {
       const wantCreated = since === null && !channel.telegramCreatedAt;
       if (ids.length === 0 && !wantCreated) continue;
       try {
-        const input = await resolveChannel(client, channel.externalId.replace(/^-100/, ''));
+        const { client, input } = await conns.channel(channel);
         if (wantCreated) {
           const res = await client.invoke(new Api.channels.GetMessages({ channel: input, id: [new Api.InputMessageID({ id: 1 })] }));
           const createdAt = channelCreatedAt('messages' in res ? res.messages : []);
@@ -401,7 +449,7 @@ async function refreshMetrics(since: string | null, opts: { silent: boolean }) {
         for (const [externalId, m] of metrics) if (repo.mergePostMetrics(channel.id, externalId, m)) changed += 1;
         if (changed && channel.userId) owners.add(channel.userId);
       } catch (e) {
-        console.error('[metrics] refresh failed', channel.id, friendlyError(e));
+        noteFailure(e, `[metrics] refresh failed ${channel.id}`);
       }
     }
     for (const userId of owners) {
@@ -412,8 +460,14 @@ async function refreshMetrics(since: string | null, opts: { silent: boolean }) {
       }
     }
   } finally {
-    await client.disconnect().catch(() => {});
+    await conns.close();
   }
+}
+
+/** Re-read every post's views, forwards and reactions now, e.g. after a reader account signs in. */
+export function refreshAllMetricsNow() {
+  repo.setAppSetting(METRICS_KEYS.full, null);
+  void runMetricsRefreshIfDue().catch((e) => console.error('[metrics] refresh failed', e));
 }
 
 /** Sign the bot in over MTProto with these credentials, to check them before saving. */
