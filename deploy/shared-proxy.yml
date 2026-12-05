@@ -1,0 +1,21 @@
+# Run Tally behind a Caddy you already share with other sites on this server,
+# instead of the Caddy in docker-compose.yml. Turn it on in deploy/.env:
+#   COMPOSE_FILE=docker-compose.yml:shared-proxy.yml
+# The shared Caddy must be on the external Docker network "web" and send
+# your domain to tally:3000. Setup: docs/deploy.md, "Several sites on one server".
+
+services:
+  app:
+    networks:
+      default:
+      web:
+        aliases:
+          - tally
+
+  # Tally's own Caddy stays off: the shared one already holds ports 80 and 443.
+  caddy:
+    profiles: ["standalone"]
+
+networks:
+  web:
+    external: true

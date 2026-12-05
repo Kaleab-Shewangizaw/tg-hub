@@ -152,6 +152,66 @@ coins) live in `/data/uploads`. Copy them now and then, for example:
 docker compose cp app:/data/uploads ./uploads-backup
 ```
 
+## Several sites on one server
+
+The steps above give Tally its own Caddy, which takes ports 80 and 443. To
+host other sites on the same server, run one shared Caddy for all of them
+instead.
+
+1. Create the shared network and Caddy once, in `/srv/proxy`:
+
+   ```sh
+   docker network create web
+   mkdir -p /srv/proxy && cd /srv/proxy
+   ```
+
+   `/srv/proxy/docker-compose.yml`:
+
+   ```yaml
+   services:
+     caddy:
+       image: caddy:2
+       restart: unless-stopped
+       ports: ["80:80", "443:443", "443:443/udp"]
+       volumes:
+         - ./Caddyfile:/etc/caddy/Caddyfile:ro
+         - caddy_data:/data
+         - caddy_config:/config
+       networks: [web]
+   networks:
+     web:
+       external: true
+   volumes:
+     caddy_data:
+     caddy_config:
+   ```
+
+   `/srv/proxy/Caddyfile`, one block per site:
+
+   ```
+   tally.example.com {
+   	encode zstd gzip
+   	reverse_proxy tally:3000
+   }
+   ```
+
+2. In Tally's `deploy/.env`, add:
+
+   ```sh
+   COMPOSE_FILE=docker-compose.yml:shared-proxy.yml
+   ```
+
+   [`deploy/shared-proxy.yml`](../deploy/shared-proxy.yml) turns Tally's own
+   Caddy off and puts the app on the `web` network as `tally`.
+
+3. Start Tally (`docker compose up -d --build` in `deploy/`), then the proxy
+   (`docker compose up -d` in `/srv/proxy`).
+
+To add another site: point its DNS at the server, put its container on the
+`web` network under a unique alias, add a block to the Caddyfile, and run
+`docker compose exec caddy caddy reload --config /etc/caddy/Caddyfile` in
+`/srv/proxy`.
+
 ## Updating
 
 ```sh
