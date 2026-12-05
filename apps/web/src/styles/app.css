@@ -2431,6 +2431,11 @@ html:has(dialog.pd[open]) {
 .pd-chip-emoji {
   display: inline-flex;
 }
+/* A post nobody has reacted to yet. */
+.remoji.is-none {
+  filter: grayscale(1);
+  opacity: 0.5;
+}
 /* A post's top reactions, overlapping a little, like X's. */
 .emoji-stack {
   display: inline-flex;

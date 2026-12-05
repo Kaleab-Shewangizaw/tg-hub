@@ -144,7 +144,8 @@ export function FeedPost({ post: p, rank }: { post: FollowingPost; rank?: number
           </span>
         ) : (
           <span className="fpost-chip is-plain" title={`${reactions.toLocaleString('en-US')} reactions`}>
-            <ReactionEmoji label="❤" size={17} /> {compact(reactions)}
+            {/* No reactions yet: a grey heart with its 0. */}
+            <ReactionEmoji label="❤" size={17} className={reactions === 0 ? 'is-none' : undefined} /> {compact(reactions)}
           </span>
         )}
         <span className="fpost-views" title={`${views.toLocaleString('en-US')} views`}>
