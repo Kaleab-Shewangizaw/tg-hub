@@ -171,9 +171,12 @@ export function RecapStory({ base, year, title, cards, allHref }: { base: string
 
 function EndSlide({ base, year, cards, allHref, onReplay, onBack }: { base: string; year: number; cards: RecapCardLink[]; allHref: string; onReplay: () => void; onBack: () => void }) {
   const [state, setState] = useState<'idle' | 'working' | 'done' | 'failed'>('idle');
+  /** On a computer: how many cards have been saved so far. */
+  const [saved, setSaved] = useState(0);
 
   const downloadAll = async () => {
     setState('working');
+    setSaved(0);
     try {
       const files = await Promise.all(
         cards.map(async (c) => {
@@ -182,19 +185,25 @@ function EndSlide({ base, year, cards, allHref, onReplay, onBack }: { base: stri
           return { name: `${String(cards.indexOf(c) + 1).padStart(2, '0')}-${c.kind}.png`, blob: await res.blob() };
         }),
       );
-      const name = `tally-${base.split('/').pop()}-${year}-recap`;
-      // Phones: the share sheet, which can save straight to Photos. Elsewhere: one zip file.
+      const prefix = `tally-${base.split('/').pop()}-${year}`;
+      // Phones: the share sheet, which saves each picture straight to Photos. Elsewhere: each card as its own PNG.
       const asFiles = files.map((f) => new File([f.blob], f.name, { type: 'image/png' }));
       if (window.matchMedia('(pointer: coarse)').matches && navigator.canShare?.({ files: asFiles })) {
         await navigator.share({ files: asFiles, title: `${year} recap` });
       } else {
-        const zip = await zipStore(await Promise.all(files.map(async (f) => ({ name: f.name, data: new Uint8Array(await f.blob.arrayBuffer()) }))));
-        const url = URL.createObjectURL(zip);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = `${name}.zip`;
-        a.click();
-        setTimeout(() => URL.revokeObjectURL(url), 10_000);
+        for (const [i, f] of files.entries()) {
+          const url = URL.createObjectURL(f.blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = `${prefix}-${f.name}`;
+          document.body.append(a);
+          a.click();
+          a.remove();
+          setTimeout(() => URL.revokeObjectURL(url), 10_000);
+          setSaved(i + 1);
+          // Browsers drop downloads that start in the same instant; a short pause lets each one through.
+          if (i < files.length - 1) await new Promise((r) => setTimeout(r, 400));
+        }
       }
       setState('done');
     } catch (e) {
@@ -211,13 +220,14 @@ function EndSlide({ base, year, cards, allHref, onReplay, onBack }: { base: stri
       <p>Want to keep them? Save all {cards.length} cards at once, or pick the ones you like.</p>
       <div className="rstory-end-actions">
         <button type="button" className="btn btn-accent" onClick={downloadAll} disabled={state === 'working'}>
-          <IconDownload size={16} /> {state === 'working' ? 'Preparing…' : state === 'done' ? 'Saved. Save again' : `Download all ${cards.length}`}
+          <IconDownload size={16} /> {state === 'working' ? (saved ? `Saving ${saved} of ${cards.length}…` : 'Preparing…') : state === 'done' ? 'Saved. Save again' : `Download all ${cards.length}`}
         </button>
         <Link href={allHref} className="btn btn-ghost">
           See all cards
         </Link>
       </div>
       {state === 'failed' ? <p className="rstory-error">Couldn’t prepare the cards. Try again, or save them one by one.</p> : null}
+      {state === 'done' && saved > 0 ? <p className="rstory-note">Saved {saved} pictures. If your browser asks, allow it to download several files.</p> : null}
       <div className="rstory-end-nav">
         <button type="button" className="btn-text" onClick={onBack}>
           <IconChevron size={14} className="rstory-back-icon" /> Back
@@ -228,64 +238,4 @@ function EndSlide({ base, year, cards, allHref, onReplay, onBack }: { base: stri
       </div>
     </div>
   );
-}
-
-const CRC_TABLE = (() => {
-  const t = new Uint32Array(256);
-  for (let n = 0; n < 256; n++) {
-    let c = n;
-    for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
-    t[n] = c >>> 0;
-  }
-  return t;
-})();
-
-function crc32(data: Uint8Array): number {
-  let c = 0xffffffff;
-  for (const b of data) c = CRC_TABLE[(c ^ b) & 0xff]! ^ (c >>> 8);
-  return (c ^ 0xffffffff) >>> 0;
-}
-
-/** A zip with the files stored as they are: PNGs don't compress further anyway. */
-async function zipStore(files: { name: string; data: Uint8Array }[]): Promise<Blob> {
-  const enc = new TextEncoder();
-  const parts: BlobPart[] = [];
-  const central: BlobPart[] = [];
-  let offset = 0;
-  let centralSize = 0;
-  for (const f of files) {
-    const name = enc.encode(f.name);
-    const crc = crc32(f.data);
-    const local = new DataView(new ArrayBuffer(30));
-    local.setUint32(0, 0x04034b50, true);
-    local.setUint16(4, 20, true);
-    local.setUint16(12, 0x21, true); // 1980-01-01
-    local.setUint32(14, crc, true);
-    local.setUint32(18, f.data.length, true);
-    local.setUint32(22, f.data.length, true);
-    local.setUint16(26, name.length, true);
-    parts.push(local.buffer, name, f.data as Uint8Array<ArrayBuffer>);
-
-    const dir = new DataView(new ArrayBuffer(46));
-    dir.setUint32(0, 0x02014b50, true);
-    dir.setUint16(4, 20, true);
-    dir.setUint16(6, 20, true);
-    dir.setUint16(14, 0x21, true);
-    dir.setUint32(16, crc, true);
-    dir.setUint32(20, f.data.length, true);
-    dir.setUint32(24, f.data.length, true);
-    dir.setUint16(28, name.length, true);
-    dir.setUint32(42, offset, true);
-    central.push(dir.buffer, name);
-
-    offset += 30 + name.length + f.data.length;
-    centralSize += 46 + name.length;
-  }
-  const endRecord = new DataView(new ArrayBuffer(22));
-  endRecord.setUint32(0, 0x06054b50, true);
-  endRecord.setUint16(8, files.length, true);
-  endRecord.setUint16(10, files.length, true);
-  endRecord.setUint32(12, centralSize, true);
-  endRecord.setUint32(16, offset, true);
-  return new Blob([...parts, ...central, endRecord.buffer], { type: 'application/zip' });
 }
