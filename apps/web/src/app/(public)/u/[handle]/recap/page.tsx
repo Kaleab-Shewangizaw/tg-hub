@@ -5,7 +5,8 @@ import { RecapPageView } from '@/components/RecapPageView';
 import { PanelSkeleton } from '@/components/Skeletons';
 import { parseYear } from '@/components/YearList';
 import { currentUser } from '@/server/auth';
-import { profileSubject } from '@/server/cards';
+import { profileSubject, recapYear } from '@/server/cards';
+import { warmRecapAfter } from '@/server/cardSubjects';
 import { loadPublicProfile } from '@/server/profile';
 
 export const metadata: Metadata = { title: 'Your recap', robots: { index: false } };
@@ -26,5 +27,6 @@ async function Recap({ params, searchParams }: { params: Promise<{ handle: strin
   const p = loadPublicProfile(decodeURIComponent(handle), viewer, new Date(), parseYear(year));
   // The recap is the person's own: nobody else sees it.
   if (!p || p.isBot || !p.isOwner) notFound();
+  if (viewer) warmRecapAfter(p.handle, viewer, recapYear(p.dashboard));
   return <RecapPageView subject={profileSubject(p)} mine />;
 }

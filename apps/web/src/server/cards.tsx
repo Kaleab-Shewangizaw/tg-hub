@@ -750,28 +750,65 @@ export const CARD_VIEWS: Record<CardKind, (props: { c: CardSubject; r: Recap }) 
 export const recapYear = (d: DashboardModel) => d.grid.year ?? Number(d.today.slice(0, 4));
 
 /** One card as a PNG; `download` saves it as a file instead of showing it. */
-/** Rendered cards for a few minutes, so the story, Download all and the gallery don't draw a card twice. */
+/**
+ * Rendered cards, kept until the numbers behind them change (or for a day):
+ * the key carries a fingerprint of the data, so a new post makes new cards.
+ */
 const pngCache = new Map<string, { at: number; png: ArrayBuffer }>();
-const PNG_TTL = 5 * 60_000;
-const PNG_MAX = 300;
+const PNG_TTL = 24 * 60 * 60_000;
+const PNG_MAX = 400;
+
+function fingerprint(c: CardSubject): string {
+  const d = c.dashboard;
+  return [d.today, d.totals.posts, d.totals.reactions, d.grid.totals.posts, d.medals.filter((m) => m.earned).length, d.streaks.best, c.profile.followers, c.profile.stars, c.title, c.photoUrl ?? '', c.channels.map((ch) => `${ch.id}${ch.handle ?? ''}${ch.photoUrl ?? ''}`).join(',')].join('|');
+}
+
+/** A card as PNG bytes, drawn once and then served from memory. */
+export async function renderCard(subject: CardSubject, kind: CardKind): Promise<ArrayBuffer> {
+  const year = recapYear(subject.dashboard);
+  const key = `${subject.id}:${kind}:${year}:${kind === 'profile' ? (subject.color ?? '') : ''}:${fingerprint(subject)}`;
+  const now = Date.now();
+  const hit = pngCache.get(key);
+  if (hit && now - hit.at < PNG_TTL) return hit.png;
+  const Card = CARD_VIEWS[kind];
+  const { width, height } = CARD_KINDS[kind];
+  const png = await new ImageResponse(<Card c={subject} r={buildRecap(subject.dashboard, year)} />, { width, height, fonts: cardFonts() }).arrayBuffer();
+  pngCache.set(key, { at: now, png });
+  // Oldest first: drop stale ones and anything past the cap.
+  for (const [k, v] of pngCache) if (pngCache.size > PNG_MAX || now - v.at > PNG_TTL) pngCache.delete(k);
+  return png;
+}
+
+/**
+ * Draws a person's recap cards in the background, one at a time, so they're
+ * ready by the time the story opens. Skips any already drawn.
+ */
+export function warmCards(subject: CardSubject, kinds: CardKind[]) {
+  const key = `${subject.id}:${fingerprint(subject)}`;
+  if (warming.has(key)) return;
+  warming.add(key);
+  void (async () => {
+    try {
+      for (const k of kinds) {
+        await renderCard(subject, k);
+        // Let requests that came in meanwhile go first.
+        await new Promise((r) => setImmediate(r));
+      }
+    } catch (e) {
+      console.error('[tally] warming recap cards failed', e);
+    } finally {
+      warming.delete(key);
+    }
+  })();
+}
+const warming = new Set<string>();
 
 export async function cardResponse(subject: CardSubject, kind: string, download: boolean): Promise<Response> {
   if (!isCardKind(kind)) return new Response(`Unknown card: ${kind}`, { status: 404 });
   const year = recapYear(subject.dashboard);
   const who = subject.path.split('/').pop()!.toLowerCase();
   const file = kind === 'profile' ? `tally-${who}.png` : `tally-${who}-${year}-${kind}.png`;
-  const key = `${subject.id}:${kind}:${year}:${kind === 'profile' ? (subject.color ?? '') : ''}`;
-  const now = Date.now();
-  let hit = pngCache.get(key);
-  if (!hit || now - hit.at > PNG_TTL) {
-    const Card = CARD_VIEWS[kind];
-    const { width, height } = CARD_KINDS[kind];
-    const png = await new ImageResponse(<Card c={subject} r={buildRecap(subject.dashboard, year)} />, { width, height, fonts: cardFonts() }).arrayBuffer();
-    hit = { at: now, png };
-    pngCache.delete(key);
-    pngCache.set(key, hit);
-    for (const [k, v] of pngCache) if (pngCache.size > PNG_MAX || now - v.at > PNG_TTL) pngCache.delete(k);
-  }
+  const hit = { png: await renderCard(subject, kind) };
   return new Response(hit.png, {
     headers: {
       'Content-Type': 'image/png',

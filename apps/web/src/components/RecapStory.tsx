@@ -49,17 +49,25 @@ export function RecapStory({ base, year, title, cards, allHref }: { base: string
     };
   }, [open, close, next, prev]);
 
-  // Every card starts loading as soon as the story opens, so the next one is ready when it's needed.
+  // The cards load one at a time, starting from the one on screen: asked for all at
+  // once, the server draws them in turn and the first would wait behind the rest.
   useEffect(() => {
     if (!open) return;
-    const imgs = cards.map((c) => {
-      const img = new Image();
-      img.decoding = 'async';
-      img.src = src(c);
-      return img;
-    });
-    return () => imgs.forEach((img) => (img.src = ''));
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- src depends only on base and year
+    let stopped = false;
+    let img: HTMLImageElement | null = null;
+    const order = [...cards.slice(index), ...cards.slice(0, index)];
+    const loadNext = (i: number) => {
+      if (stopped || i >= order.length) return;
+      img = new Image();
+      img.onload = img.onerror = () => loadNext(i + 1);
+      img.src = src(order[i]!);
+    };
+    loadNext(0);
+    return () => {
+      stopped = true;
+      if (img) img.onload = img.onerror = null;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once per opening, from where it opens
   }, [open, cards, base, year]);
 
   const card = cards[index];

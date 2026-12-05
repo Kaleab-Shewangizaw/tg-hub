@@ -4,6 +4,8 @@ import { Suspense } from 'react';
 import { ProfileView } from '@/components/ProfileView';
 import { parseYear } from '@/components/YearList';
 import { currentUser } from '@/server/auth';
+import { recapYear } from '@/server/cards';
+import { warmRecapAfter } from '@/server/cardSubjects';
 import { config } from '@/server/config';
 import { loadPublicProfile, type PublicProfile } from '@/server/profile';
 import * as repo from '@/server/repo';
@@ -38,6 +40,8 @@ async function Profile({ params, searchParams }: { params: Promise<{ handle: str
   const viewer = await currentUser();
   const profile = loadPublicProfile(decodeURIComponent(handle), viewer, new Date(), parseYear(year));
   if (!profile) notFound();
+  // The recap is the owner's: get its cards drawn while they look at the page.
+  if (profile.isOwner && !profile.isBot && viewer) warmRecapAfter(profile.handle, viewer, recapYear(profile.dashboard));
   return (
     <>
       {profile.isPublic ? <ProfileStructuredData p={profile} /> : null}
