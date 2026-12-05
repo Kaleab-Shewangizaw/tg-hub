@@ -15,7 +15,7 @@ export function RecapGallery({ base, year, cards }: { base: string; year: number
       {cards.map((c) => {
         const src = `${base}/card/${c.kind}?year=${year}`;
         return (
-          <li key={c.kind} className={c.height / c.width > 1.5 ? 'is-tall' : undefined}>
+          <li key={c.kind}>
             <a href={src} target="_blank" rel="noopener" className="recap-gallery-img" style={{ aspectRatio: `${c.width} / ${c.height}` }}>
               {/* eslint-disable-next-line @next/next/no-img-element -- a generated PNG; next/image would re-encode it */}
               <img src={src} alt={`${c.label}, ${year}`} loading="lazy" decoding="async" />

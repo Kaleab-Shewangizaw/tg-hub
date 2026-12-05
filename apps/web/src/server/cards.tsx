@@ -4,14 +4,13 @@ import { ImageResponse } from 'next/og';
 import path from 'node:path';
 import { emojiSrc } from '@/components/ReactionEmoji';
 import type { DashboardModel } from '@emberly/core';
-import type { ChannelPage } from './channelPage';
 import type { PublicProfile } from './profile';
 import { config } from './config';
 import { C, clip, compact, OgAvatar } from './og';
 import { buildRecap, hourLabel, MONTHS, type Recap, type RecapCell } from './recap';
 
 /**
- * Downloadable recap cards: a channel's year as a picture made to be posted,
+ * Downloadable recap cards: a person's year as a picture made to be posted,
  * with no screenshot needed. The year as a story (9:16, for Telegram and
  * Instagram stories), a square (1:1), and one card per topic (4:5): the
  * grid, months, posting times, reactions, medals, the top post. Drawn with next/og in the
@@ -73,31 +72,24 @@ const plural = (n: number, one: string, many = `${one}s`) => (n === 1 ? one : ma
 const host = () => new URL(config.appUrl).host;
 
 /** The page the card points back to: tally.kalx.dev/c/handle. */
-/**
- * Whose year a card shows: a channel, or a person across their channels.
- * The cards need only this much.
- */
+/** Whose year a card shows: a person across their channels. The cards need only this much. */
 export interface CardSubject {
   id: string;
   title: string;
   photoUrl: string | null;
-  /** Under the title: "@handle", or who runs a private channel. */
+  /** Under the title: "@handle". */
   byline: string;
-  /** The page the card points back to: /c/handle or /u/handle. */
+  /** The page the card points back to: /u/handle. */
   path: string;
   dashboard: DashboardModel;
-}
-
-export function channelSubject(c: ChannelPage): CardSubject {
-  return { id: c.id, title: c.title, photoUrl: c.photoUrl, byline: c.handle ? `@${c.handle}` : `by ${c.owner.name}`, path: `/c/${c.handle ?? c.id}`, dashboard: c.dashboard };
 }
 
 export function profileSubject(p: PublicProfile): CardSubject {
   return { id: p.handle, title: p.name, photoUrl: p.avatarUrl, byline: `@${p.handle}`, path: `/u/${p.handle}`, dashboard: p.dashboard };
 }
 
-/** tally.kalx.dev/c/handle */
-function channelLink(c: CardSubject): string {
+/** tally.kalx.dev/u/handle */
+function subjectLink(c: CardSubject): string {
   return `${host()}${c.path}`;
 }
 
@@ -142,7 +134,7 @@ function Header({ c, avatar }: { c: CardSubject; avatar: number }) {
 function Footer({ c, size = 28 }: { c: CardSubject; size?: number }) {
   return (
     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: size, color: C.ink3 }}>
-      <div style={{ display: 'flex' }}>{channelLink(c)}</div>
+      <div style={{ display: 'flex' }}>{subjectLink(c)}</div>
       <div style={{ display: 'flex' }}>Every post gets a square.</div>
     </div>
   );
@@ -201,7 +193,7 @@ interface Tile {
   label: string;
 }
 
-/** The headline numbers, best first, skipping the ones a channel doesn't have. */
+/** The headline numbers, best first, skipping the ones a person doesn't have. */
 function tilesFor(r: Recap): Tile[] {
   const out: Tile[] = [];
   out.push({ emoji: '🔥', value: fmt(r.longestRun), label: `${plural(r.longestRun, 'day')} in a row` });

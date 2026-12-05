@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { IconChevron, IconDownload, IconX } from './icons';
 import type { RecapCardLink } from './RecapCards';
 
@@ -59,60 +60,73 @@ export function RecapStory({ base, year, title, cards, allHref }: { base: string
         {year} recap
       </button>
 
-      {open ? (
-        <div className="rstory" role="dialog" aria-modal="true" aria-label={`${title}, ${year} recap`}>
-          <div className="rstory-frame">
-            <div className="rstory-bars" aria-hidden>
-              {[...cards, null].map((_, i) => (
-                <span key={i} className="rstory-bar">
-                  <span
-                    key={i === index ? `on-${index}` : 'off'}
-                    className={`rstory-fill${i < index ? ' is-done' : i === index && i < end ? ' is-on' : i === end && index === end ? ' is-done' : ''}`}
-                    style={i === index ? { animationDuration: `${SECONDS}s`, animationPlayState: playing ? 'running' : 'paused' } : undefined}
-                    onAnimationEnd={i === index ? next : undefined}
-                  />
-                </span>
-              ))}
-            </div>
-            <div className="rstory-head">
-              <span>
-                <strong>{title}</strong> · {year} recap
-              </span>
-              <button type="button" className="rstory-close" onClick={close} aria-label="Close">
-                <IconX size={22} />
+      {open
+        ? createPortal(
+            <div className="rstory" role="dialog" aria-modal="true" aria-label={`${title}, ${year} recap`} onClick={(e) => e.target === e.currentTarget && close()}>
+              <button type="button" className="rstory-arrow is-prev" onClick={prev} disabled={index === 0} aria-label="Previous card">
+                <IconChevron size={22} />
               </button>
-            </div>
-
-            {card ? (
-              <>
-                <div
-                  className="rstory-stage"
-                  onPointerDown={() => setHeld(true)}
-                  onPointerUp={() => setHeld(false)}
-                  onPointerLeave={() => setHeld(false)}
-                  onPointerCancel={() => setHeld(false)}
-                >
-                  {!loaded[index] ? <span className="rstory-spin" aria-label="Loading" /> : null}
-                  {/* eslint-disable-next-line @next/next/no-img-element -- a generated PNG */}
-                  <img key={card.kind} src={src(card)} alt={`${card.label}, ${year}`} className={loaded[index] ? 'is-in' : undefined} onLoad={() => setLoaded((l) => ({ ...l, [index]: true }))} draggable={false} />
-                  {/* The next card starts loading while this one shows. */}
-                  {cards[index + 1] ? <link rel="preload" as="image" href={src(cards[index + 1]!)} /> : null}
-                  <button type="button" className="rstory-tap is-prev" onClick={prev} aria-label="Previous card" />
-                  <button type="button" className="rstory-tap is-next" onClick={next} aria-label="Next card" />
+              <div className="rstory-frame">
+                {card ? (
+                  <>
+                    {/* The card, blurred and enlarged, fills the space around it. */}
+                    {/* eslint-disable-next-line @next/next/no-img-element -- the same generated PNG, blurred */}
+                    {loaded[index] ? <img className="rstory-backdrop" src={src(card)} alt="" aria-hidden /> : null}
+                    <div
+                      className="rstory-stage"
+                      onPointerDown={() => setHeld(true)}
+                      onPointerUp={() => setHeld(false)}
+                      onPointerLeave={() => setHeld(false)}
+                      onPointerCancel={() => setHeld(false)}
+                    >
+                      {!loaded[index] ? <span className="rstory-spin" aria-label="Loading" /> : null}
+                      {/* eslint-disable-next-line @next/next/no-img-element -- a generated PNG */}
+                      <img key={card.kind} src={src(card)} alt={`${card.label}, ${year}`} className={`rstory-card${loaded[index] ? ' is-in' : ''}`} onLoad={() => setLoaded((l) => ({ ...l, [index]: true }))} draggable={false} />
+                      {/* The next card starts loading while this one shows. */}
+                      {cards[index + 1] ? <link rel="preload" as="image" href={src(cards[index + 1]!)} /> : null}
+                      <button type="button" className="rstory-tap is-prev" onClick={prev} aria-label="Previous card" />
+                      <button type="button" className="rstory-tap is-next" onClick={next} aria-label="Next card" />
+                    </div>
+                    <div className="rstory-foot">
+                      <span>{card.label}</span>
+                      <a href={`${src(card)}&download=1`} download className="rstory-pill">
+                        <IconDownload size={15} /> Save
+                      </a>
+                    </div>
+                  </>
+                ) : (
+                  <EndSlide base={base} year={year} cards={cards} allHref={allHref} onReplay={() => setIndex(0)} onBack={prev} />
+                )}
+                <div className="rstory-top">
+                  <div className="rstory-bars" aria-hidden>
+                    {[...cards, null].map((_, i) => (
+                      <span key={i} className="rstory-bar">
+                        <span
+                          key={i === index ? `on-${index}` : 'off'}
+                          className={`rstory-fill${i < index ? ' is-done' : i === index && i < end ? ' is-on' : i === end && index === end ? ' is-done' : ''}`}
+                          style={i === index ? { animationDuration: `${SECONDS}s`, animationPlayState: playing ? 'running' : 'paused' } : undefined}
+                          onAnimationEnd={i === index ? next : undefined}
+                        />
+                      </span>
+                    ))}
+                  </div>
+                  <div className="rstory-head">
+                    <span>
+                      <strong>{title}</strong> · {year} recap
+                    </span>
+                    <button type="button" className="rstory-close" onClick={close} aria-label="Close">
+                      <IconX size={22} />
+                    </button>
+                  </div>
                 </div>
-                <div className="rstory-foot">
-                  <span>{card.label}</span>
-                  <a href={`${src(card)}&download=1`} download className="rstory-pill">
-                    <IconDownload size={15} /> Save
-                  </a>
-                </div>
-              </>
-            ) : (
-              <EndSlide base={base} year={year} cards={cards} allHref={allHref} onReplay={() => setIndex(0)} onBack={prev} />
-            )}
-          </div>
-        </div>
-      ) : null}
+              </div>
+              <button type="button" className="rstory-arrow is-next" onClick={next} disabled={index === end} aria-label="Next card">
+                <IconChevron size={22} />
+              </button>
+            </div>,
+            document.body,
+          )
+        : null}
     </>
   );
 }

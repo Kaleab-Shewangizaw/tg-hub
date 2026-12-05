@@ -438,10 +438,8 @@
   gap: 6px;
 }
 .recap-gallery {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
-  align-items: start;
-  gap: 22px;
+  columns: 3 240px;
+  column-gap: 20px;
   padding: 0;
   margin: 0;
   list-style: none;
@@ -449,6 +447,8 @@
 .recap-gallery li {
   display: grid;
   gap: 10px;
+  margin-bottom: 22px;
+  break-inside: avoid;
 }
 .recap-gallery-img {
   display: block;
@@ -497,15 +497,18 @@
   margin: -2px 0;
 }
 
-/* The recap played like a story. */
+/* The recap played like a story: the card fills a phone-shaped frame over a
+   blurred copy of itself; bars and title on top, label and Save below. */
 .rstory {
   position: fixed;
   inset: 0;
-  z-index: 100;
-  display: grid;
-  place-items: center;
-  background: rgba(0, 0, 0, 0.92);
-  backdrop-filter: blur(8px);
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  background: rgba(0, 0, 0, 0.88);
+  backdrop-filter: blur(10px);
   animation: rstory-in 0.2s ease;
 }
 @keyframes rstory-in {
@@ -517,19 +520,34 @@
   position: relative;
   display: flex;
   flex-direction: column;
-  width: min(100vw, calc(min(100dvh, 920px) * 9 / 16));
-  height: min(100dvh, 920px);
-  padding: 12px 12px 14px;
+  width: min(100vw, calc(min(100dvh - 32px, 860px) * 9 / 16));
+  height: min(100dvh - 32px, 860px);
+  overflow: hidden;
+  border-radius: 18px;
   color: #fff;
   background: #0b0b0c;
-  border-radius: 16px;
-  overflow: hidden;
+  box-shadow: 0 30px 80px -20px rgba(0, 0, 0, 0.8);
   user-select: none;
 }
-@media (max-width: 560px) {
-  .rstory-frame {
-    border-radius: 0;
-  }
+.rstory-backdrop {
+  position: absolute;
+  inset: -40px;
+  width: calc(100% + 80px);
+  height: calc(100% + 80px);
+  object-fit: cover;
+  filter: blur(36px) brightness(0.55) saturate(1.2);
+  pointer-events: none;
+}
+.rstory-top {
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 2;
+  padding: 10px 12px 28px;
+  background: linear-gradient(rgba(0, 0, 0, 0.55), transparent);
+  pointer-events: none;
+}
+.rstory-top button {
+  pointer-events: auto;
 }
 .rstory-bars {
   display: flex;
@@ -540,7 +558,7 @@
   height: 3px;
   overflow: hidden;
   border-radius: 3px;
-  background: rgba(255, 255, 255, 0.25);
+  background: rgba(255, 255, 255, 0.3);
 }
 .rstory-fill {
   display: block;
@@ -566,9 +584,10 @@
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 10px 2px 8px;
+  padding: 10px 2px 0;
   font-size: 14px;
-  color: rgba(255, 255, 255, 0.8);
+  color: rgba(255, 255, 255, 0.85);
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.5);
 }
 .rstory-head strong {
   color: #fff;
@@ -584,21 +603,25 @@
 }
 .rstory-stage {
   position: relative;
+  z-index: 1;
   flex: 1;
-  display: grid;
-  place-items: center;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   min-height: 0;
+  padding: 64px 14px 72px;
   touch-action: manipulation;
 }
-.rstory-stage img {
+.rstory-card {
   max-width: 100%;
   max-height: 100%;
-  border-radius: 10px;
+  border-radius: 12px;
+  box-shadow: 0 18px 50px -12px rgba(0, 0, 0, 0.7);
   opacity: 0;
-  transform: scale(0.98);
+  transform: scale(0.97);
   transition: opacity 0.25s ease, transform 0.25s ease;
 }
-.rstory-stage img.is-in {
+.rstory-card.is-in {
   opacity: 1;
   transform: none;
 }
@@ -634,26 +657,66 @@
   width: 67%;
 }
 .rstory-foot {
+  position: absolute;
+  inset: auto 0 0;
+  z-index: 2;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 12px 2px 0;
+  padding: 28px 14px 14px;
   font-size: 14px;
   font-weight: 600;
+  background: linear-gradient(transparent, rgba(0, 0, 0, 0.6));
 }
 .rstory-pill {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 7px 14px;
+  padding: 8px 15px;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.16);
+  backdrop-filter: blur(6px);
   color: #fff;
   font-size: 13px;
 }
 .rstory-pill:hover {
-  background: rgba(255, 255, 255, 0.24);
+  background: rgba(255, 255, 255, 0.26);
+}
+.rstory-arrow {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  flex: none;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.12);
+  color: #fff;
+  cursor: pointer;
+}
+.rstory-arrow:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.22);
+}
+.rstory-arrow:disabled {
+  opacity: 0;
+  pointer-events: none;
+}
+.rstory-arrow.is-prev svg {
+  rotate: 180deg;
+}
+@media (max-width: 640px) {
+  .rstory {
+    gap: 0;
+  }
+  .rstory-arrow {
+    display: none;
+  }
+  .rstory-frame {
+    width: 100vw;
+    height: 100dvh;
+    border-radius: 0;
+  }
 }
 .rstory-end {
   flex: 1;
@@ -664,6 +727,7 @@
   gap: 12px;
   padding: 24px;
   text-align: center;
+  background: radial-gradient(circle at 50% 30%, rgba(59, 130, 246, 0.25), transparent 60%);
 }
 .rstory-end h2 {
   font-size: 30px;
@@ -707,7 +771,7 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .rstory,
-  .rstory-stage img {
+  .rstory-card {
     animation: none;
     transition: none;
   }

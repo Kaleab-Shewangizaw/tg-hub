@@ -2826,6 +2826,9 @@ a.menu-item {
   .profile-side {
     position: sticky;
     top: 88px;
+    /* Sticky makes its own layer: lift it over the main column, so the
+       achievement cards that open from it aren't drawn under the grid. */
+    z-index: 2;
   }
 }
 @media (max-width: 1099px) {
