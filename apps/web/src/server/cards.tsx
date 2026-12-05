@@ -571,16 +571,47 @@ export function ChannelsCard({ c, r }: { c: CardSubject; r: Recap }) {
  * activity, medals and channels. Made to share any time, like a screenshot of
  * the page but laid out for a phone screen.
  */
+/** Bright backgrounds for profile cards; each person keeps theirs. */
+const PROFILE_COLORS = ['#6d4dff', '#2f6bff', '#ff4f8b', '#ff6b4a', '#0f9f7a', '#0b8bd9', '#c2410c', '#9333ea', '#e11d48', '#0d9488'];
+
+/** A stable pick from `n`, from a string: the same person, the same colour. */
+function seedIndex(seed: string, n: number): number {
+  let h = 2166136261;
+  for (let i = 0; i < seed.length; i++) h = Math.imul(h ^ seed.charCodeAt(i), 16777619);
+  return (h >>> 0) % n;
+}
+
+/** `hex` mixed toward white by `white`, or toward black by `black`. */
+function mix(hex: string, white: number, black = 0): string {
+  const n = parseInt(hex.slice(1), 16);
+  const ch = (v: number) => Math.round(v + (255 - v) * white - v * black);
+  return `rgb(${ch(n >> 16)}, ${ch((n >> 8) & 255)}, ${ch(n & 255)})`;
+}
+
+function TelegramMark({ size }: { size: number }) {
+  return (
+    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', width: size, height: size, borderRadius: 999, background: '#ffffff' }}>
+      <svg width={size * 0.6} height={size * 0.6} viewBox="0 0 24 24">
+        <path d="M21.5 4.2 2.9 11.4c-1.3.5-1.3 1.2-.2 1.5l4.8 1.5 1.8 5.6c.2.6.4.8.9.8.4 0 .6-.2.9-.4l2.3-2.2 4.7 3.5c.9.5 1.5.2 1.7-.8l3.1-14.6c.3-1.3-.5-1.9-1.4-1.6zM9.6 14.1l8.6-7.9c.4-.3-.1-.5-.6-.2L7.9 13l-.3 4.3z" fill="#229ED9" />
+      </svg>
+    </div>
+  );
+}
+
 /**
  * A person's page as one picture: who they are, and their last twelve months
  * of posting, the grid split in two rows so its squares are big enough to read.
  */
 export function ProfileCard({ c }: { c: CardSubject; r: Recap }) {
-  const t = THEMES.violet;
+  const bg = PROFILE_COLORS[seedIndex(c.id, PROFILE_COLORS.length)]!;
+  const t = onDark('#ffffff', 'rgba(255,255,255,0.82)', bg);
   const d = c.dashboard;
-  const levels = ['#efebff', '#cfc3ff', '#a693ff', '#8466ff', '#5a36ff'];
+  // The grid in tints of the person's colour, deepest at the top level.
+  const levels = [mix(bg, 0.9), mix(bg, 0.6), mix(bg, 0.34), mix(bg, 0.08), mix(bg, 0, 0.22)];
+  const muted = mix(bg, 0.45, 0.35);
+  const links = c.channels.filter((ch) => ch.handle).slice(0, 3);
   const pad = 80;
-  const panelPad = 40;
+  const panelPad = 36;
   const inner = FEED.width - 2 * pad - 2 * panelPad;
   const half = Math.ceil(d.grid.weeks.length / 2);
   const gap = 6;
@@ -610,13 +641,13 @@ export function ProfileCard({ c }: { c: CardSubject; r: Recap }) {
           <Brand t={t} />
         </div>
 
-        <div style={{ display: 'flex', flexDirection: 'column', flex: 1, justifyContent: 'space-between', marginTop: 56 }}>
+        <div style={{ display: 'flex', flexDirection: 'column', flex: 1, justifyContent: 'space-between', marginTop: 44 }}>
           <div style={{ display: 'flex', flexDirection: 'column' }}>
-            <Big text={fmt(d.grid.totals.posts)} size={150} />
+            <Big text={fmt(d.grid.totals.posts)} size={links.length ? 112 : 140} />
             <Line t={t} text={`${plural(d.grid.totals.posts, 'post')} in the last 12 months`} size={40} mt={14} />
           </div>
 
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 30, padding: panelPad, borderRadius: 44, background: '#ffffff', boxShadow: '0 24px 60px rgba(30,10,120,0.25)' }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 22, padding: panelPad, borderRadius: 44, background: '#ffffff', boxShadow: '0 24px 60px rgba(30,10,120,0.25)' }}>
             {rows.map((weeks, ri) => (
               <div key={ri} style={{ display: 'flex', flexDirection: 'column' }}>
                 <div style={{ display: 'flex', position: 'relative', height: 30, marginBottom: 10 }}>
@@ -624,7 +655,7 @@ export function ProfileCard({ c }: { c: CardSubject; r: Recap }) {
                     const first = col[0];
                     const starts = first && (Number(first.date.slice(8, 10)) <= 7 || i === 0) && i < weeks.length - 2;
                     return starts ? (
-                      <div key={i} style={{ position: 'absolute', left: i * step, top: 0, display: 'flex', fontSize: 22, fontWeight: 700, color: '#8a85a8' }}>
+                      <div key={i} style={{ position: 'absolute', left: i * step, top: 0, display: 'flex', fontSize: 22, fontWeight: 700, color: muted }}>
                         {month(first.date)}
                       </div>
                     ) : null;
@@ -641,7 +672,7 @@ export function ProfileCard({ c }: { c: CardSubject; r: Recap }) {
                 </div>
               </div>
             ))}
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 8, fontSize: 20, fontWeight: 600, color: '#8a85a8' }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 8, fontSize: 20, fontWeight: 600, color: muted }}>
               <span style={{ marginRight: 4 }}>Less</span>
               {levels.map((l) => (
                 <div key={l} style={{ width: 20, height: 20, borderRadius: 6, background: l }} />
@@ -650,13 +681,26 @@ export function ProfileCard({ c }: { c: CardSubject; r: Recap }) {
             </div>
           </div>
 
-          <div style={{ display: 'flex', gap: 56 }}>
-            {stats.map((x) => (
-              <div key={x.label} style={{ display: 'flex', flexDirection: 'column' }}>
-                <div style={{ display: 'flex', fontSize: 56, fontWeight: 900, letterSpacing: -1.5, lineHeight: 1 }}>{x.value}</div>
-                <div style={{ display: 'flex', fontSize: 26, fontWeight: 600, color: t.sub, marginTop: 6 }}>{x.label}</div>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 26 }}>
+            <div style={{ display: 'flex', gap: 56 }}>
+              {stats.map((x) => (
+                <div key={x.label} style={{ display: 'flex', flexDirection: 'column' }}>
+                  <div style={{ display: 'flex', fontSize: 56, fontWeight: 900, letterSpacing: -1.5, lineHeight: 1 }}>{x.value}</div>
+                  <div style={{ display: 'flex', fontSize: 26, fontWeight: 600, color: t.sub, marginTop: 6 }}>{x.label}</div>
+                </div>
+              ))}
+            </div>
+            {/* Where to find them: their public channels on Telegram. */}
+            {links.length ? (
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12 }}>
+                {links.map((ch) => (
+                  <div key={ch.id} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 22px 10px 12px', borderRadius: 999, background: 'rgba(255,255,255,0.16)', fontSize: 26, fontWeight: 700 }}>
+                    <TelegramMark size={32} />
+                    {`t.me/${ch.handle}`}
+                  </div>
+                ))}
               </div>
-            ))}
+            ) : null}
           </div>
         </div>
       </div>
