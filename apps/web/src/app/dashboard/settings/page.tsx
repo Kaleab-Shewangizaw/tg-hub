@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { Suspense } from 'react';
 import { runRemindersNowAction } from '@/app/actions/channels';
 import { DeleteAccount } from '@/components/DeleteAccount';
-import { MedalMessagesToggle } from '@/components/NotifyToggle';
+import { AnnouncementsToggle, MedalMessagesToggle } from '@/components/NotifyToggle';
 import { PasswordSettings } from '@/components/PasswordSettings';
 import { ProfileForm } from '@/components/ProfileForm';
 import { TelegramAccount } from '@/components/TelegramAccount';
@@ -102,6 +102,13 @@ async function Settings() {
             <p className="small muted">The bot tells you when you earn a medal or reach ×2, ×3, ×4.</p>
           </div>
           <MedalMessagesToggle on={user.notifyMedals} />
+        </div>
+        <div className="set-toggle-row">
+          <div>
+            <p className="set-toggle-title">Announcements</p>
+            <p className="small muted">Now and then, news from the Tally team: new features and important changes.</p>
+          </div>
+          <AnnouncementsToggle on={user.notifyAnnouncements} />
         </div>
         {!user.telegramUserId ? (
           <p className="small faint">

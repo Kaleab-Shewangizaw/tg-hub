@@ -1,6 +1,7 @@
 import 'server-only';
 import { ALLOWED_UPDATES, type TgUpdate } from '@emberly/telegram';
 import { botSettings, KEYS, telegramMode } from './botSettings';
+import { resumeAnnouncements } from './announcements';
 import { runCleanupIfDue } from './cleanup';
 import { backfillChannelChanges, backfillCreationDates, pollNewPosts, runMetricsRefreshIfDue } from './history';
 import { runReminderJob } from './reminders';
@@ -33,6 +34,14 @@ export function startBackground() {
   g.__tallyBackground = true;
   void reminderLoop();
   void pollLoop();
+  // Announcements a restart cut short carry on from where they stopped.
+  setTimeout(() => {
+    try {
+      resumeAnnouncements();
+    } catch (e) {
+      console.error('[tally] resuming announcements failed', e);
+    }
+  }, 10_000);
   console.log('[tally] background worker started (reminders every 5 min, Telegram polling when enabled)');
 }
 

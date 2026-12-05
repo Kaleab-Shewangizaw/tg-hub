@@ -5,7 +5,7 @@ import { settingsSchema } from '@emberly/core';
 import { redirect } from 'next/navigation';
 import { deleteOwnAccount, setPassword } from '@/server/accounts';
 import { endWebSession, requireUser, startWebSession } from '@/server/auth';
-import { saveSettings, setNotifyMedals } from '@/server/repo';
+import { saveSettings, setNotifyAnnouncements, setNotifyMedals } from '@/server/repo';
 
 export type SaveSettingsResult = { ok: true } | { ok: false; error: string };
 
@@ -25,6 +25,13 @@ export async function saveSettingsAction(input: unknown): Promise<SaveSettingsRe
 export async function setNotifyMedalsAction(on: boolean) {
   const user = await requireUser();
   setNotifyMedals(user.id, on);
+  refresh();
+}
+
+/** Settings → Telegram messages: turn announcements from the Tally team on or off. */
+export async function setNotifyAnnouncementsAction(on: boolean) {
+  const user = await requireUser();
+  setNotifyAnnouncements(user.id, on);
   refresh();
 }
 

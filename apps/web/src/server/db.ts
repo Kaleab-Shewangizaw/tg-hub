@@ -338,6 +338,29 @@ const MIGRATIONS: Migration[] = [
   );
   CREATE INDEX feed_seen_at ON feed_seen(seen_at);
   `,
+  // 20: announcements admins send through the bot, and each person's switch for them.
+  `
+  ALTER TABLE users ADD COLUMN notify_announcements INTEGER NOT NULL DEFAULT 1;
+  CREATE TABLE announcements (
+    id TEXT PRIMARY KEY,
+    admin_id TEXT,
+    admin_name TEXT NOT NULL,
+    text TEXT NOT NULL,
+    button_text TEXT,
+    button_url TEXT,
+    audience TEXT NOT NULL,
+    target_user_id TEXT,
+    status TEXT NOT NULL,
+    total INTEGER NOT NULL DEFAULT 0,
+    sent INTEGER NOT NULL DEFAULT 0,
+    failed INTEGER NOT NULL DEFAULT 0,
+    blocked INTEGER NOT NULL DEFAULT 0,
+    cursor TEXT,
+    created_at TEXT NOT NULL,
+    finished_at TEXT
+  );
+  CREATE INDEX announcements_created ON announcements(created_at);
+  `,
 ];
 
 function migrate(db: DatabaseSync) {

@@ -28,6 +28,8 @@ export interface UserRecord {
   lastSeenAt: string | null;
   /** Send a Telegram message when a medal or tier is earned. */
   notifyMedals: boolean;
+  /** Receive announcements admins send through the bot. */
+  notifyAnnouncements: boolean;
   /** Uploaded profile picture (/media URL), or null for the initial. */
   avatarUrl: string | null;
   /** Profile links: a website and up to four social account URLs. */
@@ -79,6 +81,7 @@ function toUser(r: Row): UserRecord {
     suspendedAt: str(r.suspended_at),
     lastSeenAt: str(r.last_seen_at),
     notifyMedals: r.notify_medals == null ? true : Number(r.notify_medals) === 1,
+    notifyAnnouncements: r.notify_announcements == null ? true : Number(r.notify_announcements) === 1,
     avatarUrl: str(r.avatar_url),
     website: str(r.website),
     socials: parseList(r.socials_json),
@@ -1783,6 +1786,109 @@ export function ownersOfChannels(platform: PlatformId, externalIds: string[]): s
     .prepare(`SELECT DISTINCT user_id FROM channels WHERE platform = ? AND user_id IS NOT NULL AND external_id IN (${externalIds.map(() => '?').join(',')})`)
     .all(platform, ...externalIds) as Row[];
   return rows.map((r) => String(r.user_id));
+}
+
+export function setNotifyAnnouncements(userId: string, on: boolean) {
+  getDb().prepare('UPDATE users SET notify_announcements = ? WHERE id = ?').run(on ? 1 : 0, userId);
+}
+
+// ─── Announcements ───────────────────────────────────────────────────────────
+
+export type AnnouncementAudience = 'all' | 'owners' | 'one';
+export type AnnouncementStatus = 'sending' | 'done' | 'failed';
+
+export interface Announcement {
+  id: string;
+  adminName: string;
+  text: string;
+  buttonText: string | null;
+  buttonUrl: string | null;
+  audience: AnnouncementAudience;
+  targetUserId: string | null;
+  status: AnnouncementStatus;
+  total: number;
+  sent: number;
+  failed: number;
+  blocked: number;
+  /** The last recipient handled (by user id), so a send cut short by a restart picks up after it. */
+  cursor: string | null;
+  createdAt: string;
+  finishedAt: string | null;
+}
+
+function toAnnouncement(r: Row): Announcement {
+  return {
+    id: String(r.id),
+    adminName: String(r.admin_name),
+    text: String(r.text),
+    buttonText: str(r.button_text),
+    buttonUrl: str(r.button_url),
+    audience: r.audience === 'owners' || r.audience === 'one' ? r.audience : 'all',
+    targetUserId: str(r.target_user_id),
+    status: r.status === 'done' || r.status === 'failed' ? r.status : 'sending',
+    total: Number(r.total),
+    sent: Number(r.sent),
+    failed: Number(r.failed),
+    blocked: Number(r.blocked),
+    cursor: str(r.cursor),
+    createdAt: String(r.created_at),
+    finishedAt: str(r.finished_at),
+  };
+}
+
+/**
+ * Who an announcement goes to: people with a linked Telegram account who
+ * haven't turned announcements off and aren't suspended (never the Tally
+ * account). "owners": only those with a connected channel; "one": that
+ * person alone, under the same rules. Ordered by id, after `cursor`.
+ */
+const AUDIENCE_SQL = `FROM users u WHERE u.telegram_user_id IS NOT NULL AND u.notify_announcements = 1 AND u.suspended_at IS NULL AND u.id != '${TALLY_USER_ID}'
+  AND (?1 != 'owners' OR EXISTS (SELECT 1 FROM channels c WHERE c.user_id = u.id))
+  AND (?1 != 'one' OR u.id = ?2)`;
+
+export function countAudience(audience: AnnouncementAudience, targetUserId: string | null = null): number {
+  return Number((getDb().prepare(`SELECT COUNT(*) AS n ${AUDIENCE_SQL}`).get(audience, targetUserId ?? '') as Row).n);
+}
+
+export function audienceAfter(audience: AnnouncementAudience, targetUserId: string | null, cursor: string | null, limit: number): { id: string; telegramUserId: string }[] {
+  return (getDb().prepare(`SELECT u.id, u.telegram_user_id ${AUDIENCE_SQL} AND u.id > ?3 ORDER BY u.id LIMIT ?4`).all(audience, targetUserId ?? '', cursor ?? '', limit) as Row[]).map((r) => ({
+    id: String(r.id),
+    telegramUserId: String(r.telegram_user_id),
+  }));
+}
+
+export function createAnnouncement(a: { adminId: string; adminName: string; text: string; buttonText: string | null; buttonUrl: string | null; audience: AnnouncementAudience; targetUserId: string | null; total: number }): Announcement {
+  const id = randomUUID();
+  getDb()
+    .prepare(
+      `INSERT INTO announcements (id, admin_id, admin_name, text, button_text, button_url, audience, target_user_id, status, total, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'sending', ?, ?)`,
+    )
+    .run(id, a.adminId, a.adminName, a.text, a.buttonText, a.buttonUrl, a.audience, a.targetUserId, a.total, nowIso());
+  return getAnnouncement(id)!;
+}
+
+export function getAnnouncement(id: string): Announcement | null {
+  const r = getDb().prepare('SELECT * FROM announcements WHERE id = ?').get(id) as Row | undefined;
+  return r ? toAnnouncement(r) : null;
+}
+
+export function listAnnouncements(limit = 50): Announcement[] {
+  return (getDb().prepare('SELECT * FROM announcements ORDER BY created_at DESC LIMIT ?').all(limit) as Row[]).map(toAnnouncement);
+}
+
+/** Announcements still going out (to pick up after a restart). */
+export function sendingAnnouncements(): Announcement[] {
+  return (getDb().prepare("SELECT * FROM announcements WHERE status = 'sending' ORDER BY created_at").all() as Row[]).map(toAnnouncement);
+}
+
+/** Record progress: counts added since the last call, and the last recipient handled. */
+export function advanceAnnouncement(id: string, p: { sent: number; failed: number; blocked: number; cursor: string }) {
+  getDb().prepare('UPDATE announcements SET sent = sent + ?, failed = failed + ?, blocked = blocked + ?, cursor = ? WHERE id = ?').run(p.sent, p.failed, p.blocked, p.cursor, id);
+}
+
+export function finishAnnouncement(id: string, status: 'done' | 'failed') {
+  getDb().prepare('UPDATE announcements SET status = ?, finished_at = ? WHERE id = ?').run(status, nowIso(), id);
 }
 
 export function countTelegramLinked(): number {
