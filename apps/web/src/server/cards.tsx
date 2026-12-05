@@ -6,6 +6,7 @@ import { emojiSrc } from '@/components/ReactionEmoji';
 import type { DashboardModel } from '@emberly/core';
 import type { PublicProfile } from './profile';
 import { clip, compact, OgAvatar } from './og';
+import { defaultProfileColor, isProfileColor, profileColorHex } from '@/components/profileColors';
 import { buildRecap, hourLabel, MONTHS, type Recap, type RecapCell } from './recap';
 
 /**
@@ -54,7 +55,14 @@ export function cardFonts() {
 }
 
 /** A bundled 3D emoji as a data URI, or null when the set doesn't have it. */
+const emojiCache = new Map<string, string | null>();
+
 function emojiData(label: string): string | null {
+  if (!emojiCache.has(label)) emojiCache.set(label, readEmoji(label));
+  return emojiCache.get(label)!;
+}
+
+function readEmoji(label: string): string | null {
   const src = emojiSrc(label);
   if (!src) return null;
   try {
@@ -88,6 +96,8 @@ export interface CardSubject {
   channels: { id: string; title: string; handle: string | null; photoUrl: string | null; memberCount: number | null; posts: number; stars: number }[];
   /** What the profile card shows besides the activity. */
   profile: { bio: string | null; followers: number; following: number; stars: number };
+  /** The profile card's colour, when the person picked one. */
+  color?: string;
 }
 
 export function profileSubject(p: PublicProfile): CardSubject {
@@ -571,16 +581,6 @@ export function ChannelsCard({ c, r }: { c: CardSubject; r: Recap }) {
  * activity, medals and channels. Made to share any time, like a screenshot of
  * the page but laid out for a phone screen.
  */
-/** Bright backgrounds for profile cards; each person keeps theirs. */
-const PROFILE_COLORS = ['#6d4dff', '#2f6bff', '#ff4f8b', '#ff6b4a', '#0f9f7a', '#0b8bd9', '#c2410c', '#9333ea', '#e11d48', '#0d9488'];
-
-/** A stable pick from `n`, from a string: the same person, the same colour. */
-function seedIndex(seed: string, n: number): number {
-  let h = 2166136261;
-  for (let i = 0; i < seed.length; i++) h = Math.imul(h ^ seed.charCodeAt(i), 16777619);
-  return (h >>> 0) % n;
-}
-
 /** `hex` mixed toward white by `white`, or toward black by `black`. */
 function mix(hex: string, white: number, black = 0): string {
   const n = parseInt(hex.slice(1), 16);
@@ -603,7 +603,7 @@ function TelegramMark({ size }: { size: number }) {
  * of posting, the grid split in two rows so its squares are big enough to read.
  */
 export function ProfileCard({ c }: { c: CardSubject; r: Recap }) {
-  const bg = PROFILE_COLORS[seedIndex(c.id, PROFILE_COLORS.length)]!;
+  const bg = profileColorHex(isProfileColor(c.color) ? c.color : defaultProfileColor(c.id));
   const t = onDark('#ffffff', 'rgba(255,255,255,0.82)', bg);
   const d = c.dashboard;
   // The grid in tints of the person's colour, deepest at the top level.
@@ -750,18 +750,31 @@ export const CARD_VIEWS: Record<CardKind, (props: { c: CardSubject; r: Recap }) 
 export const recapYear = (d: DashboardModel) => d.grid.year ?? Number(d.today.slice(0, 4));
 
 /** One card as a PNG; `download` saves it as a file instead of showing it. */
-export function cardResponse(subject: CardSubject, kind: string, download: boolean): Response {
+/** Rendered cards for a few minutes, so the story, Download all and the gallery don't draw a card twice. */
+const pngCache = new Map<string, { at: number; png: ArrayBuffer }>();
+const PNG_TTL = 5 * 60_000;
+const PNG_MAX = 300;
+
+export async function cardResponse(subject: CardSubject, kind: string, download: boolean): Promise<Response> {
   if (!isCardKind(kind)) return new Response(`Unknown card: ${kind}`, { status: 404 });
   const year = recapYear(subject.dashboard);
-  const Card = CARD_VIEWS[kind];
-  const { width, height } = CARD_KINDS[kind];
   const who = subject.path.split('/').pop()!.toLowerCase();
   const file = kind === 'profile' ? `tally-${who}.png` : `tally-${who}-${year}-${kind}.png`;
-  return new ImageResponse(<Card c={subject} r={buildRecap(subject.dashboard, year)} />, {
-    width,
-    height,
-    fonts: cardFonts(),
+  const key = `${subject.id}:${kind}:${year}:${kind === 'profile' ? (subject.color ?? '') : ''}`;
+  const now = Date.now();
+  let hit = pngCache.get(key);
+  if (!hit || now - hit.at > PNG_TTL) {
+    const Card = CARD_VIEWS[kind];
+    const { width, height } = CARD_KINDS[kind];
+    const png = await new ImageResponse(<Card c={subject} r={buildRecap(subject.dashboard, year)} />, { width, height, fonts: cardFonts() }).arrayBuffer();
+    hit = { at: now, png };
+    pngCache.delete(key);
+    pngCache.set(key, hit);
+    for (const [k, v] of pngCache) if (pngCache.size > PNG_MAX || now - v.at > PNG_TTL) pngCache.delete(k);
+  }
+  return new Response(hit.png, {
     headers: {
+      'Content-Type': 'image/png',
       'Cache-Control': 'private, max-age=300',
       ...(download ? { 'Content-Disposition': `attachment; filename="${file}"` } : {}),
     },

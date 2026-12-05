@@ -7,14 +7,8 @@ import { parseYear } from '@/components/YearList';
 import { currentUser } from '@/server/auth';
 import { profileSubject } from '@/server/cards';
 import { loadPublicProfile } from '@/server/profile';
-import * as repo from '@/server/repo';
 
-export async function generateMetadata({ params }: PageProps<'/u/[handle]/recap'>): Promise<Metadata> {
-  const { handle } = await params;
-  const u = repo.getUserByHandle(decodeURIComponent(handle));
-  if (!u?.profilePublic || u.suspendedAt) return { title: 'Recap' };
-  return { title: `${u.name} · Recap`, description: `${u.name}’s year on Telegram as cards.`, robots: { index: false } };
-}
+export const metadata: Metadata = { title: 'Your recap', robots: { index: false } };
 
 export default function ProfileRecapRoute({ params, searchParams }: PageProps<'/u/[handle]/recap'>) {
   return (
@@ -30,6 +24,7 @@ async function Recap({ params, searchParams }: { params: Promise<{ handle: strin
   const { year } = await searchParams;
   const viewer = await currentUser();
   const p = loadPublicProfile(decodeURIComponent(handle), viewer, new Date(), parseYear(year));
-  if (!p || p.isBot) notFound();
-  return <RecapPageView subject={profileSubject(p)} mine={p.isOwner} />;
+  // The recap is the person's own: nobody else sees it.
+  if (!p || p.isBot || !p.isOwner) notFound();
+  return <RecapPageView subject={profileSubject(p)} mine />;
 }

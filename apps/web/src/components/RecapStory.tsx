@@ -49,6 +49,19 @@ export function RecapStory({ base, year, title, cards, allHref }: { base: string
     };
   }, [open, close, next, prev]);
 
+  // Every card starts loading as soon as the story opens, so the next one is ready when it's needed.
+  useEffect(() => {
+    if (!open) return;
+    const imgs = cards.map((c) => {
+      const img = new Image();
+      img.decoding = 'async';
+      img.src = src(c);
+      return img;
+    });
+    return () => imgs.forEach((img) => (img.src = ''));
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- src depends only on base and year
+  }, [open, cards, base, year]);
+
   const card = cards[index];
   const playing = !!card && loaded[index] && !held && !paused;
 
