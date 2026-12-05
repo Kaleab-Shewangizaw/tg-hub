@@ -195,6 +195,24 @@ describe('parseTelegramExport', () => {
     ]);
   });
 
+  it('reads new and removed photos and new names from an export', () => {
+    const r = parseTelegramExport({
+      type: 'public_channel',
+      id: 1,
+      messages: [
+        { id: 7, type: 'service', date_unixtime: '1700000000', action: 'edit_group_photo', text: '' },
+        { id: 8, type: 'service', date_unixtime: '1700000100', action: 'edit_group_title', title: 'Field Notes', text: '' },
+        { id: 9, type: 'service', date_unixtime: '1700000200', action: 'delete_group_photo', text: '' },
+      ],
+    });
+    expect(r.posts).toHaveLength(0);
+    expect(r.changes).toEqual([
+      { messageId: '7', at: new Date(1_700_000_000_000).toISOString(), kind: 'photo', title: null },
+      { messageId: '8', at: new Date(1_700_000_100_000).toISOString(), kind: 'renamed', title: 'Field Notes' },
+      { messageId: '9', at: new Date(1_700_000_200_000).toISOString(), kind: 'photo_removed', title: null },
+    ]);
+  });
+
   it('turns live stream messages into stream events, and other service messages into nothing', () => {
     const chat = { id: -100, type: 'channel' as const, title: 'C' };
     const [started] = parseUpdate({ update_id: 1, channel_post: { message_id: 7, date: 1000, chat, video_chat_started: {} } });
@@ -202,15 +220,23 @@ describe('parseTelegramExport', () => {
     const [ended] = parseUpdate({ update_id: 2, channel_post: { message_id: 8, date: 4600, chat, video_chat_ended: { duration: 3600 } } });
     expect(ended).toMatchObject({ type: 'live_stream', phase: 'ended', durationSec: 3600 });
     expect(parseUpdate({ update_id: 3, channel_post: { message_id: 9, date: 5000, chat, pinned_message: { message_id: 2 } } })).toEqual([]);
-    expect(parseUpdate({ update_id: 4, channel_post: { message_id: 10, date: 5000, chat, new_chat_title: 'D' } })).toEqual([]);
   });
 
-  it('turns a new or removed channel photo into a photo-changed event, not a post', () => {
+  it('turns a new channel name into a change event, not a post', () => {
+    const chat = { id: -100, type: 'channel' as const, title: 'D' };
+    expect(parseUpdate({ update_id: 4, channel_post: { message_id: 10, date: 5000, chat, new_chat_title: 'D' } })).toEqual([
+      { type: 'channel_changed', channel: { externalId: '-100', title: 'D', handle: null }, messageId: '10', at: new Date(5_000_000).toISOString(), change: 'title', title: 'D' },
+    ]);
+  });
+
+  it('turns a new or removed channel photo into a photo-changed event and an activity, not a post', () => {
     const chat = { id: -100, type: 'channel' as const, title: 'C' };
     expect(parseUpdate({ update_id: 5, channel_post: { message_id: 11, date: 5000, chat, new_chat_photo: [{}] } })).toEqual([
+      { type: 'channel_changed', channel: { externalId: '-100', title: 'C', handle: null }, messageId: '11', at: new Date(5_000_000).toISOString(), change: 'photo', title: null },
       { type: 'channel_photo_changed', channel: { externalId: '-100', title: 'C', handle: null } },
     ]);
     expect(parseUpdate({ update_id: 6, channel_post: { message_id: 12, date: 5000, chat, delete_chat_photo: true } })).toEqual([
+      { type: 'channel_changed', channel: { externalId: '-100', title: 'C', handle: null }, messageId: '12', at: new Date(5_000_000).toISOString(), change: 'photo_removed', title: null },
       { type: 'channel_photo_changed', channel: { externalId: '-100', title: 'C', handle: null } },
     ]);
   });

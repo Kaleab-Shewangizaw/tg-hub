@@ -130,6 +130,19 @@ function liveStreamEvent(m: TgMessage): InboundEvent | null {
   };
 }
 
+/** A new channel photo or name, or a removed photo, kept as an activity. */
+function profileChangeEvent(m: TgMessage): InboundEvent | null {
+  if (!m.new_chat_photo && !m.delete_chat_photo && !m.new_chat_title) return null;
+  return {
+    type: 'channel_changed',
+    channel: channelRef(m.chat),
+    messageId: String(m.message_id),
+    at: new Date(m.date * 1000).toISOString(),
+    change: m.new_chat_title ? 'title' : m.new_chat_photo ? 'photo' : 'photo_removed',
+    title: m.new_chat_title ?? null,
+  };
+}
+
 const START = /^\/start(?:@\w+)?\s+([A-Za-z0-9_-]{1,64})\s*$/;
 
 export function parseUpdate(update: TgUpdate): InboundEvent[] {
@@ -139,6 +152,8 @@ export function parseUpdate(update: TgUpdate): InboundEvent[] {
   if (cp && cp.chat.type === 'channel') {
     const live = liveStreamEvent(cp);
     if (live) events.push(live);
+    const changed = profileChangeEvent(cp);
+    if (changed) events.push(changed);
     if (cp.new_chat_photo || cp.delete_chat_photo) events.push({ type: 'channel_photo_changed', channel: channelRef(cp.chat) });
     else if (!isServiceMessage(cp)) events.push({ type: 'post_published', channel: channelRef(cp.chat), post: normalizePost(cp) });
   }

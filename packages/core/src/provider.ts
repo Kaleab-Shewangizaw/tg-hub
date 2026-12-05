@@ -67,6 +67,8 @@ export type InboundEvent =
   | { type: 'live_stream'; channel: ChannelRef; messageId: string; at: string; phase: 'started' | 'ended'; durationSec: number | null }
   /** The channel's photo was changed or removed. */
   | { type: 'channel_photo_changed'; channel: ChannelRef }
+  /** The channel got a new photo (or lost it) or a new name (the Telegram service message that says so), kept as an activity. */
+  | { type: 'channel_changed'; channel: ChannelRef; messageId: string; at: string; change: 'photo' | 'photo_removed' | 'title'; title: string | null }
   /** `username`: the person's public @username on the platform, without the @, if they have one. */
   | { type: 'account_link_requested'; externalUserId: string; displayName: string; username: string | null; linkToken: string };
 

@@ -19,8 +19,10 @@ interface ExportMessage {
   date?: string;
   date_unixtime?: string;
   edited_unixtime?: string;
-  /** On service messages: what happened, e.g. "create_channel" or "group_call" (a live stream). */
+  /** On service messages: what happened, e.g. "create_channel", "group_call" (a live stream), "edit_group_photo" or "edit_group_title". */
   action?: string;
+  /** On "edit_group_title": the new name. */
+  title?: string;
   /** On a "group_call" that ended: how long it ran, in seconds. */
   duration?: number;
   text?: string | (string | ExportTextPart)[];
@@ -58,6 +60,17 @@ export interface ExportImportResult {
   createdAt: string | null;
   /** Live streams (video chats): starts, and ends with their length. */
   liveStreams: { messageId: string; at: string; phase: 'started' | 'ended'; durationSec: number | null }[];
+  /** New channel photos and names, and removed photos. */
+  changes: ChannelChange[];
+}
+
+/** A channel's new photo or name, or its photo taken down, from the service message that announced it. */
+export interface ChannelChange {
+  messageId: string;
+  at: string;
+  kind: 'photo' | 'photo_removed' | 'renamed';
+  /** For "renamed": the new name. */
+  title: string | null;
 }
 
 export class ExportFormatError extends Error {}
@@ -137,6 +150,13 @@ function albumIds(messages: ExportMessage[]): Map<number, string> {
 
 const isCount = (n: unknown): n is number => typeof n === 'number' && Number.isFinite(n) && n >= 0;
 
+/** Service message actions in an export that change the channel's photo or name. */
+const EXPORT_CHANGES = new Map<string, ChannelChange['kind']>([
+  ['edit_group_photo', 'photo'],
+  ['delete_group_photo', 'photo_removed'],
+  ['edit_group_title', 'renamed'],
+]);
+
 export function parseTelegramExport(json: unknown, importedAt = new Date()): ExportImportResult {
   const data = json as ExportFile;
   if (!data || typeof data !== 'object' || !Array.isArray(data.messages)) {
@@ -152,12 +172,17 @@ export function parseTelegramExport(json: unknown, importedAt = new Date()): Exp
   let skipped = 0;
   let createdAt: string | null = null;
   const liveStreams: ExportImportResult['liveStreams'] = [];
+  const changes: ChannelChange[] = [];
   for (const m of data.messages) {
     const ts = Number(m.date_unixtime);
     if (m.type === 'service' && m.action === 'create_channel' && Number.isFinite(ts)) createdAt = new Date(ts * 1000).toISOString();
     if (m.type === 'service' && m.action === 'group_call' && Number.isFinite(ts)) {
       const ended = typeof m.duration === 'number';
       liveStreams.push({ messageId: String(m.id), at: new Date(ts * 1000).toISOString(), phase: ended ? 'ended' : 'started', durationSec: ended ? m.duration! : null });
+    }
+    const change = m.type === 'service' ? EXPORT_CHANGES.get(m.action ?? '') : undefined;
+    if (change && Number.isFinite(ts)) {
+      changes.push({ messageId: String(m.id), at: new Date(ts * 1000).toISOString(), kind: change, title: change === 'renamed' ? (m.title ?? null) : null });
     }
     if (m.type !== 'message' || !Number.isFinite(ts)) {
       skipped += 1; // service messages (channel created, photo changed, …)
@@ -190,5 +215,6 @@ export function parseTelegramExport(json: unknown, importedAt = new Date()): Exp
     skipped,
     createdAt,
     liveStreams,
+    changes,
   };
 }
