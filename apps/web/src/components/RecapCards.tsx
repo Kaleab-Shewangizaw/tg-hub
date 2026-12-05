@@ -1,5 +1,4 @@
-import Link from 'next/link';
-import { IconArrow, IconDownload } from './icons';
+import { IconDownload } from './icons';
 
 /** Where each recap card is, as recap page links and the cards' own shapes. */
 export interface RecapCardLink {
@@ -7,56 +6,6 @@ export interface RecapCardLink {
   label: string;
   width: number;
   height: number;
-}
-
-/**
- * The way into a year's recap: a bright banner, loud on purpose, on the
- * channel page and the owner's dashboard. `others` adds the person's other
- * channels as smaller links.
- */
-export function RecapBanner({
-  year,
-  partial,
-  title,
-  href,
-  mine,
-  others = [],
-}: {
-  year: number;
-  partial: boolean;
-  /** Whose recap it is, for visitors ("Pod's 2026 recap"). */
-  title: string;
-  href: string;
-  mine: boolean;
-  others?: { title: string; href: string }[];
-}) {
-  return (
-    <section className="recap-banner rise" aria-label={`${year} recap`}>
-      <span className="recap-banner-art" aria-hidden>
-        {/* eslint-disable-next-line @next/next/no-img-element -- bundled 72px emoji */}
-        <img src="/emoji/1f389.png" alt="" width={56} height={56} />
-      </span>
-      <div className="recap-banner-text">
-        <p className="recap-banner-eyebrow">{partial ? `${year} so far` : `${year} is a wrap`}</p>
-        <h2>{mine ? `Your ${year} recap is here` : `${title}’s ${year} recap`}</h2>
-        <p>The year as cards to post: grid, months, reactions, medals and the top post. Ready to download.</p>
-        {others.length ? (
-          <p className="recap-banner-others">
-            Also:{' '}
-            {others.map((o, i) => (
-              <span key={o.href}>
-                {i > 0 ? ', ' : null}
-                <Link href={o.href}>{o.title}</Link>
-              </span>
-            ))}
-          </p>
-        ) : null}
-      </div>
-      <Link href={href} className="recap-banner-cta">
-        {mine ? 'See my recap' : 'See the recap'} <IconArrow size={16} />
-      </Link>
-    </section>
-  );
 }
 
 /** Every card at a readable size, each with its own download. */

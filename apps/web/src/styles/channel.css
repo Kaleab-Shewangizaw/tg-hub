@@ -406,115 +406,6 @@
 }
 
 
-/* The way into a year's recap: bright and big on purpose. */
-.recap-banner {
-  position: relative;
-  display: flex;
-  align-items: center;
-  gap: 20px;
-  padding: 24px 26px;
-  overflow: hidden;
-  border-radius: 18px;
-  color: #fff;
-  background:
-    radial-gradient(circle at 92% 0%, rgba(255, 255, 255, 0.28), transparent 45%),
-    linear-gradient(120deg, #2563eb 0%, #7c3aed 52%, #db2777 100%);
-  box-shadow: 0 14px 40px -18px rgba(124, 58, 237, 0.7);
-}
-.recap-banner-art {
-  flex: none;
-  display: grid;
-  place-items: center;
-  width: 76px;
-  height: 76px;
-  border-radius: 20px;
-  background: rgba(255, 255, 255, 0.16);
-}
-.recap-banner-art img {
-  animation: recap-bob 2.6s ease-in-out infinite;
-}
-@keyframes recap-bob {
-  50% {
-    transform: translateY(-4px) rotate(-6deg);
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .recap-banner-art img {
-    animation: none;
-  }
-}
-.recap-banner-text {
-  display: grid;
-  gap: 4px;
-  min-width: 0;
-}
-.recap-banner-eyebrow {
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  opacity: 0.85;
-}
-.recap-banner h2 {
-  font-size: 24px;
-  font-weight: 800;
-  letter-spacing: -0.02em;
-  line-height: 1.15;
-}
-.recap-banner p {
-  font-size: 14px;
-  line-height: 1.45;
-  color: rgba(255, 255, 255, 0.88);
-}
-.recap-banner-others a {
-  color: #fff;
-  font-weight: 600;
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
-.recap-banner-cta {
-  flex: none;
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  margin-left: auto;
-  padding: 12px 20px;
-  border-radius: 999px;
-  background: #fff;
-  color: #4c1d95;
-  font-size: 15px;
-  font-weight: 700;
-  white-space: nowrap;
-  box-shadow: 0 6px 18px -6px rgba(0, 0, 0, 0.35);
-  transition: transform 0.15s ease, box-shadow 0.15s ease;
-}
-.recap-banner-cta:hover {
-  transform: translateY(-1px) scale(1.03);
-  box-shadow: 0 10px 24px -8px rgba(0, 0, 0, 0.45);
-}
-@media (max-width: 640px) {
-  .recap-banner {
-    flex-wrap: wrap;
-    padding: 20px;
-  }
-  .recap-banner-art {
-    width: 60px;
-    height: 60px;
-  }
-  .recap-banner-art img {
-    width: 44px;
-    height: 44px;
-  }
-  .recap-banner h2 {
-    font-size: 20px;
-  }
-  .recap-banner-cta {
-    width: 100%;
-    justify-content: center;
-    margin-left: 0;
-  }
-}
-
 /* The recap page: every card big, each with its download. */
 .recap-page {
   display: grid;
@@ -526,12 +417,10 @@
 .recap-hero {
   display: grid;
   gap: 8px;
-  padding: 36px 32px;
-  border-radius: 22px;
-  color: #fff;
-  background:
-    radial-gradient(circle at 90% 0%, rgba(255, 255, 255, 0.3), transparent 45%),
-    linear-gradient(120deg, #2563eb 0%, #7c3aed 52%, #db2777 100%);
+  padding: 8px 0 4px;
+}
+.recap-hero .eyebrow {
+  color: var(--accent-ink);
 }
 .recap-hero h1 {
   font-size: clamp(30px, 5vw, 48px);
@@ -541,7 +430,7 @@
 }
 .recap-hero p {
   max-width: 60ch;
-  color: rgba(255, 255, 255, 0.9);
+  color: var(--ink-2);
 }
 .recap-years .years {
   display: flex;
@@ -585,4 +474,241 @@
   justify-content: space-between;
   gap: 8px;
   font-weight: 600;
+}
+
+/* The recap button in the About sidebar: small, in the accent colour. */
+.recap-btn {
+  gap: 7px;
+  width: fit-content;
+  background: var(--accent);
+  border-color: transparent;
+  color: #fff;
+  font-weight: 650;
+  box-shadow: 0 4px 14px -6px var(--accent);
+  transition: transform 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
+}
+.recap-btn:hover {
+  background: var(--accent-hover);
+  color: #fff;
+  transform: translateY(-1px);
+  box-shadow: 0 8px 20px -8px var(--accent);
+}
+.recap-btn img {
+  margin: -2px 0;
+}
+
+/* The recap played like a story. */
+.rstory {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: grid;
+  place-items: center;
+  background: rgba(0, 0, 0, 0.92);
+  backdrop-filter: blur(8px);
+  animation: rstory-in 0.2s ease;
+}
+@keyframes rstory-in {
+  from {
+    opacity: 0;
+  }
+}
+.rstory-frame {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: min(100vw, calc(min(100dvh, 920px) * 9 / 16));
+  height: min(100dvh, 920px);
+  padding: 12px 12px 14px;
+  color: #fff;
+  background: #0b0b0c;
+  border-radius: 16px;
+  overflow: hidden;
+  user-select: none;
+}
+@media (max-width: 560px) {
+  .rstory-frame {
+    border-radius: 0;
+  }
+}
+.rstory-bars {
+  display: flex;
+  gap: 4px;
+}
+.rstory-bar {
+  flex: 1;
+  height: 3px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.25);
+}
+.rstory-fill {
+  display: block;
+  height: 100%;
+  width: 0;
+  background: #fff;
+}
+.rstory-fill.is-done {
+  width: 100%;
+}
+.rstory-fill.is-on {
+  animation-name: rstory-fill;
+  animation-timing-function: linear;
+  animation-fill-mode: forwards;
+}
+@keyframes rstory-fill {
+  to {
+    width: 100%;
+  }
+}
+.rstory-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 2px 8px;
+  font-size: 14px;
+  color: rgba(255, 255, 255, 0.8);
+}
+.rstory-head strong {
+  color: #fff;
+}
+.rstory-close {
+  display: grid;
+  place-items: center;
+  padding: 4px;
+  border: 0;
+  background: none;
+  color: #fff;
+  cursor: pointer;
+}
+.rstory-stage {
+  position: relative;
+  flex: 1;
+  display: grid;
+  place-items: center;
+  min-height: 0;
+  touch-action: manipulation;
+}
+.rstory-stage img {
+  max-width: 100%;
+  max-height: 100%;
+  border-radius: 10px;
+  opacity: 0;
+  transform: scale(0.98);
+  transition: opacity 0.25s ease, transform 0.25s ease;
+}
+.rstory-stage img.is-in {
+  opacity: 1;
+  transform: none;
+}
+.rstory-spin {
+  position: absolute;
+  width: 28px;
+  height: 28px;
+  border: 3px solid rgba(255, 255, 255, 0.2);
+  border-top-color: #fff;
+  border-radius: 50%;
+  animation: rstory-spin 0.8s linear infinite;
+}
+@keyframes rstory-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.rstory-tap {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.rstory-tap.is-prev {
+  left: 0;
+  width: 33%;
+}
+.rstory-tap.is-next {
+  right: 0;
+  width: 67%;
+}
+.rstory-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 2px 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+.rstory-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 14px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.14);
+  color: #fff;
+  font-size: 13px;
+}
+.rstory-pill:hover {
+  background: rgba(255, 255, 255, 0.24);
+}
+.rstory-end {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 24px;
+  text-align: center;
+}
+.rstory-end h2 {
+  font-size: 30px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+.rstory-end p {
+  max-width: 30ch;
+  color: rgba(255, 255, 255, 0.75);
+}
+.rstory-end-actions {
+  display: grid;
+  gap: 10px;
+  width: min(100%, 280px);
+  margin-top: 8px;
+}
+.rstory-end-actions .btn {
+  justify-content: center;
+}
+.rstory-end-actions .btn-ghost {
+  color: #fff;
+  border-color: rgba(255, 255, 255, 0.3);
+}
+.rstory-error {
+  font-size: 13px;
+  color: #fca5a5 !important;
+}
+.rstory-end-nav {
+  display: flex;
+  gap: 22px;
+  margin-top: 10px;
+}
+.rstory-end-nav .btn-text {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: rgba(255, 255, 255, 0.75);
+}
+.rstory-back-icon {
+  transform: rotate(180deg);
+}
+@media (prefers-reduced-motion: reduce) {
+  .rstory,
+  .rstory-stage img {
+    animation: none;
+    transition: none;
+  }
 }

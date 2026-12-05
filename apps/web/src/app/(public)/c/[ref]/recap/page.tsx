@@ -46,7 +46,7 @@ async function Recap({ params, searchParams }: { params: Promise<{ ref: string }
         <IconChevron size={18} className="back-btn-icon" /> {c.title}
       </Link>
       <header className="recap-hero rise">
-        <p className="recap-banner-eyebrow">{recap.partial ? `${year} so far` : `${year} is a wrap`}</p>
+        <p className="eyebrow">{recap.partial ? `${year} so far` : `${year} is a wrap`}</p>
         <h1>{c.canEdit ? `Your ${year} recap` : `${c.title}’s ${year} recap`}</h1>
         <p>
           {recap.posts > 0
