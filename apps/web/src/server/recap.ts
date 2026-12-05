@@ -42,13 +42,19 @@ export interface Recap {
   busiestWeekday: { label: string; posts: number } | null;
   /** Local hour (0–23) with the most posts. */
   peakHour: { hour: number; posts: number } | null;
+  /** Posts per month, January first. */
+  monthly: number[];
+  /** Posts per weekday, Monday first. */
+  weekdays: number[];
+  /** Posts per local hour, midnight first. */
+  hours: number[];
   /** Medals first earned this year. */
   medals: { name: string; mark: string }[];
   /** Week columns, Sunday or Monday first like the page's grid. */
   weeks: RecapCell[][];
 }
 
-const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+export const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const WEEKDAYS = ['Sundays', 'Mondays', 'Tuesdays', 'Wednesdays', 'Thursdays', 'Fridays', 'Saturdays'];
 
 const DAY_MS = 86_400_000;
@@ -133,6 +139,9 @@ export function buildRecap(d: DashboardModel, year: number): Recap {
     busiestMonth: month ? { label: MONTHS[month[0]]!, posts: month[1] } : null,
     busiestWeekday: weekday ? { label: WEEKDAYS[weekday[0]]!, posts: weekday[1] } : null,
     peakHour: hour ? { hour: hour[0], posts: hour[1] } : null,
+    monthly: Array.from({ length: 12 }, (_, i) => months.get(i) ?? 0),
+    weekdays: [1, 2, 3, 4, 5, 6, 0].map((i) => weekdays.get(i) ?? 0),
+    hours: Array.from({ length: 24 }, (_, i) => hours.get(i) ?? 0),
     medals: d.medals.filter((m) => m.earned && m.earnedOn?.startsWith(prefix)).map((m) => ({ name: m.name, mark: m.mark })),
     weeks: yearWeeks(year, perDay, d),
   };

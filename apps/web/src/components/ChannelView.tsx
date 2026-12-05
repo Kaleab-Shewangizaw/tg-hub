@@ -9,7 +9,7 @@ import { RecentPosts } from './Dashboard';
 import { ChannelPhotoViewer } from './ChannelPhotoViewer';
 import { IconEye, IconForward, IconHeart, IconLock, IconStar, IconTelegram, IconUsers } from './icons';
 import { monthYear } from './ProfileView';
-import { RecapCards } from './RecapCards';
+import { RecapBanner } from './RecapCards';
 import { StarButton } from './SocialButtons';
 import { YearList } from './YearList';
 
@@ -60,6 +60,7 @@ export function ChannelView({ c, capabilities, signedIn, path }: { c: ChannelPag
 
       <div className="repo-layout">
         <div className="repo-main">
+          {recap.posts > 0 ? <RecapBanner year={year} partial={recap.partial} title={c.title} href={`${path}/recap${d.grid.year ? `?year=${year}` : ''}`} mine={c.canEdit} /> : null}
           <ChannelReadme
             channelId={c.id}
             text={c.readme?.text ?? null}
@@ -119,8 +120,6 @@ export function ChannelView({ c, capabilities, signedIn, path }: { c: ChannelPag
               {fmt(c.totals.posts)} posts on record · since {monthYear(c.since)}
             </p>
           </section>
-
-          {recap.posts > 0 ? <RecapCards path={path} year={year} partial={recap.partial} hasTopPost={!!recap.topPost} /> : null}
 
           <section className="repo-people" aria-labelledby="ch-people">
             <h2 id="ch-people" className="repo-side-title">

@@ -1,45 +1,85 @@
-import { IconDownload } from './icons';
+import Link from 'next/link';
+import { IconArrow, IconDownload } from './icons';
 
-const CARDS = [
-  { kind: 'story', label: 'Story', ratio: '9 / 16' },
-  { kind: 'square', label: 'Square', ratio: '1 / 1' },
-  { kind: 'top', label: 'Top post', ratio: '4 / 5' },
-] as const;
+/** Where each recap card is, as recap page links and the cards' own shapes. */
+export interface RecapCardLink {
+  kind: string;
+  label: string;
+  width: number;
+  height: number;
+}
 
 /**
- * The channel's year as pictures to post, made on the server: no
- * screenshots. The previews sit in a closed <details>, so nothing is drawn
- * until someone opens it.
+ * The way into a year's recap: a bright banner, loud on purpose, on the
+ * channel page and the owner's dashboard. `others` adds the person's other
+ * channels as smaller links.
  */
-export function RecapCards({ path, year, partial, hasTopPost }: { path: string; year: number; partial: boolean; hasTopPost: boolean }) {
-  const cards = CARDS.filter((c) => c.kind !== 'top' || hasTopPost);
+export function RecapBanner({
+  year,
+  partial,
+  title,
+  href,
+  mine,
+  others = [],
+}: {
+  year: number;
+  partial: boolean;
+  /** Whose recap it is, for visitors ("Pod's 2026 recap"). */
+  title: string;
+  href: string;
+  mine: boolean;
+  others?: { title: string; href: string }[];
+}) {
   return (
-    <section className="repo-cards" aria-labelledby="ch-cards">
-      <h2 id="ch-cards" className="repo-side-title">
-        {year} recap cards
-      </h2>
-      <p className="faint small">
-        {partial ? `The year so far` : `The whole year`} as pictures to post: a story, a square and the top post. No screenshots needed.
-      </p>
-      <details className="recap-cards">
-        <summary className="btn btn-sm">Show cards</summary>
-        <ul className="recap-cards-list">
-          {cards.map((c) => {
-            const src = `${path}/card/${c.kind}?year=${year}`;
-            return (
-              <li key={c.kind}>
-                <a href={src} target="_blank" rel="noopener" className="recap-card-thumb" style={{ aspectRatio: c.ratio }}>
-                  {/* eslint-disable-next-line @next/next/no-img-element -- a generated PNG; next/image would re-encode it */}
-                  <img src={src} alt={`${c.label} card for ${year}`} loading="lazy" decoding="async" />
-                </a>
-                <a href={`${src}&download=1`} download className="btn btn-sm recap-card-dl">
-                  <IconDownload size={14} /> {c.label}
-                </a>
-              </li>
-            );
-          })}
-        </ul>
-      </details>
+    <section className="recap-banner rise" aria-label={`${year} recap`}>
+      <span className="recap-banner-art" aria-hidden>
+        {/* eslint-disable-next-line @next/next/no-img-element -- bundled 72px emoji */}
+        <img src="/emoji/1f389.png" alt="" width={56} height={56} />
+      </span>
+      <div className="recap-banner-text">
+        <p className="recap-banner-eyebrow">{partial ? `${year} so far` : `${year} is a wrap`}</p>
+        <h2>{mine ? `Your ${year} recap is here` : `${title}’s ${year} recap`}</h2>
+        <p>The year as cards to post: grid, months, reactions, medals and the top post. Ready to download.</p>
+        {others.length ? (
+          <p className="recap-banner-others">
+            Also:{' '}
+            {others.map((o, i) => (
+              <span key={o.href}>
+                {i > 0 ? ', ' : null}
+                <Link href={o.href}>{o.title}</Link>
+              </span>
+            ))}
+          </p>
+        ) : null}
+      </div>
+      <Link href={href} className="recap-banner-cta">
+        {mine ? 'See my recap' : 'See the recap'} <IconArrow size={16} />
+      </Link>
     </section>
+  );
+}
+
+/** Every card at a readable size, each with its own download. */
+export function RecapGallery({ base, year, cards }: { base: string; year: number; cards: RecapCardLink[] }) {
+  return (
+    <ul className="recap-gallery">
+      {cards.map((c) => {
+        const src = `${base}/card/${c.kind}?year=${year}`;
+        return (
+          <li key={c.kind} className={c.height / c.width > 1.5 ? 'is-tall' : undefined}>
+            <a href={src} target="_blank" rel="noopener" className="recap-gallery-img" style={{ aspectRatio: `${c.width} / ${c.height}` }}>
+              {/* eslint-disable-next-line @next/next/no-img-element -- a generated PNG; next/image would re-encode it */}
+              <img src={src} alt={`${c.label}, ${year}`} loading="lazy" decoding="async" />
+            </a>
+            <div className="recap-gallery-foot">
+              <span>{c.label}</span>
+              <a href={`${src}&download=1`} download className="btn btn-sm btn-accent">
+                <IconDownload size={14} /> Download
+              </a>
+            </div>
+          </li>
+        );
+      })}
+    </ul>
   );
 }

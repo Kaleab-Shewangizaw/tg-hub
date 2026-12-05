@@ -5,19 +5,28 @@ import { emojiSrc } from '@/components/ReactionEmoji';
 import type { ChannelPage } from './channelPage';
 import { config } from './config';
 import { C, clip, compact, OgAvatar } from './og';
-import { hourLabel, type Recap, type RecapCell } from './recap';
+import { hourLabel, MONTHS, type Recap, type RecapCell } from './recap';
 
 /**
  * Downloadable recap cards: a channel's year as a picture made to be posted,
- * with no screenshot needed. Story (9:16, for Telegram and Instagram
- * stories), square (1:1) and the top post (4:5). Drawn with next/og in the
+ * with no screenshot needed. The year as a story (9:16, for Telegram and
+ * Instagram stories), a square (1:1), and one card per topic (4:5): the
+ * grid, months, posting times, reactions, medals, the top post. Drawn with next/og in the
  * site's dark look, Geist type and the 3D reaction emoji the site uses.
  */
 
+const FEED = { width: 1080, height: 1350 } as const;
+
+/** Every card, in the order the recap page shows them. */
 export const CARD_KINDS = {
-  story: { width: 1080, height: 1920, label: 'Story' },
+  story: { width: 1080, height: 1920, label: 'The year' },
+  grid: { ...FEED, label: 'Year grid' },
+  months: { ...FEED, label: 'Month by month' },
+  rhythm: { ...FEED, label: 'When you post' },
+  reactions: { ...FEED, label: 'Reactions' },
+  medals: { ...FEED, label: 'Medals' },
+  top: { ...FEED, label: 'Top post' },
   square: { width: 1080, height: 1080, label: 'Square' },
-  top: { width: 1080, height: 1350, label: 'Top post' },
 } as const;
 
 export type CardKind = keyof typeof CARD_KINDS;
@@ -363,8 +372,224 @@ export function TopPostCard({ c, r }: { c: ChannelPage; r: Recap }) {
   );
 }
 
+/** Earned medals, best tier first. */
+const earnedMedals = (c: ChannelPage) => c.dashboard.medals.filter((m) => m.earned).sort((a, b) => b.tier - a.tier);
+
+/** Cards worth offering for this year: no reactions card without reactions, and so on. */
+export function availableCards(c: ChannelPage, r: Recap): CardKind[] {
+  if (r.posts === 0) return [];
+  return (Object.keys(CARD_KINDS) as CardKind[]).filter((k) => {
+    if (k === 'reactions') return r.topReactions.length > 0;
+    if (k === 'top') return r.topPost != null;
+    if (k === 'medals') return earnedMedals(c).length > 0;
+    return true;
+  });
+}
+
+/** A 4:5 card about one topic: header, eyebrow and headline, the topic, footer. */
+function TopicCard({ c, eyebrow, title, sub, children }: { c: ChannelPage; eyebrow: string; title: string; sub?: string; children: React.ReactNode }) {
+  const { width, height } = FEED;
+  return (
+    <div style={{ width, height, display: 'flex', position: 'relative', background: C.bg, color: C.ink, fontFamily: 'Geist' }}>
+      <Backdrop width={width} height={height} />
+      <div style={{ display: 'flex', flexDirection: 'column', width, height, padding: '72px 72px 60px' }}>
+        <Header c={c} avatar={80} />
+        <div style={{ display: 'flex', flexDirection: 'column', marginTop: 72 }}>
+          <Eyebrow text={eyebrow} />
+          <div style={{ display: 'flex', fontSize: title.length > 18 ? 78 : 96, fontWeight: 900, letterSpacing: -3, lineHeight: 1.02, marginTop: 14 }}>{title}</div>
+          {sub ? <div style={{ display: 'flex', fontSize: 36, color: C.ink2, marginTop: 14 }}>{sub}</div> : null}
+        </div>
+        <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'center', flex: 1 }}>{children}</div>
+        <div style={{ display: 'flex', flexDirection: 'column', width: '100%' }}>
+          <Footer c={c} size={26} />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+const MONTH_SHORT = MONTHS.map((m) => m.slice(0, 3));
+
+/** Vertical bars; the tallest glows. */
+function Bars({ values, labels, height, gap, showValues = true }: { values: number[]; labels: string[]; height: number; gap: number; showValues?: boolean }) {
+  const max = Math.max(1, ...values);
+  const top = values.indexOf(Math.max(...values));
+  return (
+    <div style={{ display: 'flex', alignItems: 'flex-end', gap, width: '100%' }}>
+      {values.map((v, i) => (
+        <div key={i} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', flex: 1, gap: 10 }}>
+          {showValues ? <div style={{ display: 'flex', fontSize: 26, fontWeight: 600, color: i === top ? C.ink : C.ink3 }}>{v ? compact(v) : ''}</div> : null}
+          <div
+            style={{
+              width: '100%',
+              height: Math.max(6, Math.round((v / max) * height)),
+              borderRadius: 10,
+              ...(v ? { backgroundImage: i === top ? 'linear-gradient(180deg, #9cc3ff, #3b82f6)' : 'linear-gradient(180deg, #2f6fe0, #1d4386)' } : { background: '#19191c' }),
+              boxShadow: i === top ? '0 0 28px rgba(106,166,255,0.55)' : 'none',
+            }}
+          />
+          {labels[i] ? <div style={{ display: 'flex', fontSize: 24, color: i === top ? C.ink : C.ink3 }}>{labels[i]}</div> : <div style={{ display: 'flex', height: 29 }} />}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function Stat({ value, label }: { value: string; label: string }) {
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', flex: 1 }}>
+      <div style={{ display: 'flex', fontSize: 64, fontWeight: 900, letterSpacing: -2 }}>{value}</div>
+      <div style={{ display: 'flex', fontSize: 28, color: C.ink2 }}>{label}</div>
+    </div>
+  );
+}
+
+export function GridCard({ c, r }: { c: ChannelPage; r: Recap }) {
+  const half = Math.ceil(r.weeks.length / 2);
+  const halves = [r.weeks.slice(0, half), r.weeks.slice(half)];
+  const busiest = Math.max(...r.weeks.flat().map((d) => d.posts));
+  return (
+    <TopicCard c={c} eyebrow={`${r.year} in squares`} title={`${fmt(r.activeDays)} ${plural(r.activeDays, 'day')} posted`}>
+      <Panel padding={36}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 26 }}>
+          {halves.map((weeks, i) => (
+            <div key={i} style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+              <div style={{ display: 'flex', fontSize: 24, color: C.ink3 }}>{i === 0 ? 'January – June' : 'July – December'}</div>
+              <YearGrid weeks={weeks} width={1080 - 2 * 72 - 2 * 36 - 4} />
+            </div>
+          ))}
+        </div>
+      </Panel>
+      <div style={{ display: 'flex', gap: 24, marginTop: 40 }}>
+        <Stat value={fmt(r.posts)} label={plural(r.posts, 'post')} />
+        <Stat value={fmt(r.longestRun)} label="best run of days" />
+        <Stat value={fmt(busiest)} label="most in one day" />
+      </div>
+    </TopicCard>
+  );
+}
+
+export function MonthsCard({ c, r }: { c: ChannelPage; r: Recap }) {
+  const m = r.busiestMonth;
+  return (
+    <TopicCard c={c} eyebrow={`${r.year} month by month`} title={m ? `${m.label} was the one` : 'Month by month'} sub={m ? `${fmt(m.posts)} ${plural(m.posts, 'post')} in ${m.label}, ${fmt(r.posts)} in the year` : undefined}>
+      <Panel padding={40}>
+        <Bars values={r.monthly} labels={MONTH_SHORT} height={480} gap={14} />
+      </Panel>
+    </TopicCard>
+  );
+}
+
+const WEEKDAY_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+
+export function RhythmCard({ c, r }: { c: ChannelPage; r: Recap }) {
+  const day = r.busiestWeekday;
+  const hour = r.peakHour;
+  return (
+    <TopicCard c={c} eyebrow="When you post" title={day ? `Mostly ${day.label}` : 'When you post'} sub={hour ? `Usually around ${hourLabel(hour.hour)}` : undefined}>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 24 }}>
+        <Panel padding={36}>
+          <Bars values={r.weekdays} labels={WEEKDAY_SHORT} height={200} gap={18} />
+        </Panel>
+        <Panel padding={36}>
+          <Bars values={r.hours} labels={r.hours.map((_, h) => (h % 6 === 0 ? hourLabel(h).replace(' ', '') : ''))} height={170} gap={6} showValues={false} />
+        </Panel>
+      </div>
+    </TopicCard>
+  );
+}
+
+export function ReactionsCard({ c, r }: { c: ChannelPage; r: Recap }) {
+  const [first, ...rest] = r.topReactions;
+  const others = rest.slice(0, 5);
+  return (
+    <TopicCard c={c} eyebrow={`Reactions in ${r.year}`} title={`${compact(r.reactions)} ${plural(r.reactions, 'reaction')}`} sub="What people said, without saying a word">
+      {first ? (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 36 }}>
+          <Panel padding={44}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 44 }}>
+              <Emoji label={first.label} size={200} />
+              <div style={{ display: 'flex', flexDirection: 'column' }}>
+                <div style={{ display: 'flex', fontSize: 30, color: '#7eb0ff', fontWeight: 600, letterSpacing: 4 }}>FAVOURITE</div>
+                <div style={{ display: 'flex', fontSize: 120, fontWeight: 900, letterSpacing: -4, lineHeight: 1 }}>{compact(first.count)}</div>
+                <div style={{ display: 'flex', fontSize: 30, color: C.ink2 }}>{`${Math.round((first.count / Math.max(1, r.reactions)) * 100)}% of all reactions`}</div>
+              </div>
+            </div>
+          </Panel>
+          {others.length ? (
+            <div style={{ display: 'flex', gap: 20 }}>
+              {others.map((x) => (
+                <Panel key={x.label} padding={24} grow>
+                  <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 10 }}>
+                    <Emoji label={x.label} size={80} />
+                    <div style={{ display: 'flex', fontSize: 34, fontWeight: 900 }}>{compact(x.count)}</div>
+                  </div>
+                </Panel>
+              ))}
+            </div>
+          ) : null}
+        </div>
+      ) : null}
+    </TopicCard>
+  );
+}
+
+const METALS = [
+  { hi: '#dce8ff', base: '#7fa3e0', lo: '#3e5f9c', pill: '#2f6fe0', ink: '#ffffff' },
+  { hi: '#ffd8b0', base: '#c9813f', lo: '#7d441a', pill: '#b8692c', ink: '#ffffff' },
+  { hi: '#ffffff', base: '#cdd3dc', lo: '#858d9a', pill: '#8b94a3', ink: '#ffffff' },
+  { hi: '#fff5c4', base: '#ebb533', lo: '#a2690a', pill: '#d79e17', ink: '#1a1200' },
+];
+
+/** A medal coin: metal for the tier, the mark on its face, ×2–×4 for higher tiers. */
+function Coin({ mark, tier, size }: { mark: string; tier: number; size: number }) {
+  const m = METALS[Math.min(Math.max(tier, 1), 4) - 1]!;
+  const face = size * 0.78;
+  const text = /^[0-9★+K]+$/.test(mark);
+  return (
+    <div style={{ display: 'flex', position: 'relative', width: size, height: size }}>
+      <div style={{ display: 'flex', position: 'absolute', left: 0, top: size * 0.04, width: size, height: size, borderRadius: size, background: m.lo }} />
+      <div style={{ display: 'flex', position: 'absolute', left: 0, top: 0, width: size, height: size, borderRadius: size, alignItems: 'center', justifyContent: 'center', backgroundImage: `linear-gradient(150deg, ${m.hi}, ${m.base} 45%, ${m.lo})` }}>
+        <div style={{ display: 'flex', width: face, height: face, borderRadius: face, alignItems: 'center', justifyContent: 'center', backgroundImage: `radial-gradient(circle at 38% 30%, ${m.hi}, ${m.base} 55%, ${m.lo})`, border: `3px solid ${m.lo}` }}>
+          {text ? <div style={{ display: 'flex', fontSize: face * (mark.length > 2 ? 0.34 : 0.44), fontWeight: 900, color: m.lo, letterSpacing: -1 }}>{mark}</div> : <Emoji label={mark} size={face * 0.58} />}
+        </div>
+      </div>
+      {tier > 1 ? (
+        <div style={{ display: 'flex', position: 'absolute', right: -size * 0.04, bottom: -size * 0.02, padding: `${size * 0.03}px ${size * 0.08}px`, borderRadius: size, background: m.pill, color: m.ink, fontSize: size * 0.15, fontWeight: 900, border: `3px solid ${C.bg}` }}>{`×${tier}`}</div>
+      ) : null}
+    </div>
+  );
+}
+
+export function MedalsCard({ c, r }: { c: ChannelPage; r: Recap }) {
+  const medals = earnedMedals(c);
+  const shown = medals.slice(0, 9);
+  const fresh = new Set(r.medals.map((m) => m.name));
+  const size = shown.length > 6 ? 118 : shown.length > 3 ? 150 : 190;
+  // "New" only means something when some medals are older.
+  const tagNew = fresh.size > 0 && fresh.size < medals.length;
+  return (
+    <TopicCard c={c} eyebrow="Medals" title={`${fmt(medals.length)} ${plural(medals.length, 'medal')} earned`} sub={fresh.size === medals.length ? `Every one of them earned in ${r.year}` : fresh.size ? `${fmt(fresh.size)} of them new in ${r.year}` : 'Every one explains why it was earned'}>
+      <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: '30px 30px', marginTop: 24 }}>
+        {shown.map((m) => (
+          <div key={m.id} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 12, width: 280 }}>
+            <Coin mark={m.mark} tier={m.tier} size={size} />
+            <div style={{ display: 'flex', fontSize: 30, fontWeight: 600, textAlign: 'center' }}>{m.name}</div>
+            {tagNew && fresh.has(m.name) ? <div style={{ display: 'flex', fontSize: 22, fontWeight: 600, color: '#7eb0ff', letterSpacing: 3 }}>{`NEW IN ${r.year}`}</div> : null}
+          </div>
+        ))}
+      </div>
+    </TopicCard>
+  );
+}
+
 export const CARD_VIEWS: Record<CardKind, (props: { c: ChannelPage; r: Recap }) => React.ReactElement> = {
   story: StoryCard,
-  square: SquareCard,
+  grid: GridCard,
+  months: MonthsCard,
+  rhythm: RhythmCard,
+  reactions: ReactionsCard,
+  medals: MedalsCard,
   top: TopPostCard,
+  square: SquareCard,
 };

@@ -406,53 +406,183 @@
 }
 
 
-/* Recap cards: the year as pictures to download, in the About sidebar. */
-.repo-cards {
+/* The way into a year's recap: bright and big on purpose. */
+.recap-banner {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  padding: 24px 26px;
+  overflow: hidden;
+  border-radius: 18px;
+  color: #fff;
+  background:
+    radial-gradient(circle at 92% 0%, rgba(255, 255, 255, 0.28), transparent 45%),
+    linear-gradient(120deg, #2563eb 0%, #7c3aed 52%, #db2777 100%);
+  box-shadow: 0 14px 40px -18px rgba(124, 58, 237, 0.7);
+}
+.recap-banner-art {
+  flex: none;
   display: grid;
-  gap: 12px;
+  place-items: center;
+  width: 76px;
+  height: 76px;
+  border-radius: 20px;
+  background: rgba(255, 255, 255, 0.16);
 }
-.recap-cards > summary {
-  width: fit-content;
-  list-style: none;
+.recap-banner-art img {
+  animation: recap-bob 2.6s ease-in-out infinite;
 }
-.recap-cards > summary::-webkit-details-marker {
-  display: none;
+@keyframes recap-bob {
+  50% {
+    transform: translateY(-4px) rotate(-6deg);
+  }
 }
-.recap-cards[open] > summary {
-  display: none;
+@media (prefers-reduced-motion: reduce) {
+  .recap-banner-art img {
+    animation: none;
+  }
 }
-.recap-cards-list {
+.recap-banner-text {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  align-items: end;
-  gap: 10px;
+  gap: 4px;
+  min-width: 0;
+}
+.recap-banner-eyebrow {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  opacity: 0.85;
+}
+.recap-banner h2 {
+  font-size: 24px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+}
+.recap-banner p {
+  font-size: 14px;
+  line-height: 1.45;
+  color: rgba(255, 255, 255, 0.88);
+}
+.recap-banner-others a {
+  color: #fff;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.recap-banner-cta {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+  padding: 12px 20px;
+  border-radius: 999px;
+  background: #fff;
+  color: #4c1d95;
+  font-size: 15px;
+  font-weight: 700;
+  white-space: nowrap;
+  box-shadow: 0 6px 18px -6px rgba(0, 0, 0, 0.35);
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+.recap-banner-cta:hover {
+  transform: translateY(-1px) scale(1.03);
+  box-shadow: 0 10px 24px -8px rgba(0, 0, 0, 0.45);
+}
+@media (max-width: 640px) {
+  .recap-banner {
+    flex-wrap: wrap;
+    padding: 20px;
+  }
+  .recap-banner-art {
+    width: 60px;
+    height: 60px;
+  }
+  .recap-banner-art img {
+    width: 44px;
+    height: 44px;
+  }
+  .recap-banner h2 {
+    font-size: 20px;
+  }
+  .recap-banner-cta {
+    width: 100%;
+    justify-content: center;
+    margin-left: 0;
+  }
+}
+
+/* The recap page: every card big, each with its download. */
+.recap-page {
+  display: grid;
+  gap: 20px;
+}
+.recap-page > .back-btn {
+  justify-self: start;
+}
+.recap-hero {
+  display: grid;
+  gap: 8px;
+  padding: 36px 32px;
+  border-radius: 22px;
+  color: #fff;
+  background:
+    radial-gradient(circle at 90% 0%, rgba(255, 255, 255, 0.3), transparent 45%),
+    linear-gradient(120deg, #2563eb 0%, #7c3aed 52%, #db2777 100%);
+}
+.recap-hero h1 {
+  font-size: clamp(30px, 5vw, 48px);
+  font-weight: 850;
+  letter-spacing: -0.03em;
+  line-height: 1.05;
+}
+.recap-hero p {
+  max-width: 60ch;
+  color: rgba(255, 255, 255, 0.9);
+}
+.recap-years .years {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.recap-gallery {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  align-items: start;
+  gap: 22px;
   padding: 0;
   margin: 0;
   list-style: none;
 }
-.recap-cards-list li {
+.recap-gallery li {
   display: grid;
-  gap: 8px;
+  gap: 10px;
 }
-.recap-card-thumb {
+.recap-gallery-img {
   display: block;
   overflow: hidden;
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: 14px;
   background: #0b0b0c;
+  transition: transform 0.15s ease, border-color 0.15s ease;
 }
-.recap-card-thumb img {
+.recap-gallery-img:hover {
+  transform: translateY(-2px);
+  border-color: var(--accent);
+}
+.recap-gallery-img img {
   display: block;
   width: 100%;
   height: 100%;
   object-fit: cover;
 }
-.recap-card-thumb:hover {
-  border-color: var(--accent);
-}
-.recap-card-dl {
-  justify-content: center;
-  gap: 5px;
-  padding-inline: 6px;
-  font-size: 12px;
+.recap-gallery-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-weight: 600;
 }
