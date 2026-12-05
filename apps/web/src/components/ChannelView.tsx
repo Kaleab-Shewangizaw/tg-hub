@@ -75,7 +75,7 @@ export function ChannelView({ c, capabilities, signedIn, path }: { c: ChannelPag
             </div>
           </section>
 
-          <RecentPosts posts={d.recentPosts} capabilities={capabilities} />
+          <RecentPosts posts={d.recentPosts} capabilities={capabilities} channel={{ id: c.id, handle: c.handle }} />
         </div>
 
         <aside className="repo-side" aria-label="About this channel">

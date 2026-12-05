@@ -4,8 +4,10 @@ import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { formatLongDate, WEEKDAY_SHORT, type ActivityGrid as Grid, type ActivityOverview as Overview, type DayMilestone, type DayPost, type GridCell, type PeriodStatus } from '@emberly/core';
 import { ActivityOverview } from './ActivityOverview';
-import { ChannelAvatar } from './ChannelAvatar';
-import { channelPath } from './channelPath';
+import { channelPath, postPath } from './channelPath';
+import { IconEye, IconHeart } from './icons';
+import { hasPicture, kindLabel } from './postFormat';
+import { PostThumb } from './PostThumb';
 import { MilestoneArt } from './MilestoneArt';
 
 /**
@@ -255,10 +257,9 @@ function DayDetail({ cell, posts, milestones, channel }: { cell: GridCell; posts
             ? 'Nothing posted yet today.'
             : 'No posts this day.';
 
-  // Posts that day, one line per channel, busiest first.
-  const perChannel = new Map<string, number>();
-  for (const p of posts) perChannel.set(p.channelId, (perChannel.get(p.channelId) ?? 0) + 1);
-  const rows = [...perChannel].sort((a, b) => b[1] - a[1]);
+  // Posts that day, in order, each opening its own page.
+  const sorted = [...posts].sort((a, b) => a.publishedAt.localeCompare(b.publishedAt));
+  const manyChannels = new Set(posts.map((p) => p.channelId)).size > 1;
 
   return (
     <section className="day" aria-live="polite" aria-label={`What happened on ${title}`}>
@@ -300,31 +301,38 @@ function DayDetail({ cell, posts, milestones, channel }: { cell: GridCell; posts
         </ul>
       ) : null}
 
-      {rows.length === 0 ? (
+      {sorted.length === 0 ? (
         milestones.length > 0 ? null : <p className="day-empty">{empty}</p>
       ) : (
-        <ul className="day-channels">
-          {rows.map(([id, n]) => {
-            const c = channel(id);
-            const text = (
-              <>
-                {c ? <ChannelAvatar src={c.photoUrl} title={c.title} size={28} /> : null}
-                <span className="day-channel-text">
-                  <b>
-                    {n} {n === 1 ? 'post' : 'posts'}
-                  </b>
-                  {c ? (
-                    <>
-                      {' '}
-                      in <span className="day-channel-name">{c.title}</span>
-                    </>
-                  ) : null}
-                </span>
-              </>
+        <ol className="day-posts">
+          {sorted.map((p) => {
+            const c = channel(p.channelId);
+            return (
+              <li key={p.id}>
+                <Link href={postPath(c ?? { id: p.channelId, handle: null }, p.externalId)} className={`day-post ${hasPicture(p.kind) ? 'has-thumb' : ''}`}>
+                  <span className="day-time">{p.time}</span>
+                  <span className="day-text">
+                    <span className={`day-preview ${p.preview ? '' : 'is-kind'}`}>{p.preview ?? kindLabel(p.kind, p.mediaCount)}</span>
+                    <span className="day-meta faint small">
+                      {manyChannels && c ? <span className="day-meta-ch">{c.title}</span> : null}
+                      {p.reactions ? (
+                        <span>
+                          <IconHeart size={11} /> {p.reactions.toLocaleString('en-US')}
+                        </span>
+                      ) : null}
+                      {p.views ? (
+                        <span>
+                          <IconEye size={11} /> {p.views.value.toLocaleString('en-US')}
+                        </span>
+                      ) : null}
+                    </span>
+                  </span>
+                  {hasPicture(p.kind) ? <PostThumb channelId={p.channelId} externalId={p.externalId} kind={p.kind} mediaCount={p.mediaCount} /> : null}
+                </Link>
+              </li>
             );
-            return <li key={id}>{c ? <Link href={channelPath(c)} className="day-channel">{text}</Link> : <span className="day-channel">{text}</span>}</li>;
           })}
-        </ul>
+        </ol>
       )}
     </section>
   );

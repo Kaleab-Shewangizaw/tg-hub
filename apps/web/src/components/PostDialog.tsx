@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useEffect, useId, useRef, useState } from 'react';
 import { formatLongDate, type DataSource, type ForwardOrigin, type MetricValue, type PostKind, type ReactionCount } from '@emberly/core';
 import { IconEye, IconForward, IconHeart, IconTelegram, IconX } from './icons';
@@ -23,6 +24,8 @@ export interface PostDetails {
   forwards: MetricValue | null;
   /** Where the post was forwarded from, when it's a forward. */
   forwardedFrom?: ForwardOrigin | null;
+  /** The post's own page on Tally (the whole post and its pictures), when it has one. */
+  path?: string | null;
   /** The creator's local date and HH:MM, when known; otherwise the viewer's clock is used. */
   localDate?: string;
   localTime?: string;
@@ -108,13 +111,17 @@ function PostDialog({ post, onClose }: { post: PostDetails; onClose: () => void 
         <Reactions post={post} now={now} />
 
         <footer className="pd-foot">
+          {post.url ? null : <p className="faint small pd-foot-note">This post is in a private channel, so there’s no public link to it on Telegram.</p>}
+          {post.path ? (
+            <Link className="btn btn-accent" href={post.path}>
+              See the post
+            </Link>
+          ) : null}
           {post.url ? (
-            <a className="btn btn-accent" href={post.url} target="_blank" rel="noreferrer">
+            <a className={`btn ${post.path ? 'btn-ghost' : 'btn-accent'}`} href={post.url} target="_blank" rel="noreferrer">
               <IconTelegram size={16} /> Open in Telegram
             </a>
-          ) : (
-            <p className="faint small">This post is in a private channel, so there’s no public link to it.</p>
-          )}
+          ) : null}
         </footer>
       </div>
     </dialog>

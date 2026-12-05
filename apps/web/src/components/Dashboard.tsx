@@ -1,10 +1,12 @@
 import { formatShortDate, type Channel, type DashboardModel, type MetricKey, type Post, type ProviderCapabilities } from '@emberly/core';
 import { ActivityGrid } from './ActivityGrid';
+import { PostThumb } from './PostThumb';
+import { postPath } from './channelPath';
 import { IconFlame, IconHeart, IconInfo, IconLeaf, IconPause } from './icons';
 import { ForwardedFrom } from './ForwardedFrom';
 import { PostButton } from './PostDialog';
 import { PostStats } from './PostStats';
-import { ago, kindLabel } from './postFormat';
+import { ago, hasPicture, kindLabel } from './postFormat';
 import { YearList } from './YearList';
 
 /**
@@ -153,7 +155,8 @@ export function UnsupportedMetricsNote({ capabilities }: { capabilities: Provide
   );
 }
 
-export function RecentPosts({ posts, capabilities }: { posts: Post[]; capabilities: ProviderCapabilities }) {
+/** A channel's newest posts; a row opens the post's details, and from there its own page. `channel` gives the pages their /c/<@handle> links. */
+export function RecentPosts({ posts, capabilities, channel }: { posts: Post[]; capabilities: ProviderCapabilities; channel?: { id: string; handle: string | null } }) {
   return (
     <section className="panel dash-wide" aria-labelledby="posts-title">
       <div className="panel-head">
@@ -173,6 +176,7 @@ export function RecentPosts({ posts, capabilities }: { posts: Post[]; capabiliti
             const fresh = !r && !p.metrics.views && Date.now() - Date.parse(p.publishedAt) < 3_600_000;
             const body = (
               <>
+                {hasPicture(p.kind) ? <PostThumb channelId={p.channelId} externalId={p.externalId} kind={p.kind} mediaCount={p.mediaCount} /> : null}
                 <span className="post-text">
                   <span className="post-preview">{p.textPreview ?? kindLabel(p.kind, p.mediaCount)}</span>
                   {p.forwardedFrom ? <ForwardedFrom from={p.forwardedFrom} /> : null}
@@ -202,6 +206,7 @@ export function RecentPosts({ posts, capabilities }: { posts: Post[]; capabiliti
                     views: p.metrics.views ?? null,
                     forwards: p.metrics.forwards ?? null,
                     forwardedFrom: p.forwardedFrom ?? null,
+                    path: postPath(channel ?? { id: p.channelId, handle: null }, p.externalId),
                   }}
                 >
                   {body}

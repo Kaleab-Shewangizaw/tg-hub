@@ -42,3 +42,8 @@ export function ago(iso: string, now = Date.now()): string {
   if (d < 7) return `${d}d ago`;
   return formatShortDate(iso.slice(0, 10));
 }
+
+/** Post kinds that have a picture to show: the photo itself, or a video's or sticker's cover. */
+export function hasPicture(kind: PostKind): boolean {
+  return kind === 'photo' || kind === 'video' || kind === 'sticker';
+}
