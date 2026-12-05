@@ -214,11 +214,29 @@ async function fetchHistory(channelId: string) {
   }
 }
 
-/** Bots may refer to a channel they're in with access_hash 0 to get the real one. */
-export async function resolveChannel(client: TelegramClient, bareId: string): Promise<Api.InputChannel> {
-  const found = await client.invoke(new Api.channels.GetChannels({ id: [new Api.InputChannel({ channelId: helpers.returnBigInt(bareId), accessHash: helpers.returnBigInt(0) })] }));
-  const chat = found.chats.find((c): c is Api.Channel => c instanceof Api.Channel);
+const botAccess = ((globalThis as unknown as { __tallyBotAccess?: Map<string, string> }).__tallyBotAccess ??= new Map());
+
+/**
+ * The channel as the bot sees it. A bot may refer to a channel it's in with
+ * access_hash 0 to get the real one; a public channel it isn't in (connected
+ * with a description code) is looked up by its @username instead.
+ */
+export async function resolveChannel(client: TelegramClient, bareId: string, handle: string | null = null): Promise<Api.InputChannel> {
+  const known = botAccess.get(bareId);
+  if (known) return new Api.InputChannel({ channelId: helpers.returnBigInt(bareId), accessHash: helpers.returnBigInt(known) });
+  let chat: Api.Channel | undefined;
+  try {
+    const found = await client.invoke(new Api.channels.GetChannels({ id: [new Api.InputChannel({ channelId: helpers.returnBigInt(bareId), accessHash: helpers.returnBigInt(0) })] }));
+    chat = found.chats.find((c): c is Api.Channel => c instanceof Api.Channel);
+  } catch (e) {
+    if (!handle) throw e;
+  }
+  if (!chat?.accessHash && handle) {
+    const r = await client.invoke(new Api.contacts.ResolveUsername({ username: handle }));
+    chat = r.chats.find((c): c is Api.Channel => c instanceof Api.Channel && c.id.toString() === bareId);
+  }
   if (!chat) throw new Error('CHANNEL_INVALID');
+  if (chat.accessHash) botAccess.set(bareId, chat.accessHash.toString());
   return new Api.InputChannel({ channelId: chat.id, accessHash: chat.accessHash ?? helpers.returnBigInt(0) });
 }
 
@@ -249,7 +267,7 @@ export class Connections {
     }
     this.bot ??= connect();
     const bot = await this.bot;
-    return { client: bot, input: await resolveChannel(bot, bareId) };
+    return { client: bot, input: await resolveChannel(bot, bareId, channel.handle) };
   }
 
   async close() {
@@ -475,33 +493,33 @@ export function refreshAllMetricsNow() {
 /**
  * A channel connected with a description code (descriptionClaim.ts) has no
  * bot in it, so Telegram pushes nothing. Every few minutes we ask for the
- * messages after the newest one we've seen (`messages.getHistory` with
- * `min_id`): usually one small request per channel, and nothing comes back
- * when nothing was posted. They go through the same parser as a history fetch.
- * Runs with the reminder loop, every 5 minutes (background.ts).
+ * 100 message ids after the newest one we've seen (`channels.getMessages`,
+ * which bots may call too, unlike `messages.getHistory`): one small request
+ * per channel when nothing was posted. They go through the same parser as a
+ * history fetch. Runs with the reminder loop, every 5 minutes (background.ts).
  */
-/** At most this many pages of 100 per channel per run; anything older is left to a history fetch. */
-const NEW_POSTS_MAX_PAGES = 5;
+/** At most this many batches of 100 ids per channel per run; anything newer waits for the next run. */
+const NEW_POSTS_MAX_BATCHES = 5;
 const gn = globalThis as unknown as { __tallyNewPostsRunning?: boolean };
 const seenKey = (channelId: string) => `newPosts.${channelId}`;
 
-/** Messages newer than `after`, oldest first, and the names of what they forward from. */
+/** Messages with ids after `after`, oldest first, and the names of what they forward from. */
 export async function messagesAfter(
-  getPage: (offsetId: number) => Promise<{ messages: Api.TypeMessage[]; peers: PeerNames }>,
+  getBatch: (ids: number[]) => Promise<{ messages: Api.TypeMessage[]; peers: PeerNames }>,
   after: number,
-  maxPages = NEW_POSTS_MAX_PAGES,
+  maxBatches = NEW_POSTS_MAX_BATCHES,
 ): Promise<{ messages: Api.TypeMessage[]; peers: PeerNames }> {
   const messages: Api.TypeMessage[] = [];
   const peers: PeerNames = new Map();
-  let offsetId = 0;
-  for (let page = 0; page < maxPages; page++) {
-    const res = await getPage(offsetId);
-    const fresh = res.messages.filter((m) => m.id > after);
-    messages.push(...fresh);
+  for (let b = 0; b < maxBatches; b++) {
+    const from = after + 1 + b * BATCH;
+    const ids = Array.from({ length: BATCH }, (_, i) => from + i);
+    const res = await getBatch(ids);
+    const real = res.messages.filter((m) => !(m instanceof Api.MessageEmpty) && m.id >= from);
+    messages.push(...real);
     for (const [k, v] of res.peers) peers.set(k, v);
-    // Newest first: a short page, or one reaching back to `after`, is the last.
-    if (res.messages.length < BATCH || fresh.length < res.messages.length) break;
-    offsetId = Math.min(...res.messages.map((m) => m.id));
+    // Ids that don't exist yet come back empty: unless the whole batch was used, that's the end.
+    if (!real.some((m) => m.id === from + BATCH - 1)) break;
     await sleep(PAUSE_MS);
   }
   messages.sort((a, b) => a.id - b.id);
@@ -545,10 +563,9 @@ export async function pollNewPosts(): Promise<number> {
 
 async function readNewPosts(conns: Connections, channel: repo.ChannelRecord): Promise<number> {
   const { client, input } = await conns.channel(channel);
-  const peer = new Api.InputPeerChannel({ channelId: input.channelId, accessHash: input.accessHash });
   const after = Math.max(repo.maxExternalPostId(channel.id), Number(repo.getAppSetting(seenKey(channel.id)) ?? 0));
-  const { messages, peers } = await messagesAfter(async (offsetId) => {
-    const res = await client.invoke(new Api.messages.GetHistory({ peer, offsetId, offsetDate: 0, addOffset: 0, limit: BATCH, maxId: 0, minId: after, hash: helpers.returnBigInt(0) }));
+  const { messages, peers } = await messagesAfter(async (ids) => {
+    const res = await client.invoke(new Api.channels.GetMessages({ channel: input, id: ids.map((id) => new Api.InputMessageID({ id })) }));
     return 'messages' in res ? { messages: res.messages, peers: peerNames(res) } : { messages: [], peers: new Map() };
   }, after);
   if (messages.length === 0) return 0;

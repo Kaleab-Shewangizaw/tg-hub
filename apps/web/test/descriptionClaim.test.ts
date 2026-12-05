@@ -109,28 +109,33 @@ describe('connecting a channel with a code in its description', () => {
 });
 
 describe('reading new posts of a channel the bot is not in', () => {
-  it('pages back from the newest message until it reaches the last one seen, oldest first', async () => {
+  it('asks for the ids after the last one seen, 100 at a time, until they stop existing', async () => {
     const { Api, helpers } = await import('telegram');
     const { messagesAfter } = await vi.importActual<typeof import('@/server/history')>('@/server/history');
     const peer = new Api.PeerChannel({ channelId: helpers.returnBigInt(1) });
-    const all = Array.from({ length: 250 }, (_, i) => new Api.Message({ id: 1000 + i, peerId: peer, date: 1_700_000_000 + i, message: `post ${i}`, post: true }));
-    // Like messages.getHistory with min_id: newest first, 100 at a time, below offsetId.
-    const getPage = (after: number) => async (offsetId: number) => ({
-      messages: all
-        .filter((m) => m.id > after && (offsetId === 0 || m.id < offsetId))
-        .sort((a, b) => b.id - a.id)
-        .slice(0, 100),
-      peers: new Map(),
-    });
+    // Messages 1000..1249, with 1100 deleted.
+    const all = new Map(
+      Array.from({ length: 250 }, (_, i) => 1000 + i)
+        .filter((id) => id !== 1100)
+        .map((id) => [id, new Api.Message({ id, peerId: peer, date: 1_700_000_000 + id, message: `post ${id}`, post: true })]),
+    );
+    const asked: number[][] = [];
+    // Like channels.getMessages: one answer per id, empty where there's no message.
+    const getBatch = async (ids: number[]) => {
+      asked.push(ids);
+      return { messages: ids.map((id) => all.get(id) ?? new Api.MessageEmpty({ id })), peers: new Map() };
+    };
 
-    const few = await messagesAfter(getPage(1245), 1245);
+    const few = await messagesAfter(getBatch, 1245);
     expect(few.messages.map((m) => m.id)).toEqual([1246, 1247, 1248, 1249]);
+    expect(asked).toHaveLength(1);
+    expect(asked[0]![0]).toBe(1246);
 
-    const many = await messagesAfter(getPage(1009), 1009);
-    expect(many.messages).toHaveLength(240);
+    const many = await messagesAfter(getBatch, 1009);
+    expect(many.messages).toHaveLength(239); // 1010..1249 without the deleted one
     expect(many.messages[0]!.id).toBe(1010);
     expect(many.messages.at(-1)!.id).toBe(1249);
 
-    expect((await messagesAfter(getPage(1249), 1249)).messages).toEqual([]);
+    expect((await messagesAfter(getBatch, 1249)).messages).toEqual([]);
   });
 });

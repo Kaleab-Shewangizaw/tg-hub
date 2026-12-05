@@ -111,7 +111,7 @@ async function withClient<T>(fn: (client: TelegramClient) => Promise<T>): Promis
 async function inputFor(client: TelegramClient, channel: repo.ChannelRecord): Promise<Api.InputChannel> {
   const known = s.inputs.get(channel.id);
   if (known) return known;
-  const input = await resolveChannel(client, channel.externalId.replace(/^-100/, ''));
+  const input = await resolveChannel(client, channel.externalId.replace(/^-100/, ''), channel.handle);
   s.inputs.set(channel.id, input);
   return input;
 }

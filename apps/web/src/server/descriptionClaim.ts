@@ -7,7 +7,6 @@ import { refreshChannelPhoto } from './channelPhotos';
 import { historyAvailability } from './history';
 import { telegramProvider } from './platforms';
 import { consume } from './rateLimit';
-import { readerAccount } from './reader';
 import { fetchHistoryOnce } from './telegram';
 import * as repo from './repo';
 
@@ -22,8 +21,8 @@ import * as repo from './repo';
  * no storage and only ever works for the account it was made for.
  *
  * The bot isn't in the channel, so Telegram pushes nothing: new posts are read
- * every few minutes by the reader account instead (history.ts, pollNewPosts).
- * That's why this needs a reader account signed in on the server.
+ * every few minutes over MTProto instead (history.ts, pollNewPosts), through
+ * the reader account when one is signed in (it also gets reactions), or the bot.
  */
 
 const SECRET_KEY = 'runtime.descriptionCodeSecret';
@@ -46,7 +45,6 @@ export function descriptionClaimAvailability(): { ok: true } | { ok: false; reas
   if (telegramMode() !== 'live') return { ok: false, reason: 'Development mode: use the simulator.' };
   const history = historyAvailability();
   if (!history.ok) return history;
-  if (!readerAccount()) return { ok: false, reason: 'Sign in a reader account in Admin → Bot. It reads the posts of channels the bot isn’t in.' };
   return { ok: true };
 }
 
