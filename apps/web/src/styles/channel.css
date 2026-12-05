@@ -962,10 +962,10 @@
   height: 42px;
   border-radius: 10px;
   background: var(--accent);
-  color: var(--accent-ink);
+  color: var(--on-accent);
   font-weight: 650;
   text-decoration: none;
 }
 .pcard-save:hover {
-  filter: brightness(1.06);
+  background: var(--accent-hover);
 }
