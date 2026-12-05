@@ -33,8 +33,9 @@ export async function refreshChannelAdmins(channel: Pick<repo.ChannelRecord, 'id
 }
 
 /** Start a refresh if the stored list is old. Never throws and never blocks the page. */
-export function refreshChannelAdminsIfStale(channel: Pick<repo.ChannelRecord, 'id' | 'externalId' | 'platform' | 'source'>, now = Date.now()) {
-  if (channel.source !== 'live' || inFlight.has(channel.id)) return;
+export function refreshChannelAdminsIfStale(channel: Pick<repo.ChannelRecord, 'id' | 'externalId' | 'platform' | 'source'> & { trackedBy?: repo.TrackedBy }, now = Date.now()) {
+  // Telegram only shows a channel's admins to an admin: without the bot in it, there's no list to read.
+  if (channel.source !== 'live' || channel.trackedBy === 'description' || inFlight.has(channel.id)) return;
   const checked = repo.adminsCheckedAt(channel.id);
   if (checked && now - Date.parse(checked) < STALE_MS) return;
   inFlight.add(channel.id);

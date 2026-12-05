@@ -470,6 +470,108 @@ export function refreshAllMetricsNow() {
   void runMetricsRefreshIfDue().catch((e) => console.error('[metrics] refresh failed', e));
 }
 
+// ─── New posts of channels the bot isn't in ──────────────────────────────────
+
+/**
+ * A channel connected with a description code (descriptionClaim.ts) has no
+ * bot in it, so Telegram pushes nothing. Every few minutes we ask for the
+ * messages after the newest one we've seen (`messages.getHistory` with
+ * `min_id`): usually one small request per channel, and nothing comes back
+ * when nothing was posted. They go through the same parser as a history fetch.
+ * Runs with the reminder loop, every 5 minutes (background.ts).
+ */
+/** At most this many pages of 100 per channel per run; anything older is left to a history fetch. */
+const NEW_POSTS_MAX_PAGES = 5;
+const gn = globalThis as unknown as { __tallyNewPostsRunning?: boolean };
+const seenKey = (channelId: string) => `newPosts.${channelId}`;
+
+/** Messages newer than `after`, oldest first, and the names of what they forward from. */
+export async function messagesAfter(
+  getPage: (offsetId: number) => Promise<{ messages: Api.TypeMessage[]; peers: PeerNames }>,
+  after: number,
+  maxPages = NEW_POSTS_MAX_PAGES,
+): Promise<{ messages: Api.TypeMessage[]; peers: PeerNames }> {
+  const messages: Api.TypeMessage[] = [];
+  const peers: PeerNames = new Map();
+  let offsetId = 0;
+  for (let page = 0; page < maxPages; page++) {
+    const res = await getPage(offsetId);
+    const fresh = res.messages.filter((m) => m.id > after);
+    messages.push(...fresh);
+    for (const [k, v] of res.peers) peers.set(k, v);
+    // Newest first: a short page, or one reaching back to `after`, is the last.
+    if (res.messages.length < BATCH || fresh.length < res.messages.length) break;
+    offsetId = Math.min(...res.messages.map((m) => m.id));
+    await sleep(PAUSE_MS);
+  }
+  messages.sort((a, b) => a.id - b.id);
+  return { messages, peers };
+}
+
+/** Read new posts of every channel connected with a description code. Returns how many were added. */
+export async function pollNewPosts(): Promise<number> {
+  if (!historyAvailability().ok || gn.__tallyNewPostsRunning) return 0;
+  // A channel whose history is being fetched gets its newest posts from that fetch.
+  const channels = repo.listDescriptionTrackedChannels().filter((c) => !running.has(c.id));
+  if (channels.length === 0) return 0;
+  gn.__tallyNewPostsRunning = true;
+  const conns = new Connections();
+  const owners = new Set<string>();
+  let total = 0;
+  try {
+    for (const channel of channels) {
+      try {
+        const added = await readNewPosts(conns, channel);
+        total += added;
+        if (added && channel.userId) owners.add(channel.userId);
+      } catch (e) {
+        noteFailure(e, `[new-posts] read failed ${channel.id}`);
+      }
+    }
+  } finally {
+    await conns.close();
+    gn.__tallyNewPostsRunning = false;
+  }
+  // Like posts the bot receives: new medals are announced.
+  for (const userId of owners) {
+    try {
+      await checkMedals(userId);
+    } catch (e) {
+      console.error('[medals] check failed', userId, e);
+    }
+  }
+  return total;
+}
+
+async function readNewPosts(conns: Connections, channel: repo.ChannelRecord): Promise<number> {
+  const { client, input } = await conns.channel(channel);
+  const peer = new Api.InputPeerChannel({ channelId: input.channelId, accessHash: input.accessHash });
+  const after = Math.max(repo.maxExternalPostId(channel.id), Number(repo.getAppSetting(seenKey(channel.id)) ?? 0));
+  const { messages, peers } = await messagesAfter(async (offsetId) => {
+    const res = await client.invoke(new Api.messages.GetHistory({ peer, offsetId, offsetDate: 0, addOffset: 0, limit: BATCH, maxId: 0, minId: after, hash: helpers.returnBigInt(0) }));
+    return 'messages' in res ? { messages: res.messages, peers: peerNames(res) } : { messages: [], peers: new Map() };
+  }, after);
+  if (messages.length === 0) return 0;
+
+  const bareId = channel.externalId.replace(/^-100/, '');
+  const exported = messages.filter((m): m is Api.Message => m instanceof Api.Message).map((m) => toExport(m, peers));
+  const parsed = parseTelegramExport({ name: channel.title, type: 'private_channel', id: Number(bareId), messages: exported });
+  let added = 0;
+  for (const post of parsed.posts) {
+    const url = channel.handle ? `https://t.me/${channel.handle}/${post.externalId}` : null;
+    if (repo.upsertPost(channel.id, { ...post, url }, 'live')) added += 1;
+  }
+  for (const live of liveStreamMessages(messages)) repo.recordLiveStream(channel.id, live);
+  for (const change of channelChangeMessages(messages)) {
+    repo.recordChannelChange(channel.id, change);
+    if (change.kind === 'renamed' && change.title) repo.setChannelTitle(channel.id, change.title);
+  }
+  // Service messages (a new photo, a live stream) aren't posts: remember them too, so they aren't read again.
+  repo.setAppSetting(seenKey(channel.id), String(Math.max(...messages.map((m) => m.id))));
+  repo.touchChannel(channel.id, new Date().toISOString());
+  return added;
+}
+
 /** Sign the bot in over MTProto with these credentials, to check them before saving. */
 export async function checkMtprotoCredentials(apiId: string, apiHash: string): Promise<{ ok: true } | { ok: false; error: string }> {
   try {

@@ -2,7 +2,7 @@
 
 import { useRouter } from 'next/navigation';
 import { useActionState, useState, useTransition } from 'react';
-import { removeChannelAction, simulateLinkAction, startLinkAction, verifyChannelAction, type VerifyState } from '@/app/actions/channels';
+import { descriptionClaimAction, removeChannelAction, simulateLinkAction, startLinkAction, verifyChannelAction, type DescriptionState, type VerifyState } from '@/app/actions/channels';
 import { IconCheck, IconCircle, IconTelegram, IconUpload } from './icons';
 
 export function LinkTelegram({ mode, linked }: { mode: 'live' | 'development'; linked: boolean }) {
@@ -96,6 +96,71 @@ export function VerifyChannelForm() {
   );
 }
 
+/** "@Name", "t.me/name/12" → "name", to tell whether a code shown is still for the channel typed. */
+const bareHandle = (ref: string) =>
+  ref
+    .trim()
+    .replace(/^(https?:\/\/)?(www\.)?(t|telegram)\.me\//i, '')
+    .replace(/^@/, '')
+    .split('/')[0]!
+    .toLowerCase();
+
+/** Connect a public channel by putting a code in its description: get the code, save it on Telegram, check. */
+export function DescriptionClaimForm() {
+  const [state, action, pending] = useActionState<DescriptionState, FormData>(descriptionClaimAction, null);
+  const [channel, setChannel] = useState('');
+  const [copied, setCopied] = useState(false);
+  const code = state && 'code' in state && state.code && state.handle && bareHandle(channel) === state.handle.toLowerCase() ? state : null;
+  const connected = state?.ok && state.state === 'connected' ? state : null;
+
+  return (
+    <form action={action} className="stack" style={{ gap: 10 }}>
+      <div className="row-form">
+        <label htmlFor="desc-channel" className="sr-only">
+          Channel username
+        </label>
+        <input id="desc-channel" name="channel" className="input" placeholder="@yourchannel" autoComplete="off" value={channel} onChange={(e) => setChannel(e.target.value)} />
+        <button className="btn" type="submit" name="intent" value="code" disabled={pending}>
+          {pending ? 'Checking…' : 'Get a code'}
+        </button>
+      </div>
+      {code && !connected ? (
+        <div className="desc-code">
+          <p className="small">
+            Paste this anywhere in <b>{code.title}</b>’s description (on Telegram: channel info → Edit → Description), then save:
+          </p>
+          <div className="desc-code-row">
+            <span className="code desc-code-value">{code.code}</span>
+            <button
+              type="button"
+              className="btn btn-sm btn-ghost"
+              onClick={() => {
+                void navigator.clipboard?.writeText(code.code!).then(() => setCopied(true));
+              }}
+            >
+              {copied ? 'Copied' : 'Copy'}
+            </button>
+          </div>
+          <button className="btn btn-accent" type="submit" name="intent" value="check" disabled={pending} style={{ justifySelf: 'start' }}>
+            {pending ? 'Checking…' : 'Check description'}
+          </button>
+          <p className="faint small">The code only works for your Tally account. You can delete it from the description once the channel is connected.</p>
+        </div>
+      ) : null}
+      {state && !state.ok ? (
+        <p className="alert" role="alert">
+          {state.error}
+        </p>
+      ) : null}
+      {connected ? (
+        <p className="banner banner-mint" role="status">
+          <b>{connected.title}</b> is connected. Its past posts are being fetched, and new ones show up within about 5 minutes. You can remove the code from the description now.
+        </p>
+      ) : null}
+    </form>
+  );
+}
+
 const MAX_EXPORT_MB = 20;
 
 /** Telegram Desktop export upload. Sent to /api/import/telegram, the one endpoint that accepts large files. */
@@ -150,12 +215,15 @@ export function ImportForm() {
   );
 }
 
-export function RemoveChannelButton({ channelId, title }: { channelId: string; title: string }) {
+export function RemoveChannelButton({ channelId, title, viaDescription = false }: { channelId: string; title: string; viaDescription?: boolean }) {
+  const back = viaDescription
+    ? 'You can add it back any time with a description code, from “Connect another channel” on this page (its past posts are fetched again).'
+    : 'The bot stays in the channel, so you can add it back any time from “Connect another channel” on this page (its past posts are fetched again).';
   return (
     <form
       action={removeChannelAction}
       onSubmit={(e) => {
-        if (!confirm(`Remove ${title} and its recorded posts from Tally? The bot stays in the channel, so you can add it back any time from “Connect another channel” on this page (its past posts are fetched again).`)) e.preventDefault();
+        if (!confirm(`Remove ${title} and its recorded posts from Tally? ${back}`)) e.preventDefault();
       }}
     >
       <input type="hidden" name="channelId" value={channelId} />

@@ -29,7 +29,7 @@ docs/               Telegram constraints and the plan for adding X.
 | **SQLite via Node's built-in `node:sqlite`** | Zero extra infrastructure or dependencies for the MVP. All SQL lives in `apps/web/src/server/repo.ts`. Swap that module for Postgres before running on serverless or multiple instances. |
 | **Email + password accounts, opaque session tokens** | Self-contained. Passwords use scrypt, and only SHA-256 hashes of tokens are stored. The web app uses an httpOnly cookie and mobile sends a Bearer token. |
 | **Telegram account linked via bot deep link** | `t.me/<bot>?start=<one-time token>` proves account ownership *and* is required before a bot may DM the user (reminders). |
-| **Channel ownership** | A channel is claimed only when (a) the linked Telegram user is the admin who added the bot, or (b) `getChatMember` confirms the linked user is the channel's creator/admin. |
+| **Channel ownership** | A channel is claimed only when (a) the linked Telegram user is the admin who added the bot, (b) `getChatMember` confirms the linked user is the channel's creator/admin, or (c) for a public channel, the description holds the account's code (an HMAC of the account and channel id; only an admin can edit the description). |
 | **Medals are derived, not stored** | Same posts → same medals. No drift, nothing to backfill, every award cites its evidence. |
 | **Calendar days are computed per creator time zone** | Timestamps are stored in UTC; `Intl` turns them into local days (DST-safe, tested). |
 
@@ -78,6 +78,7 @@ You need **one Telegram bot** (free), and a **public HTTPS URL** for production 
    - **Local, no public URL:** run `pnpm dev` and `pnpm telegram:poll` together. The poller long-polls `getUpdates` and forwards each update to the local webhook route. It won't delete an existing webhook unless you pass `--delete-webhook`.
 4. Schedule reminders: call `POST /api/cron/reminders` with `Authorization: Bearer $CRON_SECRET` every 15 minutes, using Vercel Cron, GitHub Actions, a systemd timer, or `pnpm reminders:run`. Runs are idempotent and safe to overlap.
 5. Creator flow, in the app under **Channels**: Link Telegram → press Start in the bot → add the bot as a channel **administrator** (every permission can be turned off) → the channel connects automatically, or can be confirmed with "Check connection".
+   Or, for a public channel and with a reader account signed in (Admin → Bot): get a code, paste it into the channel's description, press "Check description". The bot isn't in the channel, so its new posts are read every 5 minutes instead of pushed, and contributors aren't available.
 
 ### Environment variables (server-side only)
 

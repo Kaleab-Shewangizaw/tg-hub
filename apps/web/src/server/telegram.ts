@@ -150,7 +150,7 @@ function telegramBody(m: BotMessage) {
 }
 
 /** Fetch a channel's past posts the first time it's tracked (later runs are manual, from the Channels page). */
-function fetchHistoryOnce(channelId: string) {
+export function fetchHistoryOnce(channelId: string) {
   if (!historyStatus(channelId)) startHistoryFetch(channelId);
 }
 
@@ -184,6 +184,7 @@ export async function verifyTelegramChannel(user: repo.UserRecord, channelRef: s
     if (existing?.userId && existing.userId !== user.id) return joinAsContributor(user, existing, result);
     if (result.ok) {
       const saved = repo.upsertChannel({ platform: 'telegram', ...result.channel, status: 'active', statusDetail: null, source: 'live', userId: user.id });
+      repo.setChannelTrackedBy(saved.id, 'bot');
       fetchHistoryOnce(saved.id);
       void refreshChannelPhoto(saved).catch(() => {});
     }

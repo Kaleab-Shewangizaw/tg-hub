@@ -222,7 +222,11 @@ export interface ChannelRecord extends Channel {
   addedByExternalUser: string | null;
   /** When the channel was created on Telegram, once a history import or fetch has seen it. */
   telegramCreatedAt: string | null;
+  /** How new posts arrive: pushed to the bot as an admin, or read every few minutes (proven with a description code). */
+  trackedBy: TrackedBy;
 }
+
+export type TrackedBy = 'bot' | 'description';
 
 function toChannel(r: Row): ChannelRecord {
   return {
@@ -240,6 +244,7 @@ function toChannel(r: Row): ChannelRecord {
     lastEventAt: str(r.last_event_at),
     memberCount: r.member_count == null ? null : Number(r.member_count),
     telegramCreatedAt: str(r.tg_created_at),
+    trackedBy: r.tracked_by === 'description' ? 'description' : 'bot',
   };
 }
 
@@ -386,6 +391,10 @@ export function claimChannelsAddedBy(platform: PlatformId, externalUserId: strin
     .prepare('UPDATE channels SET user_id = ? WHERE platform = ? AND added_by_external_user = ? AND user_id IS NULL')
     .run(userId, platform, externalUserId);
   return Number(r.changes);
+}
+
+export function setChannelTrackedBy(id: string, trackedBy: TrackedBy) {
+  getDb().prepare('UPDATE channels SET tracked_by = ? WHERE id = ?').run(trackedBy, id);
 }
 
 export function setChannelStatus(id: string, status: ConnectionStatus, detail: string | null) {
@@ -760,6 +769,15 @@ export function listSitemapEntries(): { profiles: { handle: string; lastPostAt: 
 export function listLiveTelegramChannels(): ChannelRecord[] {
   return (
     getDb().prepare("SELECT * FROM channels WHERE platform = 'telegram' AND source = 'live' AND status = 'active' AND user_id IS NOT NULL ORDER BY connected_at").all() as Row[]
+  ).map(toChannel);
+}
+
+/** Public channels connected with a description code: the bot isn't in them, so their new posts are read every few minutes. */
+export function listDescriptionTrackedChannels(): ChannelRecord[] {
+  return (
+    getDb()
+      .prepare("SELECT * FROM channels WHERE platform = 'telegram' AND source = 'live' AND status = 'active' AND user_id IS NOT NULL AND tracked_by = 'description' AND handle IS NOT NULL ORDER BY connected_at")
+      .all() as Row[]
   ).map(toChannel);
 }
 

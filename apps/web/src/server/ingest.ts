@@ -63,7 +63,7 @@ export function applyInboundEvents(platform: PlatformId, events: InboundEvent[],
 
         case 'channel_access_changed': {
           const actor = e.actorExternalUserId ? repo.getUserByTelegramId(e.actorExternalUserId) : null;
-          repo.upsertChannel({
+          const saved = repo.upsertChannel({
             platform,
             ...e.channel,
             status: e.status,
@@ -73,6 +73,8 @@ export function applyInboundEvents(platform: PlatformId, events: InboundEvent[],
             userId: e.status === 'active' && actor ? actor.id : null,
             addedByExternalUser: e.status === 'active' ? e.actorExternalUserId : null,
           });
+          // The bot is an admin now: Telegram pushes new posts, so nothing needs to poll for them.
+          if (e.status === 'active') repo.setChannelTrackedBy(saved.id, 'bot');
           break;
         }
 

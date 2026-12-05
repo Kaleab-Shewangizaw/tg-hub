@@ -3,6 +3,7 @@
 import { refresh } from 'next/cache';
 import type { ChannelVerification } from '@emberly/core';
 import { requireUser } from '@/server/auth';
+import { checkDescriptionClaim, startDescriptionClaim, type DescriptionResult } from '@/server/descriptionClaim';
 import { historyLimits, startHistoryFetch, type StartResult } from '@/server/history';
 import { runReminderJob } from '@/server/reminders';
 import * as repo from '@/server/repo';
@@ -25,6 +26,23 @@ export async function verifyChannelAction(_prev: VerifyState, fd: FormData): Pro
     return { result, error: null };
   } catch {
     return { result: null, error: 'We couldn’t reach Telegram just now. Please try again in a minute.' };
+  }
+}
+
+export type DescriptionState = DescriptionResult | null;
+
+/** Connect a public channel with a code in its description: "code" gets the code, "check" reads the description. */
+export async function descriptionClaimAction(_prev: DescriptionState, fd: FormData): Promise<DescriptionState> {
+  const user = await requireUser();
+  const ref = String(fd.get('channel') ?? '').trim();
+  if (!ref) return { ok: false, error: 'Enter your channel’s @username or its t.me link.' };
+  try {
+    if (fd.get('intent') !== 'check') return await startDescriptionClaim(user, ref);
+    const result = await checkDescriptionClaim(user, ref);
+    if (result.ok) refresh();
+    return result;
+  } catch {
+    return { ok: false, error: 'We couldn’t reach Telegram just now. Please try again in a minute.' };
   }
 }
 

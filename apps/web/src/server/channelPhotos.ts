@@ -41,7 +41,7 @@ export function channelPhotoUrl(channelId: string): string | null {
   return read(channelId)?.url ?? null;
 }
 
-type ChannelRef = Pick<repo.ChannelRecord, 'id' | 'externalId' | 'platform' | 'source'>;
+type ChannelRef = Pick<repo.ChannelRecord, 'id' | 'externalId' | 'platform' | 'source'> & { handle?: string | null; trackedBy?: repo.TrackedBy };
 
 export async function refreshChannelPhoto(channel: ChannelRef): Promise<string | null> {
   if (channel.platform !== 'telegram' || telegramMode() !== 'live') return channelPhotoUrl(channel.id);
@@ -51,7 +51,9 @@ export async function refreshChannelPhoto(channel: ChannelRef): Promise<string |
   const before = read(channel.id);
   const now = new Date().toISOString();
 
-  const chat = await provider.client.call<{ photo?: { big_file_id: string; big_file_unique_id: string } }>('getChat', { chat_id: channel.externalId });
+  // A channel connected with a description code doesn't have the bot in it: the bot can only find it by its @username.
+  const chatId = channel.trackedBy === 'description' && channel.handle ? `@${channel.handle}` : channel.externalId;
+  const chat = await provider.client.call<{ photo?: { big_file_id: string; big_file_unique_id: string } }>('getChat', { chat_id: chatId });
   const photo = chat.photo;
   if (!photo) {
     // The channel removed its photo.

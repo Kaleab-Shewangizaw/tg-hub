@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { Suspense } from 'react';
 import { simulateAddChannelAction, simulatePostAction, simulateReactionsAction } from '@/app/actions/channels';
 import { ChannelFinder } from '@/components/ChannelFinder';
-import { ImportForm, LinkTelegram, RemoveChannelButton } from '@/components/ChannelForms';
+import { DescriptionClaimForm, ImportForm, LinkTelegram, RemoveChannelButton } from '@/components/ChannelForms';
 import { ChannelHistory } from '@/components/ChannelHistory';
 import { ChannelStatusChip, SourceChip } from '@/components/ChannelStatus';
 import { ChannelAvatar } from '@/components/ChannelAvatar';
@@ -14,6 +14,7 @@ import { StarButton } from '@/components/SocialButtons';
 import { isAdmin, requireUser } from '@/server/auth';
 import { telegramMode } from '@/server/botSettings';
 import { channelPhotos } from '@/server/channelPhotos';
+import { descriptionClaimAvailability } from '@/server/descriptionClaim';
 import { findChannelsToAdd } from '@/server/findChannels';
 import { historyAvailability, historyNextAllowedAt, historyStatus } from '@/server/history';
 import { telegramBotUsername } from '@/server/platforms';
@@ -51,13 +52,13 @@ async function Channels() {
   const botName = `@${bot ?? 'tally_bot'}`;
   const linked = !!user.telegramUserId;
   const connected = channels.some((c) => c.status === 'active');
-  const step = !linked ? 1 : !connected ? 2 : 3;
   const history = historyAvailability();
   const historyUnavailable = history.ok ? null : isAdmin(user) ? history.reason : 'Fetching past posts isn’t set up on this server yet. You can still import an export.';
   // Channels the bot is in that Telegram says this person manages, ready to add.
   const found = linked && mode === 'live' ? await findChannelsToAdd(user) : [];
+  const byDescription = descriptionClaimAvailability();
 
-  const setup = (
+  const botSteps = (
     <ol className="steps-v">
       <li className={`step-v ${linked ? 'is-done' : 'is-current'}`}>
         <span className="step-mark">{linked ? <IconCheck size={16} /> : 1}</span>
@@ -115,6 +116,62 @@ async function Channels() {
     </ol>
   );
 
+  const setup = (
+    <div className="connect-ways">
+      <section className="way" aria-labelledby="way-bot">
+        <div className="way-head">
+          <h3 id="way-bot">Add the bot as an admin</h3>
+          <span className="chip chip-mint">Recommended</span>
+        </div>
+        <ul className="track-list">
+          <li>
+            <IconCheck size={15} /> New posts and reactions arrive the moment they happen
+          </li>
+          <li>
+            <IconCheck size={15} /> Works for private channels too
+          </li>
+          <li>
+            <IconCheck size={15} /> The channel’s other admins can join it as contributors
+          </li>
+          <li>
+            <IconCheck size={15} /> Read-only: you can turn every admin permission off
+          </li>
+        </ul>
+        {botSteps}
+      </section>
+
+      <section className="way" aria-labelledby="way-description">
+        <div className="way-head">
+          <h3 id="way-description">Or: put a code in the channel’s description</h3>
+        </div>
+        <p className="small muted">No bot in your channel. Paste a code into the description to show it’s yours, and Tally reads the channel from outside.</p>
+        <ul className="track-list">
+          <li>
+            <IconCheck size={15} /> No admin rights and no Telegram link needed
+          </li>
+          <li>
+            <IconCheck size={15} /> Past posts, views, forwards and reactions, like with the bot
+          </li>
+          <li className="off">
+            <IconX size={15} /> New posts show up within about 5 minutes, not instantly
+          </li>
+          <li className="off">
+            <IconX size={15} /> Public channels only (with an @username)
+          </li>
+          <li className="off">
+            <IconX size={15} /> No contributors: other admins can’t join it
+          </li>
+        </ul>
+        {byDescription.ok ? (
+          <DescriptionClaimForm />
+        ) : (
+          <p className="small faint">{isAdmin(user) || mode === 'development' ? byDescription.reason : 'Not available on this server yet.'}</p>
+        )}
+        <p className="faint small">Add the bot later and the channel switches to instant updates by itself.</p>
+      </section>
+    </div>
+  );
+
   return (
     <>
       <div className="page-head rise">
@@ -149,6 +206,11 @@ async function Channels() {
                 <StarButton channelId={c.id} starred={stars.mine.has(c.id)} count={stars.counts.get(c.id) ?? 0} signedIn />
               </div>
               {c.statusDetail && c.status !== 'active' ? <p className="ch-detail">{c.statusDetail}</p> : null}
+              {c.status === 'active' && c.trackedBy === 'description' ? (
+                <p className="ch-detail">
+                  Connected with a description code: new posts show up within about 5 minutes. Add {botName} as an admin to get them instantly and let the channel’s other admins join as contributors.
+                </p>
+              ) : null}
               <dl className="ch-stats" style={{ margin: 0 }}>
                 <div>
                   <dt>Subscribers</dt>
@@ -187,7 +249,7 @@ async function Channels() {
               ) : null}
               <div className="ch-actions">
                 <SourceChip source={c.source} />
-                <RemoveChannelButton channelId={c.id} title={c.title} />
+                <RemoveChannelButton channelId={c.id} title={c.title} viaDescription={c.trackedBy === 'description'} />
               </div>
             </article>
           ))}
@@ -258,7 +320,7 @@ async function Channels() {
             <section className="panel" aria-label="Setup">
               <div className="panel-head">
                 <h2 className="panel-title">Connect a channel</h2>
-                <span className="panel-sub">Step {step} of 3</span>
+                <span className="panel-sub">Two ways: pick one</span>
               </div>
               {setup}
             </section>

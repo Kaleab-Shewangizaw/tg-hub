@@ -325,6 +325,9 @@ const MIGRATIONS: Migration[] = [
   );
   CREATE INDEX channel_changes_channel ON channel_changes(channel_id, at);
   `,
+  // 18: how Tally gets a channel's new posts: 'bot' (the bot is an admin and Telegram
+  // pushes them) or 'description' (proven with a code in the description; read every few minutes).
+  `ALTER TABLE channels ADD COLUMN tracked_by TEXT NOT NULL DEFAULT 'bot';`,
 ];
 
 function migrate(db: DatabaseSync) {

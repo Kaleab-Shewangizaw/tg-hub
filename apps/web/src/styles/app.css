@@ -5916,6 +5916,58 @@ input[type='file'].input {
   gap: 4px;
 }
 
+/* ─── Channels: two ways to connect ───────────────────────────────────────── */
+
+.connect-ways {
+  display: grid;
+  gap: 24px;
+}
+.way {
+  display: grid;
+  gap: 14px;
+}
+.way + .way {
+  padding-top: 24px;
+  border-top: 1px solid var(--line);
+}
+.way-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.way-head h3 {
+  font-size: 15px;
+  letter-spacing: -0.01em;
+}
+.way > p {
+  margin: 0;
+}
+.desc-code {
+  display: grid;
+  gap: 10px;
+  padding: 14px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--line);
+  background: var(--surface-2);
+}
+.desc-code p {
+  margin: 0;
+}
+.desc-code-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.desc-code-value {
+  font-size: 15px;
+  padding: 6px 10px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  user-select: all;
+}
+
 /* ─── Channels: find a channel to add ─────────────────────────────────────── */
 
 .finder {

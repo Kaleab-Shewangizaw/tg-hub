@@ -21,6 +21,12 @@ Checked against the official Bot API docs (core.telegram.org/bots/api), **Bot AP
 - Admin in the channel. No permissions need to be on, because admin status alone is what makes Telegram deliver posts and reaction counts.
 - `allowed_updates`: `message`, `channel_post`, `edited_channel_post`, `message_reaction_count`, `my_chat_member`. Both helper scripts set these.
 
+## Without the bot as admin: a code in the description
+
+A public channel can also be connected without the bot in it. The creator gets a code (`tally-` + an HMAC of their Tally account and the channel id) and pastes it into the channel's description; `getChat(@username)` returns the description to any bot, so we check the code is there. Only an admin who may change the channel's info can edit the description, so this proves as much as the admin check.
+
+With no bot in the channel Telegram pushes nothing, so the reader account (MTProto) asks for messages newer than the last one seen every 5 minutes (`messages.getHistory` with `min_id`). History, views, forwards and reactions are read as for any channel. Not available: private channels (no @username to find them by), and contributors (`getChatAdministrators` needs an admin). If the bot is added later, the channel switches to push updates by itself.
+
 ## Beyond the Bot API (not built)
 
 View, forward and stats data exist in Telegram's **MTProto** user API (`stats.getBroadcastStats`, message views). Using it means the creator signs in with their own Telegram account (phone + code) and we hold a user session. That is a significant trust and security step, so it would need an explicit opt-in design. Statistics are also only available for larger channels.
