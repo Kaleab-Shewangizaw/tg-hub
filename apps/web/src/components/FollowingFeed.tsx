@@ -6,8 +6,9 @@ import { channelPath } from './channelPath';
 import { ExpandableText } from './ExpandableText';
 import { FeedGallery } from './FeedGallery';
 import { PostCardLink } from './PostCardLink';
-import { IconEye, IconForward, IconHeart, IconTelegram } from './icons';
+import { IconEye, IconForward, IconTelegram } from './icons';
 import { ago, kindLabel } from './postFormat';
+import { ReactionEmoji } from './ReactionEmoji';
 
 export type FeedTab = 'foryou' | 'following' | 'trending';
 export const FEED_TABS: { id: FeedTab; label: string }[] = [
@@ -137,13 +138,13 @@ export function FeedPost({ post: p, rank }: { post: FollowingPost; rank?: number
           <span className="fpost-reactions" title={`${reactions.toLocaleString('en-US')} reactions`}>
             {p.reactionList.slice(0, 5).map((r) => (
               <span key={r.emoji} className="fpost-chip">
-                <span aria-hidden>{r.emoji}</span> {compact(r.count)}
+                <ReactionEmoji label={r.emoji} size={17} /> {compact(r.count)}
               </span>
             ))}
           </span>
         ) : (
           <span className="fpost-chip is-plain" title={`${reactions.toLocaleString('en-US')} reactions`}>
-            <IconHeart size={14} /> {compact(reactions)}
+            <ReactionEmoji label="❤" size={17} /> {compact(reactions)}
           </span>
         )}
         <span className="fpost-views" title={`${views.toLocaleString('en-US')} views`}>

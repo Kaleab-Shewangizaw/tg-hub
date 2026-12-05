@@ -6,6 +6,7 @@ import { formatLongDate, type DataSource, type ForwardOrigin, type MetricValue, 
 import { IconEye, IconForward, IconHeart, IconTelegram, IconX } from './icons';
 import { ForwardedFrom } from './ForwardedFrom';
 import { ago, kindLabel } from './postFormat';
+import { asEmoji, emojiSrc, ReactionEmoji } from './ReactionEmoji';
 
 /** What the post dialog shows. Built from a dashboard Post or a DayPost. */
 export interface PostDetails {
@@ -176,7 +177,7 @@ function Insight({ reactions, views, forwards, top }: { reactions: number; views
   if (parts.length === 0 && top && reactions >= 5 && [...top.label].length <= 3) {
     const share = top.count / reactions;
     const of = share >= 0.95 ? 'nearly all' : share >= 0.45 && share <= 0.55 ? 'half' : `${Math.round(share * 100)}%`;
-    parts.push(`${top.label} got ${of} of the reactions`);
+    parts.push(`${asEmoji(top.label)} got ${of} of the reactions`);
   }
   if (parts.length === 0) return null;
   const text = parts.join(' · ');
@@ -188,7 +189,7 @@ function Insight({ reactions, views, forwards, top }: { reactions: number; views
  * weighted by count. More reactions, more emoji (3 to 10), so one 🔥 stays modest.
  */
 function Burst({ breakdown }: { breakdown: ReactionCount[] }) {
-  const emoji = breakdown.filter((r) => [...r.label].length <= 3).slice(0, 3);
+  const emoji = breakdown.filter((r) => emojiSrc(r.label) || [...r.label].length <= 3).slice(0, 3);
   if (emoji.length === 0) return null;
   const total = emoji.reduce((n, r) => n + r.count, 0);
   const size = Math.min(10, Math.max(3, Math.ceil(Math.log2(total + 1) * 2)));
@@ -196,19 +197,22 @@ function Burst({ breakdown }: { breakdown: ReactionCount[] }) {
   for (const r of emoji) for (let i = 0; i < Math.max(1, Math.round((r.count / total) * size)); i++) pieces.push(r.label);
   return (
     <span className="pd-burst" aria-hidden>
-      {pieces.slice(0, 10).map((e, i) => (
-        <span
-          key={i}
-          style={{
-            left: `${8 + ((i * 37) % 84)}%`,
-            animationDelay: `${(i % 5) * 90 + Math.floor(i / 5) * 140}ms`,
-            fontSize: `${18 + ((i * 7) % 4) * 3}px`,
-            ['--drift' as string]: `${((i * 53) % 41) - 20}px`,
-          }}
-        >
-          {e}
-        </span>
-      ))}
+      {pieces.slice(0, 10).map((e, i) => {
+        const size = 18 + ((i * 7) % 4) * 3;
+        return (
+          <span
+            key={i}
+            style={{
+              left: `${8 + ((i * 37) % 84)}%`,
+              animationDelay: `${(i % 5) * 90 + Math.floor(i / 5) * 140}ms`,
+              fontSize: `${size}px`,
+              ['--drift' as string]: `${((i * 53) % 41) - 20}px`,
+            }}
+          >
+            <ReactionEmoji label={e} size={size + 4} />
+          </span>
+        );
+      })}
     </span>
   );
 }
@@ -234,11 +238,11 @@ function Reactions({ post, now }: { post: PostDetails; now: number }) {
           <Burst breakdown={post.breakdown} />
           <ul className="pd-chips">
           {post.breakdown.map((r, i) => {
-            const isEmoji = [...r.label].length <= 3;
+            const isEmoji = !!emojiSrc(r.label) || [...r.label].length <= 3;
             return (
               <li key={r.label} className={`pd-chip${i === 0 ? ' is-top' : ''}`} style={{ animationDelay: `${Math.min(i, 8) * 35}ms` }}>
-                <span className={`pd-chip-emoji${isEmoji ? '' : ' is-text'}`} title={r.label}>
-                  {r.label}
+                <span className={`pd-chip-emoji${isEmoji ? '' : ' is-text'}`} title={asEmoji(r.label)}>
+                  {isEmoji ? <ReactionEmoji label={r.label} size={22} /> : r.label}
                 </span>
                 <span className="pd-chip-count">{r.count.toLocaleString('en-US')}</span>
               </li>

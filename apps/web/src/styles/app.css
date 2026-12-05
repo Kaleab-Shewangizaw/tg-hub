@@ -2420,6 +2420,26 @@ html:has(dialog.pd[open]) {
   font-size: 19px;
   line-height: 1;
 }
+/* A bundled reaction picture sits on the text line like an emoji would. */
+.remoji {
+  display: inline-block;
+  flex: none;
+  vertical-align: -0.2em;
+  object-fit: contain;
+  user-select: none;
+}
+.pd-chip-emoji {
+  display: inline-flex;
+}
+/* A post's top reactions, overlapping a little, like X's. */
+.emoji-stack {
+  display: inline-flex;
+  align-items: center;
+  margin-right: 3px;
+}
+.emoji-stack .remoji + .remoji {
+  margin-left: -4px;
+}
 .pd-chip-emoji.is-text {
   font-size: 12px;
   font-weight: 550;

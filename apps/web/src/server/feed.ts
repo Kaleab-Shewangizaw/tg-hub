@@ -103,9 +103,14 @@ function reactionsOf(live: LivePost | null, stored: MetricValue | undefined): { 
   if (live && live.reactions.length > 0) return { reactionList: live.reactions, reactions: live.reactions.reduce((n, r) => n + r.count, 0) };
   const list = (stored?.breakdown ?? [])
     .filter((r) => r.count > 0)
-    .map((r) => ({ emoji: r.label === 'paid' ? '⭐' : /^[a-z ]+$/i.test(r.label) ? '✨' : r.label, count: r.count }))
+    .map((r) => ({ emoji: reactionEmoji(r.label), count: r.count }))
     .sort((a, b) => b.count - a.count);
   return { reactionList: list, reactions: stored?.value ?? list.reduce((n, r) => n + r.count, 0) };
+}
+
+/** A stored reaction label as one emoji: paid stars as ⭐, custom emoji (stored by name) as ✨. */
+function reactionEmoji(label: string): string {
+  return label === 'paid' || label.startsWith('⭐') ? '⭐' : /^[a-z ]+$/i.test(label) ? '✨' : label;
 }
 
 // ─── Trending ────────────────────────────────────────────────────────────────
@@ -167,6 +172,8 @@ export interface TrendingPost {
   /** A small picture from the post, read live from Telegram; null for text or private channels. */
   thumbUrl: string | null;
   reactions: number;
+  /** The most used reactions, most first (up to 3). */
+  topEmoji: string[];
   views: number;
 }
 export interface DiscoverChannel extends FeedChannel {
@@ -214,6 +221,7 @@ export function loadFeed(viewer: repo.UserRecord, now = new Date()): Feed {
         mediaCount: r.mediaCount ?? 1,
         thumbUrl: pictured && r.messageIds[0] && isLiveReadable(c) ? `/api/feed/media/${c.id}/${r.messageIds[0]}?small=1` : null,
         reactions: r.metrics.reactions?.value ?? 0,
+        topEmoji: reactionsOf(null, r.metrics.reactions).reactionList.slice(0, 3).map((x) => x.emoji),
         views: r.metrics.views?.value ?? 0,
       },
     ];

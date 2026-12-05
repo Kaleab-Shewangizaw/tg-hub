@@ -6,6 +6,7 @@ import { channelPath } from './channelPath';
 import { compact, FeedPost, LiveBody } from './FollowingFeed';
 import { IconForward, IconTelegram } from './icons';
 import { kindLabel } from './postFormat';
+import { ReactionEmoji } from './ReactionEmoji';
 
 /**
  * A post on its own page, like a tweet's: the channel, the whole text, its
@@ -81,7 +82,7 @@ export function PostView({ page }: { page: PostPage }) {
           <ul className="ppost-reactions" aria-label="Reactions by emoji">
             {p.reactionList.map((r) => (
               <li key={r.emoji} className="fpost-chip">
-                <span aria-hidden>{r.emoji}</span> {r.count.toLocaleString('en-US')}
+                <ReactionEmoji label={r.emoji} size={18} /> {r.count.toLocaleString('en-US')}
               </li>
             ))}
           </ul>

@@ -4,8 +4,9 @@ import { Avatar } from './Avatar';
 import { ChannelAvatar } from './ChannelAvatar';
 import { channelPath } from './channelPath';
 import { compact } from './FollowingFeed';
-import { IconEye, IconHeart } from './icons';
+import { IconEye } from './icons';
 import { ago, kindLabel } from './postFormat';
+import { ReactionEmoji } from './ReactionEmoji';
 import { FollowButton, StarButton } from './SocialButtons';
 
 /**
@@ -126,7 +127,12 @@ function TrendingItem({ item: t, rank }: { item: TrendingPost; rank: number }) {
         <span className={`trend-text ${t.preview ? '' : 'is-kind'}`}>{t.preview ?? kindLabel(t.postKind, t.mediaCount)}</span>
         <span className="trend-stats">
           <span title={`${t.reactions.toLocaleString('en-US')} reactions`}>
-            <IconHeart size={12} /> {compact(t.reactions)}
+            <span className="emoji-stack">
+              {(t.topEmoji.length ? t.topEmoji : ['❤']).map((e) => (
+                <ReactionEmoji key={e} label={e} size={15} />
+              ))}
+            </span>
+            {compact(t.reactions)}
           </span>
           <span title={`${t.views.toLocaleString('en-US')} views`}>
             <IconEye size={12} /> {compact(t.views)}
