@@ -1,8 +1,7 @@
 import Link from 'next/link';
 import { formatShortDate, type ProviderCapabilities } from '@emberly/core';
 import type { ChannelPage } from '@/server/channelPage';
-import { availableCards, CARD_KINDS } from '@/server/cards';
-import { buildRecap } from '@/server/recap';
+import { channelSubject } from '@/server/cards';
 import { ActivityGrid } from './ActivityGrid';
 import { Avatar } from './Avatar';
 import { ChannelReadme } from './ChannelReadme';
@@ -10,6 +9,7 @@ import { RecentPosts } from './Dashboard';
 import { ChannelPhotoViewer } from './ChannelPhotoViewer';
 import { IconEye, IconForward, IconHeart, IconLock, IconStar, IconTelegram, IconUsers } from './icons';
 import { monthYear } from './ProfileView';
+import { recapCards } from './RecapPageView';
 import { RecapStory } from './RecapStory';
 import { StarButton } from './SocialButtons';
 import { YearList } from './YearList';
@@ -23,9 +23,7 @@ const fmt = (n: number) => n.toLocaleString('en-US');
  */
 export function ChannelView({ c, capabilities, signedIn, path }: { c: ChannelPage; capabilities: ProviderCapabilities; signedIn: boolean; path: string }) {
   const d = c.dashboard;
-  const year = d.grid.year ?? Number(d.today.slice(0, 4));
-  const recap = buildRecap(d, year);
-  const cards = availableCards(c, recap).map((k) => ({ kind: k, ...CARD_KINDS[k] }));
+  const { year, cards, allHref } = recapCards(channelSubject(c));
   return (
     <div className="repo">
       <header className="repo-head">
@@ -124,7 +122,7 @@ export function ChannelView({ c, capabilities, signedIn, path }: { c: ChannelPag
 
           {cards.length ? (
             <section className="repo-recap" aria-label={`${year} recap`}>
-              <RecapStory base={path} year={year} title={c.title} cards={cards} allHref={`${path}/recap${d.grid.year ? `?year=${year}` : ''}`} />
+              <RecapStory base={path} year={year} title={c.title} cards={cards} allHref={allHref} />
             </section>
           ) : null}
 

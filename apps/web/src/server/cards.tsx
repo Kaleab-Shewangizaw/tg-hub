@@ -1,11 +1,14 @@
 import 'server-only';
 import { readFileSync } from 'node:fs';
+import { ImageResponse } from 'next/og';
 import path from 'node:path';
 import { emojiSrc } from '@/components/ReactionEmoji';
+import type { DashboardModel } from '@emberly/core';
 import type { ChannelPage } from './channelPage';
+import type { PublicProfile } from './profile';
 import { config } from './config';
 import { C, clip, compact, OgAvatar } from './og';
-import { hourLabel, MONTHS, type Recap, type RecapCell } from './recap';
+import { buildRecap, hourLabel, MONTHS, type Recap, type RecapCell } from './recap';
 
 /**
  * Downloadable recap cards: a channel's year as a picture made to be posted,
@@ -70,8 +73,32 @@ const plural = (n: number, one: string, many = `${one}s`) => (n === 1 ? one : ma
 const host = () => new URL(config.appUrl).host;
 
 /** The page the card points back to: tally.kalx.dev/c/handle. */
-function channelLink(c: ChannelPage): string {
-  return `${host()}/c/${c.handle ?? c.id}`;
+/**
+ * Whose year a card shows: a channel, or a person across their channels.
+ * The cards need only this much.
+ */
+export interface CardSubject {
+  id: string;
+  title: string;
+  photoUrl: string | null;
+  /** Under the title: "@handle", or who runs a private channel. */
+  byline: string;
+  /** The page the card points back to: /c/handle or /u/handle. */
+  path: string;
+  dashboard: DashboardModel;
+}
+
+export function channelSubject(c: ChannelPage): CardSubject {
+  return { id: c.id, title: c.title, photoUrl: c.photoUrl, byline: c.handle ? `@${c.handle}` : `by ${c.owner.name}`, path: `/c/${c.handle ?? c.id}`, dashboard: c.dashboard };
+}
+
+export function profileSubject(p: PublicProfile): CardSubject {
+  return { id: p.handle, title: p.name, photoUrl: p.avatarUrl, byline: `@${p.handle}`, path: `/u/${p.handle}`, dashboard: p.dashboard };
+}
+
+/** tally.kalx.dev/c/handle */
+function channelLink(c: CardSubject): string {
+  return `${host()}${c.path}`;
 }
 
 /** Near-black with a blue glow in two corners. */
@@ -97,14 +124,14 @@ function Brand({ size = 30 }: { size?: number }) {
   );
 }
 
-function Header({ c, avatar }: { c: ChannelPage; avatar: number }) {
+function Header({ c, avatar }: { c: CardSubject; avatar: number }) {
   return (
     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: avatar * 0.28 }}>
         <OgAvatar name={c.title} seed={c.id} src={c.photoUrl} size={avatar} />
         <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
           <div style={{ display: 'flex', fontSize: avatar * 0.46, fontWeight: 600, color: C.ink }}>{clip(c.title, 26)}</div>
-          <div style={{ display: 'flex', fontSize: avatar * 0.32, color: C.ink3 }}>{c.handle ? `@${c.handle}` : `by ${c.owner.name}`}</div>
+          <div style={{ display: 'flex', fontSize: avatar * 0.32, color: C.ink3 }}>{c.byline}</div>
         </div>
       </div>
       <Brand size={avatar * 0.36} />
@@ -112,7 +139,7 @@ function Header({ c, avatar }: { c: ChannelPage; avatar: number }) {
   );
 }
 
-function Footer({ c, size = 28 }: { c: ChannelPage; size?: number }) {
+function Footer({ c, size = 28 }: { c: CardSubject; size?: number }) {
   return (
     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: size, color: C.ink3 }}>
       <div style={{ display: 'flex' }}>{channelLink(c)}</div>
@@ -207,7 +234,7 @@ function rhythm(r: Recap): string[] {
 
 const yearTag = (r: Recap) => (r.partial ? 'My year so far' : 'My year on Telegram');
 
-export function StoryCard({ c, r }: { c: ChannelPage; r: Recap }) {
+export function StoryCard({ c, r }: { c: CardSubject; r: Recap }) {
   const { width, height } = CARD_KINDS.story;
   const tiles = tilesFor(r).slice(0, 4);
   return (
@@ -263,7 +290,7 @@ export function StoryCard({ c, r }: { c: ChannelPage; r: Recap }) {
   );
 }
 
-export function SquareCard({ c, r }: { c: ChannelPage; r: Recap }) {
+export function SquareCard({ c, r }: { c: CardSubject; r: Recap }) {
   const { width, height } = CARD_KINDS.square;
   const tiles = tilesFor(r).slice(0, 3);
   return (
@@ -315,7 +342,7 @@ const KIND_LABEL: Record<string, string> = {
 
 const longDate = (iso: string) => new Date(`${iso}T00:00:00Z`).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
 
-export function TopPostCard({ c, r }: { c: ChannelPage; r: Recap }) {
+export function TopPostCard({ c, r }: { c: CardSubject; r: Recap }) {
   const { width, height } = CARD_KINDS.top;
   const p = r.topPost;
   const text = p?.preview ? clip(p.preview.replace(/\s+/g, ' ').trim(), 190) : p ? (KIND_LABEL[p.kind] ?? 'A post') : 'No reactions yet';
@@ -373,10 +400,10 @@ export function TopPostCard({ c, r }: { c: ChannelPage; r: Recap }) {
 }
 
 /** Earned medals, best tier first. */
-const earnedMedals = (c: ChannelPage) => c.dashboard.medals.filter((m) => m.earned).sort((a, b) => b.tier - a.tier);
+const earnedMedals = (c: CardSubject) => c.dashboard.medals.filter((m) => m.earned).sort((a, b) => b.tier - a.tier);
 
 /** Cards worth offering for this year: no reactions card without reactions, and so on. */
-export function availableCards(c: ChannelPage, r: Recap): CardKind[] {
+export function availableCards(c: CardSubject, r: Recap): CardKind[] {
   if (r.posts === 0) return [];
   return (Object.keys(CARD_KINDS) as CardKind[]).filter((k) => {
     if (k === 'reactions') return r.topReactions.length > 0;
@@ -387,7 +414,7 @@ export function availableCards(c: ChannelPage, r: Recap): CardKind[] {
 }
 
 /** A 4:5 card about one topic: header, eyebrow and headline, the topic, footer. */
-function TopicCard({ c, eyebrow, title, sub, children }: { c: ChannelPage; eyebrow: string; title: string; sub?: string; children: React.ReactNode }) {
+function TopicCard({ c, eyebrow, title, sub, children }: { c: CardSubject; eyebrow: string; title: string; sub?: string; children: React.ReactNode }) {
   const { width, height } = FEED;
   return (
     <div style={{ width, height, display: 'flex', position: 'relative', background: C.bg, color: C.ink, fontFamily: 'Geist' }}>
@@ -444,7 +471,7 @@ function Stat({ value, label }: { value: string; label: string }) {
   );
 }
 
-export function GridCard({ c, r }: { c: ChannelPage; r: Recap }) {
+export function GridCard({ c, r }: { c: CardSubject; r: Recap }) {
   const half = Math.ceil(r.weeks.length / 2);
   const halves = [r.weeks.slice(0, half), r.weeks.slice(half)];
   const busiest = Math.max(...r.weeks.flat().map((d) => d.posts));
@@ -469,7 +496,7 @@ export function GridCard({ c, r }: { c: ChannelPage; r: Recap }) {
   );
 }
 
-export function MonthsCard({ c, r }: { c: ChannelPage; r: Recap }) {
+export function MonthsCard({ c, r }: { c: CardSubject; r: Recap }) {
   const m = r.busiestMonth;
   return (
     <TopicCard c={c} eyebrow={`${r.year} month by month`} title={m ? `${m.label} was the one` : 'Month by month'} sub={m ? `${fmt(m.posts)} ${plural(m.posts, 'post')} in ${m.label}, ${fmt(r.posts)} in the year` : undefined}>
@@ -482,7 +509,7 @@ export function MonthsCard({ c, r }: { c: ChannelPage; r: Recap }) {
 
 const WEEKDAY_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
-export function RhythmCard({ c, r }: { c: ChannelPage; r: Recap }) {
+export function RhythmCard({ c, r }: { c: CardSubject; r: Recap }) {
   const day = r.busiestWeekday;
   const hour = r.peakHour;
   return (
@@ -499,7 +526,7 @@ export function RhythmCard({ c, r }: { c: ChannelPage; r: Recap }) {
   );
 }
 
-export function ReactionsCard({ c, r }: { c: ChannelPage; r: Recap }) {
+export function ReactionsCard({ c, r }: { c: CardSubject; r: Recap }) {
   const [first, ...rest] = r.topReactions;
   const others = rest.slice(0, 5);
   return (
@@ -561,7 +588,7 @@ function Coin({ mark, tier, size }: { mark: string; tier: number; size: number }
   );
 }
 
-export function MedalsCard({ c, r }: { c: ChannelPage; r: Recap }) {
+export function MedalsCard({ c, r }: { c: CardSubject; r: Recap }) {
   const medals = earnedMedals(c);
   const shown = medals.slice(0, 9);
   const fresh = new Set(r.medals.map((m) => m.name));
@@ -583,7 +610,7 @@ export function MedalsCard({ c, r }: { c: ChannelPage; r: Recap }) {
   );
 }
 
-export const CARD_VIEWS: Record<CardKind, (props: { c: ChannelPage; r: Recap }) => React.ReactElement> = {
+export const CARD_VIEWS: Record<CardKind, (props: { c: CardSubject; r: Recap }) => React.ReactElement> = {
   story: StoryCard,
   grid: GridCard,
   months: MonthsCard,
@@ -593,3 +620,24 @@ export const CARD_VIEWS: Record<CardKind, (props: { c: ChannelPage; r: Recap }) 
   top: TopPostCard,
   square: SquareCard,
 };
+
+/** The year a subject's dashboard covers: its ?year=, else the current one. */
+export const recapYear = (d: DashboardModel) => d.grid.year ?? Number(d.today.slice(0, 4));
+
+/** One card as a PNG; `download` saves it as a file instead of showing it. */
+export function cardResponse(subject: CardSubject, kind: string, download: boolean): Response {
+  if (!isCardKind(kind)) return new Response(`Unknown card: ${kind}`, { status: 404 });
+  const year = recapYear(subject.dashboard);
+  const Card = CARD_VIEWS[kind];
+  const { width, height } = CARD_KINDS[kind];
+  const file = `tally-${subject.path.split('/').pop()!.toLowerCase()}-${year}-${kind}.png`;
+  return new ImageResponse(<Card c={subject} r={buildRecap(subject.dashboard, year)} />, {
+    width,
+    height,
+    fonts: cardFonts(),
+    headers: {
+      'Cache-Control': 'private, max-age=300',
+      ...(download ? { 'Content-Disposition': `attachment; filename="${file}"` } : {}),
+    },
+  });
+}

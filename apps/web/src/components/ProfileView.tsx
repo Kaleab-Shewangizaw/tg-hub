@@ -1,11 +1,14 @@
 import Link from 'next/link';
 import { formatShortDate } from '@emberly/core';
+import { profileSubject } from '@/server/cards';
 import type { PublicProfile } from '@/server/profile';
 import { AchievementBadge } from './AchievementBadge';
 import { ActivityGrid } from './ActivityGrid';
 import { ChannelAvatar } from './ChannelAvatar';
 import { channelPath } from './channelPath';
 import { SocialIcon } from './SocialIcon';
+import { recapCards } from './RecapPageView';
+import { RecapStory } from './RecapStory';
 import { PLATFORM_NAME, platformOf, socialLabel } from './socials';
 import { Avatar } from './Avatar';
 import { IconCalendar, IconFlame, IconLock, IconStar, IconTelegram, IconUsers } from './icons';
@@ -21,6 +24,7 @@ export function ProfileView({ p, signedIn }: { p: PublicProfile; signedIn: boole
   const unit = d.streaks.unit === 'week' ? 'week' : 'day';
   const earned = d.medals.filter((m) => m.earned);
   const joined = monthYear(p.joinedAt);
+  const recap = p.isBot ? null : recapCards(profileSubject(p));
 
   return (
     <div className="profile">
@@ -89,6 +93,12 @@ export function ProfileView({ p, signedIn }: { p: PublicProfile; signedIn: boole
             );
           })}
         </ul>
+
+        {recap?.cards.length ? (
+          <div className="profile-recap">
+            <RecapStory base={`/u/${p.handle}`} year={recap.year} title={p.name} cards={recap.cards} allHref={recap.allHref} />
+          </div>
+        ) : null}
 
         {earned.length > 0 ? (
           <section className="profile-achievements" aria-labelledby="pmed">
