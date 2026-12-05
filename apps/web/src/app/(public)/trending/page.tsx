@@ -7,8 +7,9 @@ import { currentUser } from '@/server/auth';
 import { loadTrendingPage, TRENDING_MIN_REACTIONS, TRENDING_PAGE } from '@/server/feed';
 
 export const metadata: Metadata = {
-  title: 'Trending',
-  description: 'The Telegram posts getting the most attention on Tally right now.',
+  title: 'Trending Telegram posts',
+  description: 'The Telegram posts getting the most attention on Tally right now, ranked by reactions, forwards and views.',
+  alternates: { canonical: '/trending' },
 };
 
 export default function TrendingPage() {

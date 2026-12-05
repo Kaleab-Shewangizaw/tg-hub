@@ -1,4 +1,7 @@
+import type { Metadata } from 'next';
 import Link from 'next/link';
+import { connection } from 'next/server';
+import { Suspense } from 'react';
 import { buildDashboard, generateDemoData } from '@emberly/core';
 import { IconArrow, Logo } from '@/components/icons';
 import { HeroPlayground } from '@/components/landing/HeroPlayground';
@@ -8,6 +11,7 @@ import { ScrollYear } from '@/components/landing/ScrollYear';
 import { MadeBy } from '@/components/MadeBy';
 import { SessionCta } from '@/components/SessionCta';
 import { ThemeToggle } from '@/components/ThemeToggle';
+import { config } from '@/server/config';
 
 // A fixed date keeps the landing page fully static.
 const SAMPLE_NOW = '2026-10-29T16:00:00Z';
@@ -49,10 +53,32 @@ function Grid({ weeks }: { weeks: Cell[][] }) {
   );
 }
 
+// The share card comes from opengraph-image.tsx next to this page.
+export const metadata: Metadata = { alternates: { canonical: '/' }, openGraph: { url: '/', siteName: 'Tally', type: 'website' } };
+
+/**
+ * What search engines read about the site: its name (for the result title)
+ * and what the app does. Rendered per request, because the page itself is
+ * built ahead of time and the site's address is only known when it runs.
+ */
+async function StructuredData() {
+  await connection();
+  const url = `${config.appUrl.replace(/\/$/, '')}/`;
+  const description = 'Tally tracks your Telegram channel: every post becomes a square on a calendar, with posting streaks, views, reactions and forwards.';
+  const data = [
+    { '@context': 'https://schema.org', '@type': 'WebSite', name: 'Tally', url, description },
+    { '@context': 'https://schema.org', '@type': 'WebApplication', name: 'Tally', url, description, applicationCategory: 'BusinessApplication', operatingSystem: 'Web', browserRequirements: 'Requires a modern web browser' },
+  ];
+  return <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(data).replace(/</g, '\\u003c') }} />;
+}
+
 export default function Landing() {
   const s = sample();
   return (
     <div className="lp">
+      <Suspense fallback={null}>
+        <StructuredData />
+      </Suspense>
       <header className="lp-nav container">
         <Link href="/" className="brand" aria-label="Tally home">
           <Logo /> Tally

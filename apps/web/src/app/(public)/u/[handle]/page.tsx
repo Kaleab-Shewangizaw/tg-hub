@@ -4,7 +4,8 @@ import { Suspense } from 'react';
 import { ProfileView } from '@/components/ProfileView';
 import { parseYear } from '@/components/YearList';
 import { currentUser } from '@/server/auth';
-import { loadPublicProfile } from '@/server/profile';
+import { config } from '@/server/config';
+import { loadPublicProfile, type PublicProfile } from '@/server/profile';
 import * as repo from '@/server/repo';
 
 export async function generateMetadata({ params }: PageProps<'/u/[handle]'>): Promise<Metadata> {
@@ -37,7 +38,35 @@ async function Profile({ params, searchParams }: { params: Promise<{ handle: str
   const viewer = await currentUser();
   const profile = loadPublicProfile(decodeURIComponent(handle), viewer, new Date(), parseYear(year));
   if (!profile) notFound();
-  return <ProfileView p={profile} signedIn={!!viewer} />;
+  return (
+    <>
+      {profile.isPublic ? <ProfileStructuredData p={profile} /> : null}
+      <ProfileView p={profile} signedIn={!!viewer} />
+    </>
+  );
+}
+
+/** Tells search engines this page is about one person (schema.org ProfilePage), with their links. */
+function ProfileStructuredData({ p }: { p: PublicProfile }) {
+  const base = config.appUrl.replace(/\/$/, '');
+  const url = `${base}/u/${encodeURIComponent(p.handle)}`;
+  const data = {
+    '@context': 'https://schema.org',
+    '@type': 'ProfilePage',
+    url,
+    dateCreated: p.joinedAt,
+    mainEntity: {
+      '@type': 'Person',
+      name: p.name,
+      alternateName: `@${p.handle}`,
+      identifier: p.handle,
+      url,
+      ...(p.bio ? { description: p.bio } : {}),
+      ...(p.avatarUrl ? { image: p.avatarUrl.startsWith('/') ? `${base}${p.avatarUrl}` : p.avatarUrl } : {}),
+      ...(p.website || p.socials.length ? { sameAs: [p.website, ...p.socials].filter(Boolean) } : {}),
+    },
+  };
+  return <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(data).replace(/</g, '\\u003c') }} />;
 }
 
 function ProfileSkeleton() {

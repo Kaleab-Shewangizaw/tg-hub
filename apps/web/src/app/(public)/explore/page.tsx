@@ -13,7 +13,11 @@ import { FollowButton } from '@/components/SocialButtons';
 import { currentUser } from '@/server/auth';
 import { loadExplore, loadExploreChannels, searchExplore } from '@/server/profile';
 
-export const metadata: Metadata = { title: 'Explore' };
+export const metadata: Metadata = {
+  title: 'Explore Telegram creators and channels',
+  description: 'Find Telegram creators to follow and channels to star: who is posting most, growing fastest and getting the most reactions this week.',
+  alternates: { canonical: '/explore' },
+};
 
 export default function ExplorePage({ searchParams }: PageProps<'/explore'>) {
   return (

@@ -6,7 +6,11 @@ import { SiteFooter } from '@/components/SiteFooter';
 import { ThemeToggle } from '@/components/ThemeToggle';
 import { DemoDashboard } from './DemoDashboard';
 
-export const metadata: Metadata = { title: 'Demo' };
+export const metadata: Metadata = {
+  title: 'Demo',
+  description: 'Try Tally with a sample Telegram channel: a year of posts as squares on a calendar, streaks, medals and stats.',
+  alternates: { canonical: '/demo' },
+};
 
 export default function DemoPage() {
   return (

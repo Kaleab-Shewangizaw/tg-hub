@@ -8,7 +8,8 @@ import { PanelSkeleton } from '@/components/Skeletons';
 import { currentUser } from '@/server/auth';
 import * as repo from '@/server/repo';
 
-export const metadata: Metadata = { title: 'Followers' };
+// Lists of people: useful on the site, thin for search results.
+export const metadata: Metadata = { title: 'Followers', robots: { index: false, follow: true } };
 
 export default function FollowsPage({ params }: PageProps<'/u/[handle]/[tab]'>) {
   return (

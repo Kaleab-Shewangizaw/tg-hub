@@ -729,6 +729,34 @@ export function listUnclaimedLiveChannels(limit = 50): ChannelRecord[] {
   ).map(toChannel);
 }
 
+/**
+ * What the sitemap lists: public, unsuspended creators who track at least one
+ * channel, and those channels, each with its latest post time.
+ */
+export function listSitemapEntries(): { profiles: { handle: string; lastPostAt: string | null }[]; channels: { id: string; handle: string | null; lastPostAt: string | null }[] } {
+  const db = getDb();
+  const channels = (
+    db
+      .prepare(
+        `SELECT c.id, c.handle, c.user_id, (SELECT MAX(p.published_at) FROM posts p WHERE p.channel_id = c.id) AS last_post_at
+         FROM channels c JOIN users u ON u.id = c.user_id
+         WHERE COALESCE(u.profile_public, 1) = 1 AND u.suspended_at IS NULL
+         ORDER BY c.connected_at`,
+      )
+      .all() as Row[]
+  ).map((r) => ({ id: String(r.id), handle: str(r.handle), userId: String(r.user_id), lastPostAt: str(r.last_post_at) }));
+  const latest = new Map<string, string | null>();
+  for (const c of channels) {
+    const prev = latest.get(c.userId) ?? null;
+    latest.set(c.userId, prev && (!c.lastPostAt || prev > c.lastPostAt) ? prev : c.lastPostAt);
+  }
+  const users = db.prepare(`SELECT id, handle FROM users WHERE id IN (${[...latest.keys()].map(() => '?').join(',') || 'NULL'})`).all(...latest.keys()) as Row[];
+  return {
+    profiles: users.map((u) => ({ handle: String(u.handle), lastPostAt: latest.get(String(u.id)) ?? null })),
+    channels: channels.map(({ id, handle, lastPostAt }) => ({ id, handle, lastPostAt })),
+  };
+}
+
 export function listLiveTelegramChannels(): ChannelRecord[] {
   return (
     getDb().prepare("SELECT * FROM channels WHERE platform = 'telegram' AND source = 'live' AND status = 'active' AND user_id IS NOT NULL ORDER BY connected_at").all() as Row[]

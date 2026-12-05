@@ -12,10 +12,11 @@ const geistMono = Geist_Mono({ subsets: ['latin'], variable: '--font-geist-mono'
 export const metadata: Metadata = {
   // Absolute URLs for link previews (og:image, og:url) are built from APP_URL.
   metadataBase: new URL(process.env.APP_URL?.trim() || 'http://localhost:3000'),
+  applicationName: 'Tally',
   openGraph: { siteName: 'Tally', type: 'website' },
   twitter: { card: 'summary_large_image' },
-  title: { default: 'Tally · Your posting rhythm, tracked', template: '%s · Tally' },
-  description: 'Track your Telegram channel, keep streaks on your own schedule, and get a gentle nudge when you need one.',
+  title: { default: 'Tally · Streaks and stats for your Telegram channel', template: '%s · Tally' },
+  description: 'Tally tracks your Telegram channel: every post becomes a square on a calendar. Keep posting streaks on your own schedule, see views, reactions and forwards, and get a gentle reminder when you need one.',
 };
 
 export const viewport: Viewport = {
