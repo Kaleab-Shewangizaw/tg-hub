@@ -3,6 +3,7 @@ import path from 'node:path';
 import { createElement } from 'react';
 import { renderToString } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
+import { resolveMedals } from '@emberly/core';
 import { asEmoji, emojiSrc, ReactionEmoji } from '@/components/ReactionEmoji';
 
 describe('reaction emoji', () => {
@@ -30,5 +31,16 @@ describe('reaction emoji', () => {
   it('asks for emoji presentation where Telegram sends a bare symbol', () => {
     expect(asEmoji('❤')).toBe('❤️');
     expect(asEmoji('🔥')).toBe('🔥');
+  });
+
+  it('has a picture for every default medal face that isn’t a number', () => {
+    for (const m of resolveMedals()) {
+      for (const f of m.faces) {
+        if (/^[0-9★+K]+$/.test(f.mark)) continue;
+        const src = emojiSrc(f.mark);
+        expect(src, `${m.id} ${f.mark}`).not.toBeNull();
+        expect(existsSync(path.join(process.cwd(), 'public', src!)), f.mark).toBe(true);
+      }
+    }
   });
 });

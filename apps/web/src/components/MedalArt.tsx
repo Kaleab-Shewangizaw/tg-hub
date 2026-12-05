@@ -1,11 +1,13 @@
 'use client';
 
 import { useId } from 'react';
+import { asEmoji, emojiSrc } from './ReactionEmoji';
 
 /**
  * A medal as a minted coin, like a GitHub achievement: round, with visible
  * thickness, a reeded edge and a sunken face carrying the medal's mark (an
- * emoji, a number or a star). The metal shows the tier and higher tiers get
+ * emoji, a number or a star). Emoji come from the bundled 3D set, like the
+ * reactions, where it has them. The metal shows the tier and higher tiers get
  * a ×2 / ×3 / ×4 pill, so the tier never relies on colour alone.
  */
 
@@ -113,9 +115,11 @@ export function MedalArt({
               {mark}
             </text>
           </g>
+        ) : emojiSrc(mark) ? (
+          <image href={emojiSrc(mark)!} x={cx - 19} y={cy - 19} width={38} height={38} className="coin-emoji" />
         ) : (
           <text x={cx} y={cy + 12} textAnchor="middle" style={{ fontSize: 34 }} className="coin-emoji">
-            {mark}
+            {asEmoji(mark)}
           </text>
         )}
 

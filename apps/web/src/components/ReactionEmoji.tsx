@@ -2,17 +2,19 @@
  * A reaction drawn the same way everywhere: Telegram's reaction emoji from
  * one bundled set (Microsoft's Fluent Emoji 3D, MIT, in public/emoji) rather
  * than whatever emoji font the device has, so ❤ matches 🔥 and 👍; plus ⭐
- * and ✨, which stand for paid and custom-emoji reactions. Anything else
- * falls back to text.
+ * and ✨, which stand for paid and custom-emoji reactions, and the emoji on
+ * medal coins. Anything else falls back to text.
  */
 
-/** Telegram's reaction emoji that have a picture, by code points without U+FE0F. */
+/** The emoji that have a picture (Telegram's reactions and the medal faces), by code points without U+FE0F. */
 const BUNDLED = new Set(
   (
     '1f192 1f31a 1f32d 1f34c 1f353 1f37e 1f383 1f384 1f385 1f389 1f3c6 1f433 1f440 1f44c 1f44d 1f44e 1f44f 1f468-200d-1f4bb ' +
     '1f47b 1f47e 1f485 1f48a 1f48b 1f494 1f498 1f4a9 1f4af 1f525 1f54a 1f595 1f5ff 1f601 1f607 1f608 1f60d 1f60e 1f610 1f618 ' +
     '1f621 1f622 1f628 1f62d 1f631 1f634 1f648 1f649 1f64a 1f64f 1f913 1f914 1f917 1f91d 1f921 1f923 1f928 1f929 1f92a 1f92c ' +
-    '1f92e 1f92f 1f937 1f937-200d-2640 1f937-200d-2642 1f970 1f971 1f974 1f984 1fae1 2603 26a1 270d 2764 2764-200d-1f525 2728 2b50'
+    '1f92e 1f92f 1f937 1f937-200d-2640 1f937-200d-2642 1f970 1f971 1f974 1f984 1fae1 2603 26a1 270d 2764 2764-200d-1f525 2728 2b50 ' +
+    // Medal faces that aren't reactions: 📣 🌍 🔁 😂 🌟.
+    '1f4e3 1f30d 1f501 1f602 1f31f'
   ).split(' '),
 );
 

@@ -106,7 +106,7 @@ const DEFAULTS: Default[] = [
   { id: 'word-of-mouth', kind: 'best-post', metric: 'forwards', name: 'Word of Mouth', mark: '📣', tiers: [10, 50, 100, 500] },
   { id: 'big-audience', kind: 'total', metric: 'views', name: 'Big Audience', mark: '🌍', tiers: [10_000, 100_000, 1_000_000, 10_000_000] },
   { id: 'passed-along', kind: 'total', metric: 'forwards', name: 'Passed Along', mark: '🔁', tiers: [100, 1_000, 5_000, 10_000] },
-  { id: 'starstruck', kind: 'stars', name: 'Starstruck', mark: '★', tiers: STARSTRUCK_TIERS },
+  { id: 'starstruck', kind: 'stars', name: 'Starstruck', mark: '🌟', tiers: STARSTRUCK_TIERS },
   ...REACTION_MEDALS,
 ];
 
