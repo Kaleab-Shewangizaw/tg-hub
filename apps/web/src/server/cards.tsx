@@ -571,71 +571,93 @@ export function ChannelsCard({ c, r }: { c: CardSubject; r: Recap }) {
  * activity, medals and channels. Made to share any time, like a screenshot of
  * the page but laid out for a phone screen.
  */
+/**
+ * A person's page as one picture: who they are, and their last twelve months
+ * of posting, the grid split in two rows so its squares are big enough to read.
+ */
 export function ProfileCard({ c }: { c: CardSubject; r: Recap }) {
-  const t = THEMES.paper;
+  const t = THEMES.violet;
   const d = c.dashboard;
-  const blue: Theme = { ...t, levels: ['rgba(47,107,255,0.1)', 'rgba(47,107,255,0.35)', 'rgba(47,107,255,0.55)', 'rgba(47,107,255,0.78)', '#2f6bff'] };
-  const weeks: RecapCell[][] = d.grid.weeks.map((col) => col.map((g) => ({ date: g.date, posts: g.count, level: g.level, state: g.state === 'future' ? 'future' : g.state === 'untracked' ? 'untracked' : 'tracked' })));
-  const medals = earnedMedals(c).slice(0, 6);
+  const levels = ['#efebff', '#cfc3ff', '#a693ff', '#8466ff', '#5a36ff'];
+  const pad = 80;
+  const panelPad = 40;
+  const inner = FEED.width - 2 * pad - 2 * panelPad;
+  const half = Math.ceil(d.grid.weeks.length / 2);
+  const gap = 6;
+  const cell = Math.floor((inner + gap) / half) - gap;
+  const step = cell + gap;
+  const rows = [d.grid.weeks.slice(0, half), d.grid.weeks.slice(half)];
+  const month = (iso: string) => MONTH_SHORT[Number(iso.slice(5, 7)) - 1]!;
   const stats = [
-    { value: compact(d.grid.totals.posts), label: 'posts this year' },
     { value: compact(c.profile.followers), label: plural(c.profile.followers, 'follower') },
     { value: compact(c.profile.stars), label: plural(c.profile.stars, 'star') },
-    { value: `${fmt(d.streaks.best)}`, label: `best ${d.streaks.unit} streak` },
+    { value: fmt(d.streaks.best), label: `${d.streaks.unit} streak` },
   ];
   return (
     <div style={{ width: FEED.width, height: FEED.height, display: 'flex', position: 'relative', background: t.bg, color: t.ink, fontFamily: 'Geist', overflow: 'hidden' }}>
-      <div style={{ position: 'absolute', left: 0, top: 0, width: FEED.width, height: 330, display: 'flex', background: '#2f6bff' }}>
-        <Squares t={THEMES.blue} width={FEED.width} />
-      </div>
-      <div style={{ display: 'flex', flexDirection: 'column', width: FEED.width, height: FEED.height, padding: '70px 80px 64px' }}>
-        <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
-          <Brand t={THEMES.blue} />
-        </div>
-        <div style={{ display: 'flex', alignItems: 'flex-end', gap: 36, marginTop: 40 }}>
-          <div style={{ display: 'flex', padding: 8, borderRadius: 999, background: t.bg }}>
-            <OgAvatar name={c.title} seed={c.id} src={c.photoUrl} size={210} />
-          </div>
-          <div style={{ display: 'flex', flexDirection: 'column', paddingBottom: 10 }}>
-            <div style={{ display: 'flex', fontSize: 70, fontWeight: 900, letterSpacing: -2, lineHeight: 1 }}>{clip(c.title, 18)}</div>
-            <div style={{ display: 'flex', fontSize: 34, fontWeight: 600, color: t.sub, marginTop: 8 }}>{c.byline}</div>
-          </div>
-        </div>
-        {c.profile.bio ? <div style={{ display: 'flex', fontSize: 32, lineHeight: 1.35, color: t.sub, marginTop: 28 }}>{clip(c.profile.bio.replace(/\s+/g, ' '), 120)}</div> : null}
-
-        {/* The rest spreads down the card, so a short profile still fills it. */}
-        <div style={{ display: 'flex', flexDirection: 'column', flex: 1, justifyContent: 'space-around', marginTop: 10 }}>
-        <div style={{ display: 'flex', gap: 16 }}>
-          {stats.map((x) => (
-            <div key={x.label} style={{ display: 'flex', flexDirection: 'column', flex: 1, padding: '20px 22px', borderRadius: 26, background: t.wash }}>
-              <div style={{ display: 'flex', fontSize: 50, fontWeight: 900, letterSpacing: -1.5 }}>{x.value}</div>
-              <div style={{ display: 'flex', fontSize: 22, fontWeight: 600, color: t.sub }}>{x.label}</div>
+      <Squares t={t} width={FEED.width} />
+      <div style={{ display: 'flex', flexDirection: 'column', width: FEED.width, height: FEED.height, padding: pad }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 24 }}>
+            <div style={{ display: 'flex', padding: 5, borderRadius: 999, background: 'rgba(255,255,255,0.9)' }}>
+              <OgAvatar name={c.title} seed={c.id} src={c.photoUrl} size={96} />
             </div>
-          ))}
+            <div style={{ display: 'flex', flexDirection: 'column' }}>
+              <div style={{ display: 'flex', fontSize: 44, fontWeight: 900, letterSpacing: -1 }}>{clip(c.title, 20)}</div>
+              <div style={{ display: 'flex', fontSize: 30, fontWeight: 600, color: t.sub }}>{c.byline}</div>
+            </div>
+          </div>
+          <Brand t={t} />
         </div>
 
-        <div style={{ display: 'flex' }}>
-          <Panel t={t} padding={28} grow>
-            <YearGrid t={blue} weeks={weeks} width={FEED.width - 2 * 80 - 2 * 28} />
-          </Panel>
-        </div>
+        <div style={{ display: 'flex', flexDirection: 'column', flex: 1, justifyContent: 'space-between', marginTop: 56 }}>
+          <div style={{ display: 'flex', flexDirection: 'column' }}>
+            <Big text={fmt(d.grid.totals.posts)} size={150} />
+            <Line t={t} text={`${plural(d.grid.totals.posts, 'post')} in the last 12 months`} size={40} mt={14} />
+          </div>
 
-        {medals.length ? (
-          <div style={{ display: 'flex', alignItems: 'center', gap: 18 }}>
-            {medals.map((m) => (
-              <Coin key={m.id} mark={m.mark} tier={m.tier} size={112} />
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 30, padding: panelPad, borderRadius: 44, background: '#ffffff', boxShadow: '0 24px 60px rgba(30,10,120,0.25)' }}>
+            {rows.map((weeks, ri) => (
+              <div key={ri} style={{ display: 'flex', flexDirection: 'column' }}>
+                <div style={{ display: 'flex', position: 'relative', height: 30, marginBottom: 10 }}>
+                  {weeks.map((col, i) => {
+                    const first = col[0];
+                    const starts = first && (Number(first.date.slice(8, 10)) <= 7 || i === 0) && i < weeks.length - 2;
+                    return starts ? (
+                      <div key={i} style={{ position: 'absolute', left: i * step, top: 0, display: 'flex', fontSize: 22, fontWeight: 700, color: '#8a85a8' }}>
+                        {month(first.date)}
+                      </div>
+                    ) : null;
+                  })}
+                </div>
+                <div style={{ display: 'flex', gap }}>
+                  {weeks.map((col, i) => (
+                    <div key={i} style={{ display: 'flex', flexDirection: 'column', gap }}>
+                      {col.map((g) => (
+                        <div key={g.date} style={{ width: cell, height: cell, borderRadius: cell / 3.6, background: g.state === 'future' ? 'transparent' : levels[g.level], opacity: g.state === 'untracked' ? 0.6 : 1 }} />
+                      ))}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ))}
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 8, fontSize: 20, fontWeight: 600, color: '#8a85a8' }}>
+              <span style={{ marginRight: 4 }}>Less</span>
+              {levels.map((l) => (
+                <div key={l} style={{ width: 20, height: 20, borderRadius: 6, background: l }} />
+              ))}
+              <span style={{ marginLeft: 4 }}>More</span>
+            </div>
+          </div>
+
+          <div style={{ display: 'flex', gap: 56 }}>
+            {stats.map((x) => (
+              <div key={x.label} style={{ display: 'flex', flexDirection: 'column' }}>
+                <div style={{ display: 'flex', fontSize: 56, fontWeight: 900, letterSpacing: -1.5, lineHeight: 1 }}>{x.value}</div>
+                <div style={{ display: 'flex', fontSize: 26, fontWeight: 600, color: t.sub, marginTop: 6 }}>{x.label}</div>
+              </div>
             ))}
           </div>
-        ) : null}
-
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 14 }}>
-          {c.channels.slice(0, 4).map((ch) => (
-            <div key={ch.id} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '10px 20px 10px 10px', borderRadius: 999, background: t.wash }}>
-              <OgAvatar name={ch.title} seed={ch.id} src={ch.photoUrl} size={48} />
-              <div style={{ display: 'flex', fontSize: 26, fontWeight: 900 }}>{clip(ch.title, 20)}</div>
-            </div>
-          ))}
-        </div>
         </div>
       </div>
     </div>
