@@ -25,6 +25,8 @@ export interface DayPost {
   id: string;
   /** The channel it was posted in. */
   channelId: string;
+  /** The platform's own id (Telegram message_id): for the post's page and its pictures. */
+  externalId: string;
   /** Local time, HH:MM. */
   time: string;
   kind: Post['kind'];
@@ -170,6 +172,7 @@ export function buildDashboard(input: {
     (dayPosts[date] ??= []).push({
       id: p.id,
       channelId: p.channelId,
+      externalId: p.externalId,
       time: `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`,
       kind: p.kind,
       ...(p.mediaCount ? { mediaCount: p.mediaCount } : {}),
