@@ -33,6 +33,10 @@ export interface Recap {
   activeDays: number;
   /** Most days in a row with at least one post. */
   longestRun: number;
+  /** The day with the most posts (the first such day on a tie). */
+  bestDay: { date: ISODate; posts: number } | null;
+  /** How many months had at least one post. */
+  activeMonths: number;
   reactions: number;
   views: number | null;
   topPost: RecapTopPost | null;
@@ -123,6 +127,8 @@ export function buildRecap(d: DashboardModel, year: number): Recap {
     posts: posts.length,
     activeDays: days.length,
     longestRun,
+    bestDay: days.reduce<{ date: ISODate; posts: number } | null>((best, [date, list]) => (list.length > (best?.posts ?? 0) ? { date, posts: list.length } : best), null),
+    activeMonths: months.size,
     reactions: posts.reduce((n, p) => n + (p.reactions ?? 0), 0),
     views: withViews.length ? withViews.reduce((n, p) => n + p.views!.value, 0) : null,
     topPost: top

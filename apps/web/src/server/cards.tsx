@@ -6,23 +6,25 @@ import { emojiSrc } from '@/components/ReactionEmoji';
 import type { DashboardModel } from '@emberly/core';
 import type { PublicProfile } from './profile';
 import { config } from './config';
-import { C, clip, compact, OgAvatar } from './og';
+import { clip, compact, OgAvatar } from './og';
 import { buildRecap, hourLabel, MONTHS, type Recap, type RecapCell } from './recap';
 
 /**
- * Downloadable recap cards: a person's year as a picture made to be posted,
- * with no screenshot needed. The year as a story (9:16, for Telegram and
- * Instagram stories), a square (1:1), and one card per topic (4:5): the
- * grid, months, posting times, reactions, medals, the top post. Drawn with next/og in the
- * site's dark look, Geist type and the 3D reaction emoji the site uses.
+ * Downloadable recap cards: a person's year as pictures made to be posted,
+ * with no screenshot needed. Each card is one idea in one bold colour, big
+ * type and Tally's squares: the year as a story (9:16), a square (1:1), and
+ * topic cards (4:5). Charts only appear when there's enough to chart; a
+ * small year gets big single facts instead. Drawn with next/og, Geist type
+ * and the 3D emoji the site uses.
  */
 
 const FEED = { width: 1080, height: 1350 } as const;
 
-/** Every card, in the order the recap page shows them. */
+/** Every card, in the order the recap shows them. */
 export const CARD_KINDS = {
   story: { width: 1080, height: 1920, label: 'The year' },
-  grid: { ...FEED, label: 'Year grid' },
+  grid: { ...FEED, label: 'Days posted' },
+  bestday: { ...FEED, label: 'Biggest day' },
   months: { ...FEED, label: 'Month by month' },
   rhythm: { ...FEED, label: 'When you post' },
   reactions: { ...FEED, label: 'Reactions' },
@@ -71,7 +73,6 @@ const fmt = (n: number) => n.toLocaleString('en-US');
 const plural = (n: number, one: string, many = `${one}s`) => (n === 1 ? one : many);
 const host = () => new URL(config.appUrl).host;
 
-/** The page the card points back to: tally.kalx.dev/c/handle. */
 /** Whose year a card shows: a person across their channels. The cards need only this much. */
 export interface CardSubject {
   id: string;
@@ -88,90 +89,109 @@ export function profileSubject(p: PublicProfile): CardSubject {
   return { id: p.handle, title: p.name, photoUrl: p.avatarUrl, byline: `@${p.handle}`, path: `/u/${p.handle}`, dashboard: p.dashboard };
 }
 
-/** tally.kalx.dev/u/handle */
-function subjectLink(c: CardSubject): string {
-  return `${host()}${c.path}`;
+/** One card's colours: a bold background and the ink that reads on it. */
+interface Theme {
+  bg: string;
+  ink: string;
+  /** Secondary text. */
+  sub: string;
+  /** Panels and tracks: the ink, faintly. */
+  wash: string;
+  /** Grid levels 0–4 on this background. */
+  levels: [string, string, string, string, string];
 }
 
-/** Near-black with a blue glow in two corners. */
-function Backdrop({ width, height }: { width: number; height: number }) {
-  const layer = { position: 'absolute', left: 0, top: 0, width, height, display: 'flex' } as const;
+const onDark = (ink: string, sub: string, bg: string): Theme => ({ bg, ink, sub, wash: 'rgba(255,255,255,0.14)', levels: ['rgba(255,255,255,0.16)', 'rgba(255,255,255,0.42)', 'rgba(255,255,255,0.62)', 'rgba(255,255,255,0.82)', '#ffffff'] });
+const onLight = (ink: string, sub: string, bg: string, rgb: string): Theme => ({
+  bg,
+  ink,
+  sub,
+  wash: `rgba(${rgb},0.08)`,
+  levels: [`rgba(${rgb},0.1)`, `rgba(${rgb},0.35)`, `rgba(${rgb},0.55)`, `rgba(${rgb},0.75)`, ink],
+});
+
+const THEMES = {
+  blue: onDark('#ffffff', 'rgba(255,255,255,0.78)', '#2f6bff'),
+  sun: onLight('#1a1400', 'rgba(26,20,0,0.66)', '#ffd43b', '26,20,0'),
+  mint: onLight('#062b1d', 'rgba(6,43,29,0.66)', '#3ee6a0', '6,43,29'),
+  lilac: onLight('#1c1040', 'rgba(28,16,64,0.66)', '#b9a6ff', '28,16,64'),
+  coral: onDark('#ffffff', 'rgba(255,255,255,0.85)', '#ff6b4a'),
+  pink: onDark('#ffffff', 'rgba(255,255,255,0.85)', '#ff4f8b'),
+  cream: onLight('#141414', 'rgba(20,20,20,0.62)', '#fff4d6', '20,20,20'),
+  paper: onLight('#111111', 'rgba(17,17,17,0.6)', '#f4f2ec', '17,17,17'),
+} satisfies Record<string, Theme>;
+
+/** Tally's squares, big and faint, tumbling out of a corner. */
+function Squares({ t, width }: { t: Theme; width: number }) {
+  const sq = (x: number, y: number, size: number, rot: number, alpha: number) => (
+    <div style={{ position: 'absolute', left: x, top: y, width: size, height: size, borderRadius: size * 0.22, background: t.ink, opacity: alpha, transform: `rotate(${rot}deg)` }} />
+  );
   return (
-    <div style={layer}>
-      <div style={{ ...layer, backgroundImage: 'radial-gradient(circle at 92% 2%, rgba(59,130,246,0.40) 0%, rgba(59,130,246,0.10) 22%, rgba(59,130,246,0) 42%)' }} />
-      <div style={{ ...layer, backgroundImage: 'radial-gradient(circle at 0% 100%, rgba(106,166,255,0.16) 0%, rgba(106,166,255,0) 38%)' }} />
+    <div style={{ position: 'absolute', left: 0, top: 0, width, height: width, display: 'flex' }}>
+      {sq(width - 250, -70, 300, 14, 0.07)}
+      {sq(width - 330, 210, 120, -8, 0.06)}
+      {sq(width - 120, 260, 70, 22, 0.08)}
     </div>
   );
 }
 
-function Brand({ size = 30 }: { size?: number }) {
+function Brand({ t, size = 30 }: { t: Theme; size?: number }) {
   const box = size * 1.3;
   return (
-    <div style={{ display: 'flex', alignItems: 'center', gap: size * 0.4, color: C.ink, fontSize: size, fontWeight: 600 }}>
-      <div style={{ width: box, height: box, borderRadius: box * 0.27, background: C.accent, display: 'flex', position: 'relative' }}>
-        <div style={{ position: 'absolute', left: box * 0.53, top: box * 0.53, width: box * 0.26, height: box * 0.26, borderRadius: box * 0.07, background: '#fff' }} />
+    <div style={{ display: 'flex', alignItems: 'center', gap: size * 0.4, color: t.ink, fontSize: size, fontWeight: 900, letterSpacing: -0.5 }}>
+      <div style={{ width: box, height: box, borderRadius: box * 0.27, background: t.ink, display: 'flex', position: 'relative' }}>
+        <div style={{ position: 'absolute', left: box * 0.53, top: box * 0.53, width: box * 0.26, height: box * 0.26, borderRadius: box * 0.07, background: t.bg }} />
       </div>
       Tally
     </div>
   );
 }
 
-function Header({ c, avatar }: { c: CardSubject; avatar: number }) {
+/** Background, squares, who it is on top, the link at the bottom, the card's content between. */
+function Shell({ c, t, width, height, pad = 80, children }: { c: CardSubject; t: Theme; width: number; height: number; pad?: number; children: React.ReactNode }) {
   return (
-    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: avatar * 0.28 }}>
-        <OgAvatar name={c.title} seed={c.id} src={c.photoUrl} size={avatar} />
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-          <div style={{ display: 'flex', fontSize: avatar * 0.46, fontWeight: 600, color: C.ink }}>{clip(c.title, 26)}</div>
-          <div style={{ display: 'flex', fontSize: avatar * 0.32, color: C.ink3 }}>{c.byline}</div>
+    <div style={{ width, height, display: 'flex', position: 'relative', background: t.bg, color: t.ink, fontFamily: 'Geist', overflow: 'hidden' }}>
+      <Squares t={t} width={width} />
+      <div style={{ display: 'flex', flexDirection: 'column', width, height, padding: pad }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 20 }}>
+            <OgAvatar name={c.title} seed={c.id} src={c.photoUrl} size={72} />
+            <div style={{ display: 'flex', flexDirection: 'column' }}>
+              <div style={{ display: 'flex', fontSize: 34, fontWeight: 600 }}>{clip(c.title, 24)}</div>
+              <div style={{ display: 'flex', fontSize: 26, color: t.sub }}>{c.byline}</div>
+            </div>
+          </div>
+          <Brand t={t} />
         </div>
+        <div style={{ display: 'flex', flexDirection: 'column', flex: 1 }}>{children}</div>
+        <div style={{ display: 'flex', fontSize: 26, fontWeight: 600, color: t.sub }}>{`${host()}${c.path}`}</div>
       </div>
-      <Brand size={avatar * 0.36} />
     </div>
   );
 }
 
-function Footer({ c, size = 28 }: { c: CardSubject; size?: number }) {
-  return (
-    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: size, color: C.ink3 }}>
-      <div style={{ display: 'flex' }}>{subjectLink(c)}</div>
-      <div style={{ display: 'flex' }}>Every post gets a square.</div>
-    </div>
-  );
+function Eyebrow({ t, text, size = 30 }: { t: Theme; text: string; size?: number }) {
+  return <div style={{ display: 'flex', fontSize: size, fontWeight: 900, letterSpacing: size * 0.16, color: t.sub }}>{text.toUpperCase()}</div>;
 }
 
-/** The year, white fading into the accent. */
-function BigYear({ year, size }: { year: number; size: number }) {
-  return (
-    <div style={{ display: 'flex', fontSize: size, fontWeight: 900, letterSpacing: -size * 0.04, lineHeight: 0.9, backgroundImage: 'linear-gradient(100deg, #ffffff 10%, #9cc3ff 55%, #3b82f6 100%)', backgroundClip: 'text', color: 'transparent' }}>
-      {String(year)}
-    </div>
-  );
+function Big({ text, size, mt = 0 }: { text: string; size: number; mt?: number }) {
+  return <div style={{ display: 'flex', fontSize: size, fontWeight: 900, letterSpacing: -size * 0.045, lineHeight: 0.92, marginTop: mt }}>{text}</div>;
 }
 
-function Eyebrow({ text, size = 28 }: { text: string; size?: number }) {
-  return <div style={{ display: 'flex', fontSize: size, fontWeight: 600, letterSpacing: size * 0.2, color: '#7eb0ff' }}>{text.toUpperCase()}</div>;
+function Line({ t, text, size = 44, mt = 16 }: { t: Theme; text: string; size?: number; mt?: number }) {
+  return <div style={{ display: 'flex', fontSize: size, fontWeight: 600, color: t.sub, marginTop: mt, lineHeight: 1.2 }}>{text}</div>;
 }
 
 /** The year's grid, its cells as large as fit in `width`. */
-function YearGrid({ weeks, width }: { weeks: RecapCell[][]; width: number }) {
-  const gap = 3;
+function YearGrid({ t, weeks, width }: { t: Theme; weeks: RecapCell[][]; width: number }) {
+  const gap = 4;
   const cell = Math.floor((width + gap) / weeks.length) - gap;
   return (
     <div style={{ display: 'flex', gap }}>
       {weeks.map((col, i) => (
         <div key={i} style={{ display: 'flex', flexDirection: 'column', gap }}>
           {col.map((d) => (
-            <div
-              key={d.date}
-              style={{
-                width: cell,
-                height: cell,
-                borderRadius: Math.max(2, cell / 4),
-                background: d.state === 'future' ? 'rgba(255,255,255,0.025)' : d.state === 'untracked' ? '#141416' : C.levels[d.level],
-                boxShadow: d.level === 4 && d.state === 'tracked' ? '0 0 10px rgba(106,166,255,0.55)' : 'none',
-              }}
-            />
+            <div key={d.date} style={{ width: cell, height: cell, borderRadius: Math.max(2, cell / 3.5), background: d.state === 'future' ? 'transparent' : t.levels[d.level], opacity: d.state === 'untracked' ? 0.6 : 1 }} />
           ))}
         </div>
       ))}
@@ -179,12 +199,8 @@ function YearGrid({ weeks, width }: { weeks: RecapCell[][]; width: number }) {
   );
 }
 
-function Panel({ children, padding = 36, grow = false }: { children: React.ReactNode; padding?: number; grow?: boolean }) {
-  return (
-    <div style={{ display: 'flex', flexDirection: 'column', padding, borderRadius: 32, background: 'rgba(17,17,19,0.82)', border: `2px solid ${C.line}`, ...(grow ? { flex: 1 } : {}) }}>
-      {children}
-    </div>
-  );
+function Panel({ t, children, padding = 36, grow = false }: { t: Theme; children: React.ReactNode; padding?: number; grow?: boolean }) {
+  return <div style={{ display: 'flex', flexDirection: 'column', padding, borderRadius: 36, background: t.wash, ...(grow ? { flex: 1 } : {}) }}>{children}</div>;
 }
 
 interface Tile {
@@ -197,359 +213,224 @@ interface Tile {
 function tilesFor(r: Recap): Tile[] {
   const out: Tile[] = [];
   out.push({ emoji: '🔥', value: fmt(r.longestRun), label: `${plural(r.longestRun, 'day')} in a row` });
-  out.push({ emoji: '❤', value: compact(r.reactions), label: plural(r.reactions, 'reaction') });
+  if (r.reactions > 0) out.push({ emoji: '❤', value: compact(r.reactions), label: plural(r.reactions, 'reaction') });
   if (r.views != null) out.push({ emoji: '👀', value: compact(r.views), label: plural(r.views, 'view') });
   if (r.medals.length) out.push({ emoji: '🏆', value: fmt(r.medals.length), label: `${plural(r.medals.length, 'medal')} earned` });
   out.push({ emoji: '⚡', value: fmt(r.activeDays), label: `${plural(r.activeDays, 'day')} posted` });
-  const fav = r.topReactions.find((x) => emojiSrc(x.label));
-  if (fav) out.push({ emoji: fav.label, value: compact(fav.count), label: 'favourite reaction' });
+  if (r.bestDay && r.bestDay.posts > 1) out.push({ emoji: '🎉', value: fmt(r.bestDay.posts), label: 'posts in one day' });
   return out;
 }
 
-function TileView({ t, size }: { t: Tile; size: number }) {
+function TileView({ t, tile, size }: { t: Theme; tile: Tile; size: number }) {
   return (
-    <Panel padding={size * 0.5} grow>
-      <Emoji label={t.emoji} size={size} />
-      <div style={{ display: 'flex', fontSize: size * 1.05, fontWeight: 900, color: C.ink, marginTop: size * 0.3, letterSpacing: -1.5 }}>{t.value}</div>
-      <div style={{ display: 'flex', fontSize: size * 0.46, color: C.ink2, marginTop: 4 }}>{t.label}</div>
+    <Panel t={t} padding={size * 0.5} grow>
+      <Emoji label={tile.emoji} size={size} />
+      <div style={{ display: 'flex', fontSize: size * 1.15, fontWeight: 900, marginTop: size * 0.3, letterSpacing: -2 }}>{tile.value}</div>
+      <div style={{ display: 'flex', fontSize: size * 0.46, fontWeight: 600, color: t.sub, marginTop: 4 }}>{tile.label}</div>
     </Panel>
   );
 }
 
-/** "Mostly on Tuesdays, around 9 PM · October was the busiest month" */
-function rhythm(r: Recap): string[] {
-  const out: string[] = [];
-  if (r.busiestWeekday && r.peakHour) out.push(`Mostly ${r.busiestWeekday.label}, around ${hourLabel(r.peakHour.hour)}`);
-  if (r.busiestMonth) out.push(`${r.busiestMonth.label} was the busiest month · ${fmt(r.busiestMonth.posts)} ${plural(r.busiestMonth.posts, 'post')}`);
-  return out;
-}
-
-const yearTag = (r: Recap) => (r.partial ? 'My year so far' : 'My year on Telegram');
+const yearTag = (r: Recap) => (r.partial ? `My ${r.year} so far` : `My ${r.year} on Telegram`);
+const shortDate = (iso: string) => new Date(`${iso}T00:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
+const longDate = (iso: string) => new Date(`${iso}T00:00:00Z`).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
 
 export function StoryCard({ c, r }: { c: CardSubject; r: Recap }) {
+  const t = THEMES.blue;
   const { width, height } = CARD_KINDS.story;
   const tiles = tilesFor(r).slice(0, 4);
   return (
-    <div style={{ width, height, display: 'flex', position: 'relative', background: C.bg, color: C.ink, fontFamily: 'Geist' }}>
-      <Backdrop width={width} height={height} />
-      <div style={{ display: 'flex', flexDirection: 'column', width, height, padding: '84px 72px 72px' }}>
-        <Header c={c} avatar={92} />
-
-        <div style={{ display: 'flex', flexDirection: 'column', marginTop: 120 }}>
-          <Eyebrow text={yearTag(r)} />
-          <BigYear year={r.year} size={300} />
-        </div>
-
-        <div style={{ display: 'flex', alignItems: 'baseline', gap: 24, marginTop: 36 }}>
-          <div style={{ display: 'flex', fontSize: 150, fontWeight: 900, letterSpacing: -5, lineHeight: 1 }}>{fmt(r.posts)}</div>
-          <div style={{ display: 'flex', fontSize: 44, color: C.ink2 }}>{`${plural(r.posts, 'post')} on ${fmt(r.activeDays)} ${plural(r.activeDays, 'day')}`}</div>
-        </div>
-
-        <div style={{ display: 'flex', marginTop: 48 }}>
-          <Panel padding={34} grow>
-            <YearGrid weeks={r.weeks} width={width - 2 * 72 - 2 * 34 - 4} />
-          </Panel>
-        </div>
-
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 24, marginTop: 24 }}>
-          <div style={{ display: 'flex', gap: 24 }}>
-            {tiles.slice(0, 2).map((t) => (
-              <TileView key={t.label} t={t} size={64} />
-            ))}
-          </div>
-          <div style={{ display: 'flex', gap: 24 }}>
-            {tiles.slice(2, 4).map((t) => (
-              <TileView key={t.label} t={t} size={64} />
-            ))}
-          </div>
-        </div>
-
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginTop: 40, fontSize: 34, color: C.ink2 }}>
-          {rhythm(r).map((line) => (
-            <div key={line} style={{ display: 'flex' }}>
-              {line}
-            </div>
-          ))}
-        </div>
-
-        <div style={{ display: 'flex', marginTop: 'auto' }}>
-          <div style={{ display: 'flex', flexDirection: 'column', width: '100%' }}>
-            <Footer c={c} />
-          </div>
-        </div>
+    <Shell c={c} t={t} width={width} height={height}>
+      <div style={{ display: 'flex', flexDirection: 'column', marginTop: 130 }}>
+        <Eyebrow t={t} text={r.partial ? 'My year so far' : 'My year on Telegram'} />
+        <Big text={String(r.year)} size={330} mt={10} />
       </div>
-    </div>
+      <div style={{ display: 'flex', alignItems: 'baseline', gap: 26, marginTop: 50 }}>
+        <Big text={fmt(r.posts)} size={170} />
+        <div style={{ display: 'flex', fontSize: 52, fontWeight: 600, color: t.sub }}>{`${plural(r.posts, 'post')} on ${fmt(r.activeDays)} ${plural(r.activeDays, 'day')}`}</div>
+      </div>
+      <div style={{ display: 'flex', marginTop: 50 }}>
+        <Panel t={t} padding={34} grow>
+          <YearGrid t={t} weeks={r.weeks} width={width - 2 * 80 - 2 * 34} />
+        </Panel>
+      </div>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 24, marginTop: 24 }}>
+        {[tiles.slice(0, 2), tiles.slice(2, 4)].map((row, i) => (
+          <div key={i} style={{ display: 'flex', gap: 24 }}>
+            {row.map((tile) => (
+              <TileView key={tile.label} t={t} tile={tile} size={70} />
+            ))}
+          </div>
+        ))}
+      </div>
+    </Shell>
   );
 }
 
 export function SquareCard({ c, r }: { c: CardSubject; r: Recap }) {
+  const t = THEMES.blue;
   const { width, height } = CARD_KINDS.square;
   const tiles = tilesFor(r).slice(0, 3);
   return (
-    <div style={{ width, height, display: 'flex', position: 'relative', background: C.bg, color: C.ink, fontFamily: 'Geist' }}>
-      <Backdrop width={width} height={height} />
-      <div style={{ display: 'flex', flexDirection: 'column', width, height, padding: '64px 64px 56px' }}>
-        <Header c={c} avatar={72} />
-
-        <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', marginTop: 56 }}>
-          <div style={{ display: 'flex', flexDirection: 'column' }}>
-            <Eyebrow text={yearTag(r)} size={24} />
-            <BigYear year={r.year} size={190} />
-          </div>
-          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', paddingBottom: 8 }}>
-            <div style={{ display: 'flex', fontSize: 104, fontWeight: 900, letterSpacing: -3, lineHeight: 1 }}>{fmt(r.posts)}</div>
-            <div style={{ display: 'flex', fontSize: 32, color: C.ink2 }}>{`${plural(r.posts, 'post')} · ${fmt(r.activeDays)} ${plural(r.activeDays, 'day')}`}</div>
-          </div>
+    <Shell c={c} t={t} width={width} height={height} pad={64}>
+      <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', marginTop: 50 }}>
+        <div style={{ display: 'flex', flexDirection: 'column' }}>
+          <Eyebrow t={t} text={yearTag(r)} size={24} />
+          <Big text={String(r.year)} size={200} mt={6} />
         </div>
-
-        <div style={{ display: 'flex', marginTop: 40 }}>
-          <Panel padding={28} grow>
-            <YearGrid weeks={r.weeks} width={width - 2 * 64 - 2 * 28 - 4} />
-          </Panel>
+        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', paddingBottom: 6 }}>
+          <Big text={fmt(r.posts)} size={110} />
+          <div style={{ display: 'flex', fontSize: 32, fontWeight: 600, color: t.sub }}>{plural(r.posts, 'post')}</div>
         </div>
+      </div>
+      <div style={{ display: 'flex', marginTop: 34 }}>
+        <Panel t={t} padding={26} grow>
+          <YearGrid t={t} weeks={r.weeks} width={width - 2 * 64 - 2 * 26} />
+        </Panel>
+      </div>
+      <div style={{ display: 'flex', gap: 18, marginTop: 18, marginBottom: 24 }}>
+        {tiles.map((tile) => (
+          <TileView key={tile.label} t={t} tile={tile} size={48} />
+        ))}
+      </div>
+    </Shell>
+  );
+}
 
-        <div style={{ display: 'flex', gap: 20, marginTop: 20 }}>
-          {tiles.map((t) => (
-            <TileView key={t.label} t={t} size={50} />
+/** A 4:5 card about one idea: eyebrow and headline up top, the idea below. */
+function Topic({ c, t, eyebrow, title, titleSize = 120, sub, children }: { c: CardSubject; t: Theme; eyebrow: string; title: string; titleSize?: number; sub?: string; children?: React.ReactNode }) {
+  return (
+    <Shell c={c} t={t} width={FEED.width} height={FEED.height}>
+      <div style={{ display: 'flex', flexDirection: 'column', marginTop: 90 }}>
+        <Eyebrow t={t} text={eyebrow} />
+        <Big text={title} size={titleSize} mt={18} />
+        {sub ? <Line t={t} text={sub} /> : null}
+      </div>
+      <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'center', flex: 1, paddingTop: 40, paddingBottom: 30 }}>{children}</div>
+    </Shell>
+  );
+}
+
+function Stat({ t, value, label }: { t: Theme; value: string; label: string }) {
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', flex: 1 }}>
+      <Big text={value} size={84} />
+      <div style={{ display: 'flex', fontSize: 30, fontWeight: 600, color: t.sub, marginTop: 6 }}>{label}</div>
+    </div>
+  );
+}
+
+export function GridCard({ c, r }: { c: CardSubject; r: Recap }) {
+  const t = THEMES.sun;
+  const half = Math.ceil(r.weeks.length / 2);
+  return (
+    <Topic c={c} t={t} eyebrow={`${r.year} in squares`} title={fmt(r.activeDays)} titleSize={200} sub={`${plural(r.activeDays, 'day')} with a post`}>
+      <Panel t={t} padding={34}>
+        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 16 }}>
+          {[r.weeks.slice(0, half), r.weeks.slice(half)].map((weeks, i) => (
+            <YearGrid key={i} t={t} weeks={weeks} width={Math.min(FEED.width - 2 * 80 - 2 * 34, weeks.length * 24)} />
           ))}
         </div>
-
-        <div style={{ display: 'flex', flexDirection: 'column', width: '100%', marginTop: 'auto' }}>
-          <Footer c={c} size={24} />
-        </div>
+      </Panel>
+      <div style={{ display: 'flex', gap: 24, marginTop: 34 }}>
+        <Stat t={t} value={fmt(r.posts)} label={plural(r.posts, 'post')} />
+        <Stat t={t} value={fmt(r.longestRun)} label={`${plural(r.longestRun, 'day')} in a row`} />
       </div>
-    </div>
+    </Topic>
   );
 }
 
-const KIND_LABEL: Record<string, string> = {
-  photo: 'A photo',
-  video: 'A video',
-  audio: 'A track',
-  voice: 'A voice message',
-  document: 'A file',
-  sticker: 'A sticker',
-  poll: 'A poll',
-};
-
-const longDate = (iso: string) => new Date(`${iso}T00:00:00Z`).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
-
-export function TopPostCard({ c, r }: { c: CardSubject; r: Recap }) {
-  const { width, height } = CARD_KINDS.top;
-  const p = r.topPost;
-  const text = p?.preview ? clip(p.preview.replace(/\s+/g, ' ').trim(), 190) : p ? (KIND_LABEL[p.kind] ?? 'A post') : 'No reactions yet';
-  const textSize = text.length > 130 ? 48 : text.length > 70 ? 58 : 76;
-  const breakdown = (p?.breakdown ?? []).filter((x) => x.count > 0).slice(0, 4);
-  const share = p && r.reactions > 0 ? Math.round((p.reactions / r.reactions) * 100) : null;
+export function BestDayCard({ c, r }: { c: CardSubject; r: Recap }) {
+  const t = THEMES.coral;
+  const b = r.bestDay!;
+  // A big share says the most; for a busy year, how far above a usual day it was.
+  const share = Math.round((b.posts / Math.max(1, r.posts)) * 100);
+  const usual = r.posts / Math.max(1, r.activeDays);
+  const big = share >= 15 ? { value: `${share}%`, label: `of everything you posted in ${r.year}` } : { value: `${(b.posts / usual).toFixed(1).replace(/\.0$/, '')}×`, label: 'what you post on a usual day' };
   return (
-    <div style={{ width, height, display: 'flex', position: 'relative', background: C.bg, color: C.ink, fontFamily: 'Geist' }}>
-      <Backdrop width={width} height={height} />
-      <div style={{ display: 'flex', flexDirection: 'column', width, height, padding: '72px 72px 60px' }}>
-        <Header c={c} avatar={80} />
-
-        <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'center', flex: 1, paddingBottom: 24 }}>
-          <Eyebrow text={`Top post of ${r.year}`} />
-          <div style={{ display: 'flex', fontSize: 34, color: C.ink3, marginTop: 10 }}>{p ? `Posted ${longDate(p.date)}` : `${r.year} hasn't had a reaction yet`}</div>
-
-          <div style={{ display: 'flex', marginTop: 36 }}>
-            <Panel padding={56} grow>
-              <div style={{ display: 'flex', fontSize: 120, fontWeight: 900, lineHeight: 0.6, color: C.accent, height: 60 }}>“</div>
-              <div style={{ display: 'flex', fontSize: textSize, fontWeight: 600, lineHeight: 1.2, letterSpacing: -0.5, color: C.ink }}>{text}</div>
-            </Panel>
-          </div>
-
-          {p ? (
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: 52 }}>
-              <div style={{ display: 'flex', flexDirection: 'column' }}>
-                <div style={{ display: 'flex', fontSize: 132, fontWeight: 900, letterSpacing: -4, lineHeight: 1 }}>{compact(p.reactions)}</div>
-                <div style={{ display: 'flex', fontSize: 36, color: C.ink2 }}>{p.views != null ? `reactions · ${compact(p.views)} views` : plural(p.reactions, 'reaction')}</div>
-              </div>
-              <div style={{ display: 'flex', gap: 22 }}>
-                {breakdown.map((x) => (
-                  <div key={x.label} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8 }}>
-                    <Emoji label={x.label} size={88} />
-                    <div style={{ display: 'flex', fontSize: 30, fontWeight: 600, color: C.ink2 }}>{compact(x.count)}</div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          ) : null}
-
-          {share != null && r.posts > 1 ? (
-            <div style={{ display: 'flex', alignItems: 'center', gap: 16, marginTop: 40, fontSize: 32, color: C.ink2 }}>
-              <Emoji label="🔥" size={44} />
-              <div style={{ display: 'flex' }}>{`${share}% of all ${fmt(r.reactions)} reactions this year, across ${fmt(r.posts)} posts`}</div>
-            </div>
-          ) : null}
-        </div>
-
-        <div style={{ display: 'flex', flexDirection: 'column', width: '100%' }}>
-          <Footer c={c} size={26} />
+    <Topic c={c} t={t} eyebrow="Your biggest day" title={shortDate(b.date)} titleSize={250} sub={`${fmt(b.posts)} posts in a single day`}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 40 }}>
+        <Emoji label="🔥" size={230} />
+        <div style={{ display: 'flex', flexDirection: 'column' }}>
+          <Big text={big.value} size={140} />
+          <div style={{ display: 'flex', fontSize: 36, fontWeight: 600, color: t.sub, marginTop: 8, maxWidth: 520 }}>{big.label}</div>
         </div>
       </div>
-    </div>
-  );
-}
-
-/** Earned medals, best tier first. */
-const earnedMedals = (c: CardSubject) => c.dashboard.medals.filter((m) => m.earned).sort((a, b) => b.tier - a.tier);
-
-/** Cards worth offering for this year: no reactions card without reactions, and so on. */
-export function availableCards(c: CardSubject, r: Recap): CardKind[] {
-  if (r.posts === 0) return [];
-  return (Object.keys(CARD_KINDS) as CardKind[]).filter((k) => {
-    if (k === 'reactions') return r.topReactions.length > 0;
-    if (k === 'top') return r.topPost != null;
-    if (k === 'medals') return earnedMedals(c).length > 0;
-    return true;
-  });
-}
-
-/** A 4:5 card about one topic: header, eyebrow and headline, the topic, footer. */
-function TopicCard({ c, eyebrow, title, sub, children }: { c: CardSubject; eyebrow: string; title: string; sub?: string; children: React.ReactNode }) {
-  const { width, height } = FEED;
-  return (
-    <div style={{ width, height, display: 'flex', position: 'relative', background: C.bg, color: C.ink, fontFamily: 'Geist' }}>
-      <Backdrop width={width} height={height} />
-      <div style={{ display: 'flex', flexDirection: 'column', width, height, padding: '72px 72px 60px' }}>
-        <Header c={c} avatar={80} />
-        <div style={{ display: 'flex', flexDirection: 'column', marginTop: 72 }}>
-          <Eyebrow text={eyebrow} />
-          <div style={{ display: 'flex', fontSize: title.length > 18 ? 78 : 96, fontWeight: 900, letterSpacing: -3, lineHeight: 1.02, marginTop: 14 }}>{title}</div>
-          {sub ? <div style={{ display: 'flex', fontSize: 36, color: C.ink2, marginTop: 14 }}>{sub}</div> : null}
-        </div>
-        <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'center', flex: 1 }}>{children}</div>
-        <div style={{ display: 'flex', flexDirection: 'column', width: '100%' }}>
-          <Footer c={c} size={26} />
-        </div>
-      </div>
-    </div>
+    </Topic>
   );
 }
 
 const MONTH_SHORT = MONTHS.map((m) => m.slice(0, 3));
+const WEEKDAY_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
-/** Vertical bars; the tallest glows. */
-function Bars({ values, labels, height, gap, showValues = true }: { values: number[]; labels: string[]; height: number; gap: number; showValues?: boolean }) {
+/** Bars in the card's ink; the tallest solid, the rest faint. */
+function Bars({ t, values, labels, height, gap, showValues = true }: { t: Theme; values: number[]; labels: string[]; height: number; gap: number; showValues?: boolean }) {
   const max = Math.max(1, ...values);
   const top = values.indexOf(Math.max(...values));
   return (
     <div style={{ display: 'flex', alignItems: 'flex-end', gap, width: '100%' }}>
       {values.map((v, i) => (
         <div key={i} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', flex: 1, gap: 10 }}>
-          {showValues ? <div style={{ display: 'flex', fontSize: 26, fontWeight: 600, color: i === top ? C.ink : C.ink3 }}>{v ? compact(v) : ''}</div> : null}
-          <div
-            style={{
-              width: '100%',
-              height: Math.max(6, Math.round((v / max) * height)),
-              borderRadius: 10,
-              ...(v ? { backgroundImage: i === top ? 'linear-gradient(180deg, #9cc3ff, #3b82f6)' : 'linear-gradient(180deg, #2f6fe0, #1d4386)' } : { background: '#19191c' }),
-              boxShadow: i === top ? '0 0 28px rgba(106,166,255,0.55)' : 'none',
-            }}
-          />
-          {labels[i] ? <div style={{ display: 'flex', fontSize: 24, color: i === top ? C.ink : C.ink3 }}>{labels[i]}</div> : <div style={{ display: 'flex', height: 29 }} />}
+          {showValues ? <div style={{ display: 'flex', fontSize: 28, fontWeight: 900, color: i === top ? t.ink : t.sub }}>{v ? compact(v) : ''}</div> : null}
+          <div style={{ width: '100%', height: Math.max(8, Math.round((v / max) * height)), borderRadius: 12, background: i === top ? t.ink : t.levels[v ? 2 : 0] }} />
+          {labels[i] ? <div style={{ display: 'flex', fontSize: 24, fontWeight: 600, color: i === top ? t.ink : t.sub }}>{labels[i]}</div> : <div style={{ display: 'flex', height: 29 }} />}
         </div>
       ))}
     </div>
   );
 }
 
-function Stat({ value, label }: { value: string; label: string }) {
-  return (
-    <div style={{ display: 'flex', flexDirection: 'column', flex: 1 }}>
-      <div style={{ display: 'flex', fontSize: 64, fontWeight: 900, letterSpacing: -2 }}>{value}</div>
-      <div style={{ display: 'flex', fontSize: 28, color: C.ink2 }}>{label}</div>
-    </div>
-  );
-}
-
-export function GridCard({ c, r }: { c: CardSubject; r: Recap }) {
-  const half = Math.ceil(r.weeks.length / 2);
-  const halves = [r.weeks.slice(0, half), r.weeks.slice(half)];
-  const busiest = Math.max(...r.weeks.flat().map((d) => d.posts));
-  return (
-    <TopicCard c={c} eyebrow={`${r.year} in squares`} title={`${fmt(r.activeDays)} ${plural(r.activeDays, 'day')} posted`}>
-      <Panel padding={36}>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 26 }}>
-          {halves.map((weeks, i) => (
-            <div key={i} style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-              <div style={{ display: 'flex', fontSize: 24, color: C.ink3 }}>{i === 0 ? 'January – June' : 'July – December'}</div>
-              <YearGrid weeks={weeks} width={1080 - 2 * 72 - 2 * 36 - 4} />
-            </div>
-          ))}
-        </div>
-      </Panel>
-      <div style={{ display: 'flex', gap: 24, marginTop: 40 }}>
-        <Stat value={fmt(r.posts)} label={plural(r.posts, 'post')} />
-        <Stat value={fmt(r.longestRun)} label="best run of days" />
-        <Stat value={fmt(busiest)} label="most in one day" />
-      </div>
-    </TopicCard>
-  );
-}
-
 export function MonthsCard({ c, r }: { c: CardSubject; r: Recap }) {
-  const m = r.busiestMonth;
+  const t = THEMES.mint;
+  const m = r.busiestMonth!;
   return (
-    <TopicCard c={c} eyebrow={`${r.year} month by month`} title={m ? `${m.label} was the one` : 'Month by month'} sub={m ? `${fmt(m.posts)} ${plural(m.posts, 'post')} in ${m.label}, ${fmt(r.posts)} in the year` : undefined}>
-      <Panel padding={40}>
-        <Bars values={r.monthly} labels={MONTH_SHORT} height={480} gap={14} />
-      </Panel>
-    </TopicCard>
+    <Topic c={c} t={t} eyebrow={`${r.year} month by month`} title={m.label} titleSize={190} sub={`was your month: ${fmt(m.posts)} ${plural(m.posts, 'post')}`}>
+      <Bars t={t} values={r.monthly} labels={MONTH_SHORT} height={430} gap={14} />
+    </Topic>
   );
 }
-
-const WEEKDAY_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
 export function RhythmCard({ c, r }: { c: CardSubject; r: Recap }) {
-  const day = r.busiestWeekday;
+  const t = THEMES.lilac;
+  const day = r.busiestWeekday!;
   const hour = r.peakHour;
   return (
-    <TopicCard c={c} eyebrow="When you post" title={day ? `Mostly ${day.label}` : 'When you post'} sub={hour ? `Usually around ${hourLabel(hour.hour)}` : undefined}>
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 24 }}>
-        <Panel padding={36}>
-          <Bars values={r.weekdays} labels={WEEKDAY_SHORT} height={200} gap={18} />
-        </Panel>
-        <Panel padding={36}>
-          <Bars values={r.hours} labels={r.hours.map((_, h) => (h % 6 === 0 ? hourLabel(h).replace(' ', '') : ''))} height={170} gap={6} showValues={false} />
-        </Panel>
+    <Topic c={c} t={t} eyebrow="When you post" title={day.label} titleSize={day.label.length > 9 ? 150 : 180} sub={hour ? `usually around ${hourLabel(hour.hour)}` : undefined}>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 50 }}>
+        <Bars t={t} values={r.weekdays} labels={WEEKDAY_SHORT} height={220} gap={20} />
+        <Bars t={t} values={r.hours} labels={r.hours.map((_, h) => (h % 6 === 0 ? hourLabel(h).replace(' ', '') : ''))} height={150} gap={6} showValues={false} />
       </div>
-    </TopicCard>
+    </Topic>
   );
 }
 
 export function ReactionsCard({ c, r }: { c: CardSubject; r: Recap }) {
+  const t = THEMES.pink;
   const [first, ...rest] = r.topReactions;
-  const others = rest.slice(0, 5);
   return (
-    <TopicCard c={c} eyebrow={`Reactions in ${r.year}`} title={`${compact(r.reactions)} ${plural(r.reactions, 'reaction')}`} sub="What people said, without saying a word">
+    <Topic c={c} t={t} eyebrow={`Reactions in ${r.year}`} title={compact(r.reactions)} titleSize={230} sub={`${plural(r.reactions, 'reaction')}. The favourite:`}>
       {first ? (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 36 }}>
-          <Panel padding={44}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 44 }}>
-              <Emoji label={first.label} size={200} />
-              <div style={{ display: 'flex', flexDirection: 'column' }}>
-                <div style={{ display: 'flex', fontSize: 30, color: '#7eb0ff', fontWeight: 600, letterSpacing: 4 }}>FAVOURITE</div>
-                <div style={{ display: 'flex', fontSize: 120, fontWeight: 900, letterSpacing: -4, lineHeight: 1 }}>{compact(first.count)}</div>
-                <div style={{ display: 'flex', fontSize: 30, color: C.ink2 }}>{`${Math.round((first.count / Math.max(1, r.reactions)) * 100)}% of all reactions`}</div>
-              </div>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 40 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 40 }}>
+            <Emoji label={first.label} size={240} />
+            <div style={{ display: 'flex', flexDirection: 'column' }}>
+              <Big text={compact(first.count)} size={150} />
+              <div style={{ display: 'flex', fontSize: 34, fontWeight: 600, color: t.sub, marginTop: 6 }}>{`${Math.round((first.count / Math.max(1, r.reactions)) * 100)}% of them`}</div>
             </div>
-          </Panel>
-          {others.length ? (
-            <div style={{ display: 'flex', gap: 20 }}>
-              {others.map((x) => (
-                <Panel key={x.label} padding={24} grow>
-                  <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 10 }}>
-                    <Emoji label={x.label} size={80} />
-                    <div style={{ display: 'flex', fontSize: 34, fontWeight: 900 }}>{compact(x.count)}</div>
-                  </div>
-                </Panel>
+          </div>
+          {rest.length ? (
+            <div style={{ display: 'flex', gap: 18 }}>
+              {rest.slice(0, 5).map((x) => (
+                <div key={x.label} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '12px 22px 12px 14px', borderRadius: 999, background: t.wash }}>
+                  <Emoji label={x.label} size={56} />
+                  <div style={{ display: 'flex', fontSize: 32, fontWeight: 900 }}>{compact(x.count)}</div>
+                </div>
               ))}
             </div>
           ) : null}
         </div>
       ) : null}
-    </TopicCard>
+    </Topic>
   );
 }
 
@@ -567,44 +448,101 @@ function Coin({ mark, tier, size }: { mark: string; tier: number; size: number }
   const text = /^[0-9★+K]+$/.test(mark);
   return (
     <div style={{ display: 'flex', position: 'relative', width: size, height: size }}>
-      <div style={{ display: 'flex', position: 'absolute', left: 0, top: size * 0.04, width: size, height: size, borderRadius: size, background: m.lo }} />
+      <div style={{ display: 'flex', position: 'absolute', left: 0, top: size * 0.05, width: size, height: size, borderRadius: size, background: m.lo }} />
       <div style={{ display: 'flex', position: 'absolute', left: 0, top: 0, width: size, height: size, borderRadius: size, alignItems: 'center', justifyContent: 'center', backgroundImage: `linear-gradient(150deg, ${m.hi}, ${m.base} 45%, ${m.lo})` }}>
         <div style={{ display: 'flex', width: face, height: face, borderRadius: face, alignItems: 'center', justifyContent: 'center', backgroundImage: `radial-gradient(circle at 38% 30%, ${m.hi}, ${m.base} 55%, ${m.lo})`, border: `3px solid ${m.lo}` }}>
           {text ? <div style={{ display: 'flex', fontSize: face * (mark.length > 2 ? 0.34 : 0.44), fontWeight: 900, color: m.lo, letterSpacing: -1 }}>{mark}</div> : <Emoji label={mark} size={face * 0.58} />}
         </div>
       </div>
       {tier > 1 ? (
-        <div style={{ display: 'flex', position: 'absolute', right: -size * 0.04, bottom: -size * 0.02, padding: `${size * 0.03}px ${size * 0.08}px`, borderRadius: size, background: m.pill, color: m.ink, fontSize: size * 0.15, fontWeight: 900, border: `3px solid ${C.bg}` }}>{`×${tier}`}</div>
+        <div style={{ display: 'flex', position: 'absolute', right: -size * 0.04, bottom: -size * 0.02, padding: `${size * 0.03}px ${size * 0.08}px`, borderRadius: size, background: m.pill, color: m.ink, fontSize: size * 0.15, fontWeight: 900 }}>{`×${tier}`}</div>
       ) : null}
     </div>
   );
 }
 
 export function MedalsCard({ c, r }: { c: CardSubject; r: Recap }) {
+  const t = THEMES.cream;
   const medals = earnedMedals(c);
   const shown = medals.slice(0, 9);
-  const fresh = new Set(r.medals.map((m) => m.name));
-  const size = shown.length > 6 ? 118 : shown.length > 3 ? 150 : 190;
-  // "New" only means something when some medals are older.
-  const tagNew = fresh.size > 0 && fresh.size < medals.length;
+  const size = shown.length > 6 ? 130 : shown.length > 3 ? 160 : 210;
+  const fresh = new Set(r.medals.map((m) => m.name)).size;
   return (
-    <TopicCard c={c} eyebrow="Medals" title={`${fmt(medals.length)} ${plural(medals.length, 'medal')} earned`} sub={fresh.size === medals.length ? `Every one of them earned in ${r.year}` : fresh.size ? `${fmt(fresh.size)} of them new in ${r.year}` : 'Every one explains why it was earned'}>
-      <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: '30px 30px', marginTop: 24 }}>
+    <Topic c={c} t={t} eyebrow="Medals" title={fmt(medals.length)} titleSize={190} sub={fresh === medals.length ? `${plural(medals.length, 'medal')}, every one earned in ${r.year}` : `${plural(medals.length, 'medal')} earned${fresh ? `, ${fresh} new in ${r.year}` : ''}`}>
+      <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: '28px 24px' }}>
         {shown.map((m) => (
           <div key={m.id} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 12, width: 280 }}>
             <Coin mark={m.mark} tier={m.tier} size={size} />
-            <div style={{ display: 'flex', fontSize: 30, fontWeight: 600, textAlign: 'center' }}>{m.name}</div>
-            {tagNew && fresh.has(m.name) ? <div style={{ display: 'flex', fontSize: 22, fontWeight: 600, color: '#7eb0ff', letterSpacing: 3 }}>{`NEW IN ${r.year}`}</div> : null}
+            <div style={{ display: 'flex', fontSize: 30, fontWeight: 900 }}>{m.name}</div>
           </div>
         ))}
       </div>
-    </TopicCard>
+    </Topic>
   );
+}
+
+const KIND_LABEL: Record<string, string> = {
+  photo: 'A photo',
+  video: 'A video',
+  audio: 'A track',
+  voice: 'A voice message',
+  document: 'A file',
+  sticker: 'A sticker',
+  poll: 'A poll',
+};
+
+export function TopPostCard({ c, r }: { c: CardSubject; r: Recap }) {
+  const t = THEMES.paper;
+  const p = r.topPost!;
+  const text = p.preview ? clip(p.preview.replace(/\s+/g, ' ').trim(), 170) : (KIND_LABEL[p.kind] ?? 'A post');
+  const textSize = text.length > 120 ? 54 : text.length > 60 ? 66 : 90;
+  const breakdown = p.breakdown.filter((x) => x.count > 0).slice(0, 4);
+  return (
+    <Topic c={c} t={t} eyebrow={`Top post of ${r.year}`} title={compact(p.reactions)} titleSize={180} sub={`${plural(p.reactions, 'reaction')}${p.views != null ? ` · ${compact(p.views)} views` : ''} · ${longDate(p.date)}`}>
+      <div style={{ display: 'flex', flexDirection: 'column', padding: '44px 50px', borderRadius: 36, background: '#2f6bff', color: '#ffffff' }}>
+        <div style={{ display: 'flex', fontSize: 130, fontWeight: 900, lineHeight: 0.6, height: 56, opacity: 0.6 }}>“</div>
+        <div style={{ display: 'flex', fontSize: textSize, fontWeight: 900, lineHeight: 1.1, letterSpacing: -1 }}>{text}</div>
+      </div>
+      {breakdown.length ? (
+        <div style={{ display: 'flex', gap: 18, marginTop: 30 }}>
+          {breakdown.map((x) => (
+            <div key={x.label} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '12px 22px 12px 14px', borderRadius: 999, background: t.wash }}>
+              <Emoji label={x.label} size={60} />
+              <div style={{ display: 'flex', fontSize: 34, fontWeight: 900 }}>{compact(x.count)}</div>
+            </div>
+          ))}
+        </div>
+      ) : null}
+    </Topic>
+  );
+}
+
+/** Earned medals, best tier first. */
+const earnedMedals = (c: CardSubject) => c.dashboard.medals.filter((m) => m.earned).sort((a, b) => b.tier - a.tier);
+
+/**
+ * Cards worth offering for this year. Charts need something to chart: the
+ * month and weekday cards wait for a dozen posts across a few months; a
+ * small year gets its biggest day instead.
+ */
+export function availableCards(c: CardSubject, r: Recap): CardKind[] {
+  if (r.posts === 0) return [];
+  const charts = r.posts >= 12;
+  return (Object.keys(CARD_KINDS) as CardKind[]).filter((k) => {
+    if (k === 'bestday') return (r.bestDay?.posts ?? 0) > 1;
+    if (k === 'months') return charts && r.activeMonths >= 3 && r.busiestMonth != null;
+    if (k === 'rhythm') return charts && r.busiestWeekday != null;
+    if (k === 'reactions') return r.reactions >= 5 && r.topReactions.length > 0;
+    if (k === 'top') return r.topPost != null;
+    if (k === 'medals') return earnedMedals(c).length > 0;
+    return true;
+  });
 }
 
 export const CARD_VIEWS: Record<CardKind, (props: { c: CardSubject; r: Recap }) => React.ReactElement> = {
   story: StoryCard,
   grid: GridCard,
+  bestday: BestDayCard,
   months: MonthsCard,
   rhythm: RhythmCard,
   reactions: ReactionsCard,
