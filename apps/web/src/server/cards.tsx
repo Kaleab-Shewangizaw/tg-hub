@@ -588,16 +588,6 @@ function mix(hex: string, white: number, black = 0): string {
   return `rgb(${ch(n >> 16)}, ${ch((n >> 8) & 255)}, ${ch(n & 255)})`;
 }
 
-function TelegramMark({ size }: { size: number }) {
-  return (
-    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', width: size, height: size, borderRadius: 999, background: '#ffffff' }}>
-      <svg width={size * 0.6} height={size * 0.6} viewBox="0 0 24 24">
-        <path d="M21.5 4.2 2.9 11.4c-1.3.5-1.3 1.2-.2 1.5l4.8 1.5 1.8 5.6c.2.6.4.8.9.8.4 0 .6-.2.9-.4l2.3-2.2 4.7 3.5c.9.5 1.5.2 1.7-.8l3.1-14.6c.3-1.3-.5-1.9-1.4-1.6zM9.6 14.1l8.6-7.9c.4-.3-.1-.5-.6-.2L7.9 13l-.3 4.3z" fill="#229ED9" />
-      </svg>
-    </div>
-  );
-}
-
 /**
  * A person's page as one picture: who they are, and their last twelve months
  * of posting, the grid split in two rows so its squares are big enough to read.
@@ -694,8 +684,8 @@ export function ProfileCard({ c }: { c: CardSubject; r: Recap }) {
             {links.length ? (
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12 }}>
                 {links.map((ch) => (
-                  <div key={ch.id} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 22px 10px 12px', borderRadius: 999, background: 'rgba(255,255,255,0.16)', fontSize: 26, fontWeight: 700 }}>
-                    <TelegramMark size={32} />
+                  <div key={ch.id} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '8px 22px 8px 8px', borderRadius: 999, background: 'rgba(255,255,255,0.16)', fontSize: 26, fontWeight: 700 }}>
+                    <OgAvatar name={ch.title} seed={ch.id} src={ch.photoUrl} size={40} ring="2px solid rgba(255,255,255,0.85)" />
                     {`t.me/${ch.handle}`}
                   </div>
                 ))}

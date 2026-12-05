@@ -32,11 +32,11 @@ function imageData(url: string | null): string | null {
 }
 
 /** A round picture, or the initial on the creator's colour like the site's avatars. */
-export function OgAvatar({ name, seed, src, size }: { name: string; seed: string; src: string | null; size: number }) {
+export function OgAvatar({ name, seed, src, size, ring = `4px solid ${C.line}` }: { name: string; seed: string; src: string | null; size: number; ring?: string }) {
   const data = imageData(src);
   if (data) {
     // eslint-disable-next-line @next/next/no-img-element -- rendered to PNG by next/og, not the browser
-    return <img src={data} width={size} height={size} style={{ borderRadius: size, objectFit: 'cover', border: `4px solid ${C.line}` }} alt="" />;
+    return <img src={data} width={size} height={size} style={{ borderRadius: size, objectFit: 'cover', border: ring }} alt="" />;
   }
   const h = hueFor(seed);
   return (
@@ -52,7 +52,7 @@ export function OgAvatar({ name, seed, src, size }: { name: string; seed: string
         color: `hsl(${h}, 60%, 82%)`,
         fontSize: size * 0.42,
         fontWeight: 700,
-        border: `4px solid ${C.line}`,
+        border: ring,
       }}
     >
       {name.trim()[0]?.toUpperCase() ?? '·'}
