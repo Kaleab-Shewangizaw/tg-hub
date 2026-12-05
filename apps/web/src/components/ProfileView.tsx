@@ -9,10 +9,12 @@ import { channelPath } from './channelPath';
 import { SocialIcon } from './SocialIcon';
 import { recapCards } from './RecapPageView';
 import { RecapStory } from './RecapStory';
+import { ProfileCardButton } from './ProfileCardButton';
+import { defaultProfileColor } from './profileColors';
 import { PLATFORM_NAME, platformOf, socialLabel } from './socials';
 import { Avatar } from './Avatar';
 import { HiddenChip } from './ChannelVisibility';
-import { IconCalendar, IconDownload, IconFlame, IconLock, IconStar, IconTelegram, IconUsers } from './icons';
+import { IconCalendar, IconFlame, IconLock, IconStar, IconTelegram, IconUsers } from './icons';
 import { FollowButton, StarButton } from './SocialButtons';
 import { YearList } from './YearList';
 
@@ -25,7 +27,7 @@ export function ProfileView({ p, signedIn }: { p: PublicProfile; signedIn: boole
   const unit = d.streaks.unit === 'week' ? 'week' : 'day';
   const earned = d.medals.filter((m) => m.earned);
   const joined = monthYear(p.joinedAt);
-  const recap = p.isBot ? null : recapCards(profileSubject(p));
+  const recap = p.isOwner && !p.isBot ? recapCards(profileSubject(p)) : null;
 
   return (
     <div className="profile">
@@ -51,11 +53,8 @@ export function ProfileView({ p, signedIn }: { p: PublicProfile; signedIn: boole
           ) : (
             <FollowButton handle={p.handle} following={p.viewerFollows} signedIn={signedIn} />
           )}
-          {p.isBot ? null : (
-            <a href={`/u/${p.handle}/card/profile?download=1`} download className="btn btn-ghost profile-card-dl" aria-label="Download profile card" title="Download profile card">
-              <IconDownload size={16} />
-            </a>
-          )}
+          {/* The profile card and the recap are the person's own. */}
+          {p.isOwner && !p.isBot ? <ProfileCardButton handle={p.handle} fallback={defaultProfileColor(p.handle)} /> : null}
         </div>
         <ul className="profile-meta">
           <li>

@@ -848,3 +848,88 @@
   place-items: center;
   padding-inline: 11px;
 }
+
+/* The profile card: preview, colours, download. */
+.pcard-dialog {
+  width: min(440px, calc(100vw - 24px));
+  max-height: calc(100dvh - 24px);
+  padding: 0;
+  margin: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: var(--shadow-pop);
+}
+.pcard-dialog::backdrop {
+  background: rgba(10, 12, 24, 0.55);
+  backdrop-filter: blur(4px);
+}
+.pcard-body {
+  display: grid;
+  gap: 14px;
+  padding: 16px;
+}
+.pcard-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.pcard-head h2 {
+  margin: 0;
+  font-size: 17px;
+}
+.pcard-close {
+  color: var(--ink-2);
+}
+.pcard-preview .rstory-spin {
+  border-color: var(--line);
+  border-top-color: var(--ink-2);
+}
+.pcard-preview {
+  position: relative;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1080 / 1350;
+  max-height: 56dvh;
+  margin-inline: auto;
+  width: 100%;
+  overflow: hidden;
+  border-radius: 14px;
+  background: var(--surface-2);
+}
+.pcard-preview img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+.pcard-preview img.is-in {
+  opacity: 1;
+}
+.pcard-colors {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+.pcard-swatch {
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  cursor: pointer;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.12);
+}
+.pcard-swatch[aria-checked='true'] {
+  box-shadow:
+    0 0 0 2px var(--surface),
+    0 0 0 4px var(--ink);
+}
+.pcard-save {
+  justify-content: center;
+}
