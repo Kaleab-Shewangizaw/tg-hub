@@ -19,6 +19,8 @@ export function RecapStory({ base, year, title, cards, allHref }: { base: string
   const [index, setIndex] = useState(0);
   const [loaded, setLoaded] = useState<Record<number, boolean>>({});
   const [held, setHeld] = useState(false);
+  // Paused on purpose (the button or Space), as opposed to held down for a moment.
+  const [paused, setPaused] = useState(false);
   const end = cards.length; // The last slide: download all.
   const src = (c: RecapCardLink) => `${base}/card/${c.kind}?year=${year}`;
 
@@ -32,6 +34,11 @@ export function RecapStory({ base, year, title, cards, allHref }: { base: string
       if (e.key === 'Escape') close();
       else if (e.key === 'ArrowRight') next();
       else if (e.key === 'ArrowLeft') prev();
+      else if (e.key === ' ' || e.key === 'k') {
+        // Space pauses, like a video, rather than pressing whatever has focus.
+        e.preventDefault();
+        setPaused((p) => !p);
+      }
     };
     const overflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
@@ -43,7 +50,7 @@ export function RecapStory({ base, year, title, cards, allHref }: { base: string
   }, [open, close, next, prev]);
 
   const card = cards[index];
-  const playing = !!card && loaded[index] && !held;
+  const playing = !!card && loaded[index] && !held && !paused;
 
   return (
     <>
@@ -52,6 +59,7 @@ export function RecapStory({ base, year, title, cards, allHref }: { base: string
         className="btn btn-sm recap-btn"
         onClick={() => {
           setIndex(0);
+          setPaused(false);
           setOpen(true);
         }}
       >
@@ -80,12 +88,13 @@ export function RecapStory({ base, year, title, cards, allHref }: { base: string
                       onPointerCancel={() => setHeld(false)}
                     >
                       {!loaded[index] ? <span className="rstory-spin" aria-label="Loading" /> : null}
+                      {paused && loaded[index] ? <span className="rstory-paused">Paused</span> : null}
                       {/* eslint-disable-next-line @next/next/no-img-element -- a generated PNG */}
                       <img key={card.kind} src={src(card)} alt={`${card.label}, ${year}`} className={`rstory-card${loaded[index] ? ' is-in' : ''}`} onLoad={() => setLoaded((l) => ({ ...l, [index]: true }))} draggable={false} />
                       {/* The next card starts loading while this one shows. */}
                       {cards[index + 1] ? <link rel="preload" as="image" href={src(cards[index + 1]!)} /> : null}
-                      <button type="button" className="rstory-tap is-prev" onClick={prev} aria-label="Previous card" />
-                      <button type="button" className="rstory-tap is-next" onClick={next} aria-label="Next card" />
+                      <button type="button" className="rstory-tap is-prev" onClick={prev} tabIndex={-1} aria-hidden />
+                      <button type="button" className="rstory-tap is-next" onClick={next} tabIndex={-1} aria-hidden />
                     </div>
                     <div className="rstory-foot">
                       <span>{card.label}</span>
@@ -114,9 +123,25 @@ export function RecapStory({ base, year, title, cards, allHref }: { base: string
                     <span>
                       <strong>{title}</strong> · {year} recap
                     </span>
-                    <button type="button" className="rstory-close" onClick={close} aria-label="Close">
-                      <IconX size={22} />
-                    </button>
+                    <span className="rstory-controls">
+                      {card ? (
+                        <button type="button" className="rstory-close" onClick={() => setPaused((p) => !p)} aria-label={paused ? 'Play' : 'Pause'} aria-pressed={paused} title={paused ? 'Play (Space)' : 'Pause (Space)'}>
+                          {paused ? (
+                            <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden>
+                              <path d="M7 4.5v15l13-7.5z" fill="currentColor" />
+                            </svg>
+                          ) : (
+                            <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden>
+                              <rect x="6" y="4.5" width="4" height="15" rx="1.2" fill="currentColor" />
+                              <rect x="14" y="4.5" width="4" height="15" rx="1.2" fill="currentColor" />
+                            </svg>
+                          )}
+                        </button>
+                      ) : null}
+                      <button type="button" className="rstory-close" onClick={close} aria-label="Close">
+                        <IconX size={22} />
+                      </button>
+                    </span>
                   </div>
                 </div>
               </div>

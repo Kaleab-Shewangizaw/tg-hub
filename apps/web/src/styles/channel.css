@@ -814,3 +814,26 @@
   align-items: center;
   gap: 4px;
 }
+
+/* Story controls: pause/play next to close; the tap zones never show focus. */
+.rstory-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.rstory-tap:focus,
+.rstory-tap:focus-visible {
+  outline: none;
+}
+.rstory-paused {
+  position: absolute;
+  z-index: 2;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.55);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 650;
+  letter-spacing: 0.04em;
+  pointer-events: none;
+}
