@@ -28,6 +28,8 @@ export interface PublicChannel {
   lastPostAt: string | null;
   /** Set when someone else connected the channel and this person helps run it (a Telegram admin). */
   contributor: { ownerName: string; ownerHandle: string } | null;
+  /** Kept to the people who run it: only they see it listed. */
+  hidden: boolean;
 }
 
 export interface PublicProfile {
@@ -61,8 +63,10 @@ export function loadPublicProfile(handle: string, viewer: repo.UserRecord | null
   const isOwner = viewer?.id === owner.id;
   if ((!owner.profilePublic || owner.suspendedAt) && !isOwner) return null;
 
-  const channels = repo.listChannels(owner.id);
-  const posts = withForwardLinks(repo.listPostsForUser(owner.id));
+  // Hidden channels, and their posts, are for the owner's eyes only: they don't count on the public profile.
+  const channels = repo.listChannels(owner.id).filter((c) => isOwner || !c.hidden);
+  const shownIds = new Set(channels.map((c) => c.id));
+  const posts = withForwardLinks(repo.listPostsForUser(owner.id).filter((p) => shownIds.has(p.channelId)));
   const milestones = buildMilestones({ timeZone: owner.settings.timeZone, joinedAt: isSystemUser(owner.id) ? null : owner.createdAt, channels, liveStreams: repo.listLiveStreams(channels.map((c) => c.id)), changes: repo.listChannelChanges(channels.map((c) => c.id)) });
   const dashboard = buildDashboard({ posts, channels, schedule: owner.settings, now, year, stars: repo.starTimesForOwner(owner.id), medalSettings: medalSettings(), milestones });
   const { counts, mine } = repo.channelStars(
@@ -73,7 +77,7 @@ export function loadPublicProfile(handle: string, viewer: repo.UserRecord | null
   // Channels they help run, connected by someone whose profile is public. Listed, but not counted in this profile's stats.
   const helping = repo.listContributedChannels(owner.id).filter((h) => {
     const by = h.channel.userId ? repo.getUser(h.channel.userId) : null;
-    return by && by.profilePublic && !by.suspendedAt;
+    return by && by.profilePublic && !by.suspendedAt && (isOwner || !h.channel.hidden);
   });
   const helpStars = repo.channelStars(
     helping.map((h) => h.channel.id),
@@ -96,6 +100,7 @@ export function loadPublicProfile(handle: string, viewer: repo.UserRecord | null
       since,
       lastPostAt: st?.lastPostAt ?? null,
       contributor,
+      hidden: c.hidden,
     };
   };
   const ownChannels = channels.map((c) => toPublic(c, { counts, mine }, null));
@@ -142,14 +147,15 @@ export function loadExplore(viewer: repo.UserRecord | null, now = new Date()): E
     let d;
     let contributorOf: number | null = null;
     if (ownsChannel) {
-      const own = repo.listChannels(p.id);
+      const own = repo.listChannels(p.id).filter((c) => !c.hidden);
+      const ownIds = new Set(own.map((c) => c.id));
       const milestones = buildMilestones({ timeZone: person.settings.timeZone, joinedAt: person.createdAt, channels: own, liveStreams: repo.listLiveStreams(own.map((c) => c.id)), changes: repo.listChannelChanges(own.map((c) => c.id)) });
-      d = buildDashboard({ posts: repo.listPostsForUser(p.id), channels: own, schedule: person.settings, now, milestones });
+      d = buildDashboard({ posts: repo.listPostsForUser(p.id).filter((post) => ownIds.has(post.channelId)), channels: own, schedule: person.settings, now, milestones });
     } else {
       // Same channels their profile lists: connected by someone whose profile is public.
       const helping = repo.listContributedChannels(p.id).filter((h) => {
         const by = h.channel.userId ? repo.getUser(h.channel.userId) : null;
-        return by && by.profilePublic && !by.suspendedAt;
+        return by && by.profilePublic && !by.suspendedAt && !h.channel.hidden;
       });
       if (helping.length === 0) return [];
       contributorOf = helping.length;
@@ -255,6 +261,7 @@ export function channelCards(channels: repo.ChannelRecord[], viewer: repo.UserRe
         posts: st?.posts ?? 0,
         since,
         lastPostAt: st?.lastPostAt ?? null,
+        hidden: c.hidden,
         owner: { name: owner.name, handle: owner.handle },
         grid: buildActivityGrid({
           counts: countPostsByDay(repo.listPostsForChannel(c.id), tz),

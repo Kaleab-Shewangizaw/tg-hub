@@ -117,3 +117,13 @@ export async function addFoundChannelAction(_prev: AddChannelState, fd: FormData
     return { ok: false, message: null, error: 'We couldn’t reach Telegram just now. Please try again in a minute.' };
   }
 }
+
+/** Show a channel to everyone, or keep it to the people who run it. Owners only. */
+export async function setChannelHiddenAction(channelId: string, hidden: boolean): Promise<{ ok: boolean }> {
+  const user = await requireUser();
+  const channel = repo.getChannel(channelId);
+  if (!channel || channel.userId !== user.id) return { ok: false };
+  repo.setChannelHidden(channel.id, hidden);
+  refresh();
+  return { ok: true };
+}

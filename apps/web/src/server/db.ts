@@ -347,6 +347,22 @@ function migrate(db: DatabaseSync) {
   }
 }
 
+/**
+ * Columns added by name rather than by migration number, so they apply
+ * whatever order other migrations land in. Each is added once, if missing.
+ */
+const COLUMNS: { table: string; column: string; definition: string }[] = [
+  // A channel its owner chose to keep to themselves: hidden from everyone else.
+  { table: 'channels', column: 'hidden', definition: 'INTEGER NOT NULL DEFAULT 0' },
+];
+
+function ensureColumns(db: DatabaseSync) {
+  for (const c of COLUMNS) {
+    const have = (db.prepare(`PRAGMA table_info(${c.table})`).all() as { name: string }[]).some((r) => r.name === c.column);
+    if (!have) db.exec(`ALTER TABLE ${c.table} ADD COLUMN ${c.column} ${c.definition}`);
+  }
+}
+
 const globalForDb = globalThis as unknown as { __emberlyDb?: DatabaseSync };
 
 // Reset whenever this module is (re)loaded, so a dev server that keeps the
@@ -380,6 +396,7 @@ export function getDb(): DatabaseSync {
   }
   if (!migrated) {
     migrate(globalForDb.__emberlyDb);
+    ensureColumns(globalForDb.__emberlyDb);
     migrated = true;
   }
   return globalForDb.__emberlyDb;

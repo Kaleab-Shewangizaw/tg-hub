@@ -224,6 +224,8 @@ export interface ChannelRecord extends Channel {
   telegramCreatedAt: string | null;
   /** How new posts arrive: pushed to the bot as an admin, or read every few minutes (proven with a description code). */
   trackedBy: TrackedBy;
+  /** Kept to the people who run it: off the profile, explore, feeds and search for everyone else. */
+  hidden: boolean;
 }
 
 export type TrackedBy = 'bot' | 'description';
@@ -245,6 +247,7 @@ function toChannel(r: Row): ChannelRecord {
     memberCount: r.member_count == null ? null : Number(r.member_count),
     telegramCreatedAt: str(r.tg_created_at),
     trackedBy: r.tracked_by === 'description' ? 'description' : 'bot',
+    hidden: Number(r.hidden ?? 0) === 1,
   };
 }
 
@@ -395,6 +398,11 @@ export function claimChannelsAddedBy(platform: PlatformId, externalUserId: strin
 
 export function setChannelTrackedBy(id: string, trackedBy: TrackedBy) {
   getDb().prepare('UPDATE channels SET tracked_by = ? WHERE id = ?').run(trackedBy, id);
+}
+
+/** Show a channel to everyone, or keep it to the people who run it. */
+export function setChannelHidden(id: string, hidden: boolean): void {
+  getDb().prepare('UPDATE channels SET hidden = ? WHERE id = ?').run(hidden ? 1 : 0, id);
 }
 
 export function setChannelStatus(id: string, status: ConnectionStatus, detail: string | null) {
@@ -749,7 +757,7 @@ export function listSitemapEntries(): { profiles: { handle: string; lastPostAt: 
       .prepare(
         `SELECT c.id, c.handle, c.user_id, (SELECT MAX(p.published_at) FROM posts p WHERE p.channel_id = c.id) AS last_post_at
          FROM channels c JOIN users u ON u.id = c.user_id
-         WHERE COALESCE(u.profile_public, 1) = 1 AND u.suspended_at IS NULL
+         WHERE COALESCE(u.profile_public, 1) = 1 AND u.suspended_at IS NULL AND c.hidden = 0
          ORDER BY c.connected_at`,
       )
       .all() as Row[]
@@ -991,9 +999,9 @@ export function listPublicProfiles(limit = 24): (ProfileSummary & { ownsChannel:
       .prepare(
         `SELECT * FROM (
            SELECT ${SUMMARY_COLUMNS},
-             EXISTS (SELECT 1 FROM channels c WHERE c.user_id = u.id) AS owns,
+             EXISTS (SELECT 1 FROM channels c WHERE c.user_id = u.id AND c.hidden = 0) AS owns,
              EXISTS (SELECT 1 FROM channel_admins a JOIN channels c ON c.id = a.channel_id JOIN users o ON o.id = c.user_id
-                     WHERE a.telegram_user_id = u.telegram_user_id AND o.id <> u.id AND o.profile_public = 1 AND o.suspended_at IS NULL) AS helps
+                     WHERE a.telegram_user_id = u.telegram_user_id AND o.id <> u.id AND o.profile_public = 1 AND o.suspended_at IS NULL AND c.hidden = 0) AS helps
            FROM users u
            WHERE u.profile_public = 1 AND u.suspended_at IS NULL AND u.id <> ?
          ) WHERE owns OR helps
@@ -1055,7 +1063,7 @@ export function searchChannels(q: string, limit = 20): ChannelSearchResult[] {
               WHEN c.handle LIKE ?2 ESCAPE '\\' OR c.title LIKE ?2 ESCAPE '\\' THEN 1
               WHEN c.title LIKE ?3 ESCAPE '\\' THEN 2 ELSE 3 END AS rank
        FROM channels c JOIN users u ON u.id = c.user_id
-       WHERE u.profile_public = 1 AND u.suspended_at IS NULL AND (c.title LIKE ?4 ESCAPE '\\' OR c.handle LIKE ?4 ESCAPE '\\')
+       WHERE u.profile_public = 1 AND u.suspended_at IS NULL AND c.hidden = 0 AND (c.title LIKE ?4 ESCAPE '\\' OR c.handle LIKE ?4 ESCAPE '\\')
        ORDER BY rank, star_count DESC, c.member_count DESC NULLS LAST, post_count DESC LIMIT ?5`,
     )
     .all(t.exact, t.prefix, t.word, t.any, limit) as Row[];
@@ -1074,7 +1082,7 @@ export function listPublicChannels(limit = 24): ChannelRecord[] {
            (SELECT COUNT(*) FROM channel_stars s WHERE s.channel_id = c.id) AS star_count,
            (SELECT COUNT(*) FROM posts p WHERE p.channel_id = c.id) AS post_count
          FROM channels c JOIN users u ON u.id = c.user_id
-         WHERE u.profile_public = 1 AND u.suspended_at IS NULL
+         WHERE u.profile_public = 1 AND u.suspended_at IS NULL AND c.hidden = 0
          ORDER BY star_count DESC, c.member_count DESC NULLS LAST, post_count DESC, c.title COLLATE NOCASE LIMIT ?`,
       )
       .all(limit) as Row[]
@@ -1093,7 +1101,7 @@ export function listStarredChannels(userId: string): ChannelRecord[] {
         `SELECT c.* FROM channel_stars s
          JOIN channels c ON c.id = s.channel_id
          JOIN users u ON u.id = c.user_id
-         WHERE s.user_id = ? AND (u.id = ? OR (u.profile_public = 1 AND u.suspended_at IS NULL))
+         WHERE s.user_id = ? AND (u.id = ? OR (u.profile_public = 1 AND u.suspended_at IS NULL AND c.hidden = 0))
          ORDER BY s.created_at DESC`,
       )
       .all(userId, userId) as Row[]
@@ -1135,7 +1143,7 @@ export function followingPosts(userId: string, before: string | null, since: str
       .prepare(
         `SELECT ${FEED_COLUMNS}
          FROM posts p JOIN channels c ON c.id = p.channel_id JOIN users o ON o.id = c.user_id
-         WHERE (c.user_id = ?1 OR (o.profile_public = 1 AND o.suspended_at IS NULL AND ${FOLLOWED}))
+         WHERE (c.user_id = ?1 OR (o.profile_public = 1 AND o.suspended_at IS NULL AND c.hidden = 0 AND ${FOLLOWED}))
            AND (?2 IS NULL OR p.published_at < ?2) AND p.published_at >= ?3
          ORDER BY p.published_at DESC LIMIT ?4`,
       )
@@ -1150,7 +1158,7 @@ export function followedOnlyPosts(userId: string, before: string | null, limit: 
       .prepare(
         `SELECT ${FEED_COLUMNS}
          FROM posts p JOIN channels c ON c.id = p.channel_id JOIN users o ON o.id = c.user_id
-         WHERE c.user_id != ?1 AND o.profile_public = 1 AND o.suspended_at IS NULL AND ${FOLLOWED}
+         WHERE c.user_id != ?1 AND o.profile_public = 1 AND o.suspended_at IS NULL AND c.hidden = 0 AND ${FOLLOWED}
            AND (?2 IS NULL OR p.published_at < ?2)
          ORDER BY p.published_at DESC LIMIT ?3`,
       )
@@ -1189,7 +1197,7 @@ export function discoverChannelCandidates(userId: string, since: string, limit =
              WHERE s.channel_id = c.id AND u.profile_public = 1 ORDER BY s.created_at DESC LIMIT 1) AS friend_name
          FROM channels c JOIN users o ON o.id = c.user_id
          LEFT JOIN posts p ON p.channel_id = c.id AND p.published_at >= ?2
-         WHERE c.user_id != ?1 AND o.profile_public = 1 AND o.suspended_at IS NULL AND c.status != 'disconnected'
+         WHERE c.user_id != ?1 AND o.profile_public = 1 AND o.suspended_at IS NULL AND c.hidden = 0 AND c.status != 'disconnected'
            AND c.id NOT IN (SELECT channel_id FROM channel_stars WHERE user_id = ?1)
            AND c.user_id NOT IN (SELECT followee_id FROM follows WHERE follower_id = ?1)
          GROUP BY c.id
@@ -1238,8 +1246,8 @@ export function discoverPeopleCandidates(userId: string, since: string, excludeI
            (SELECT fu.name FROM follows f JOIN follows mine ON mine.followee_id = f.follower_id AND mine.follower_id = ?1 JOIN users fu ON fu.id = f.follower_id
              WHERE f.followee_id = u.id AND fu.profile_public = 1 ORDER BY f.created_at DESC LIMIT 1) AS friend_name,
            (SELECT COALESCE(SUM(CAST(json_extract(p.metrics_json, '$.reactions.value') AS INTEGER)), 0)
-             FROM posts p JOIN channels c ON c.id = p.channel_id WHERE c.user_id = u.id AND p.published_at >= ?2) AS n_reactions,
-           (SELECT COUNT(*) FROM channels c WHERE c.user_id = u.id AND c.status != 'disconnected') AS n_channels
+             FROM posts p JOIN channels c ON c.id = p.channel_id WHERE c.user_id = u.id AND c.hidden = 0 AND p.published_at >= ?2) AS n_reactions,
+           (SELECT COUNT(*) FROM channels c WHERE c.user_id = u.id AND c.hidden = 0 AND c.status != 'disconnected') AS n_channels
          FROM users u
          WHERE u.profile_public = 1 AND u.suspended_at IS NULL
            AND u.id NOT IN (${skip.map((_, i) => `?${i + 4}`).join(',')})
@@ -1274,7 +1282,7 @@ export function suggestedPosts(userId: string, opts: { before: string | null; af
       .prepare(
         `SELECT ${FEED_COLUMNS}
          FROM posts p JOIN channels c ON c.id = p.channel_id JOIN users o ON o.id = c.user_id
-         WHERE c.user_id != ?1 AND o.profile_public = 1 AND o.suspended_at IS NULL AND NOT ${FOLLOWED}
+         WHERE c.user_id != ?1 AND o.profile_public = 1 AND o.suspended_at IS NULL AND c.hidden = 0 AND NOT ${FOLLOWED}
            AND (?2 IS NULL OR p.published_at < ?2) AND (?3 IS NULL OR p.published_at >= ?3)
          ORDER BY ${opts.by === 'reactions' ? 'reactions DESC, ' : ''}p.published_at DESC LIMIT ?4`,
       )
@@ -1294,7 +1302,7 @@ export function trendingCandidates(viewerId: string | null, since: string, minRe
       .prepare(
         `SELECT ${FEED_COLUMNS}
          FROM posts p JOIN channels c ON c.id = p.channel_id JOIN users o ON o.id = c.user_id
-         WHERE (c.user_id = ?1 OR (o.profile_public = 1 AND o.suspended_at IS NULL)) AND p.published_at >= ?2
+         WHERE (c.user_id = ?1 OR (o.profile_public = 1 AND o.suspended_at IS NULL AND c.hidden = 0)) AND p.published_at >= ?2
            AND COALESCE(CAST(json_extract(p.metrics_json, '$.reactions.value') AS INTEGER), 0) > ?3
          ORDER BY p.published_at DESC LIMIT ?4`,
       )
@@ -1330,10 +1338,10 @@ export function channelHasMessage(channelId: string, externalId: string): boolea
     .get(channelId, externalId);
 }
 
-/** Whether the channel's owner has a public, unsuspended profile (its page opens). */
+/** Whether the channel's page opens for everyone: a public, unsuspended owner, and not hidden. */
 export function channelOwnerVisible(channelId: string): boolean {
   return !!getDb()
-    .prepare('SELECT 1 FROM channels c JOIN users u ON u.id = c.user_id WHERE c.id = ? AND u.profile_public = 1 AND u.suspended_at IS NULL')
+    .prepare('SELECT 1 FROM channels c JOIN users u ON u.id = c.user_id WHERE c.id = ? AND u.profile_public = 1 AND u.suspended_at IS NULL AND c.hidden = 0')
     .get(channelId);
 }
 

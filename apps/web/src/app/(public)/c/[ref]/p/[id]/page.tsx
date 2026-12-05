@@ -12,7 +12,7 @@ export async function generateMetadata({ params }: PageProps<'/c/[ref]/p/[id]'>)
   const { ref, id } = await params;
   const channel = repo.findChannelByRef(decodeURIComponent(ref));
   const owner = channel?.userId ? repo.getUser(channel.userId) : null;
-  const post = channel && owner?.profilePublic && !owner.suspendedAt && /^\d{1,10}$/.test(id) ? repo.getFeedPost(channel.id, id, null) : null;
+  const post = channel && !channel.hidden && owner?.profilePublic && !owner.suspendedAt && /^\d{1,10}$/.test(id) ? repo.getFeedPost(channel.id, id, null) : null;
   if (!channel || !post) return { title: 'Post' };
   const text = (post.textPreview ?? '').replace(/\s+/g, ' ').trim();
   const title = text ? `${channel.title}: “${text.length > 60 ? `${text.slice(0, 59)}…` : text}”` : `A post in ${channel.title}`;

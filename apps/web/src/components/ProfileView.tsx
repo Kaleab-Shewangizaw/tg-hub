@@ -11,6 +11,7 @@ import { recapCards } from './RecapPageView';
 import { RecapStory } from './RecapStory';
 import { PLATFORM_NAME, platformOf, socialLabel } from './socials';
 import { Avatar } from './Avatar';
+import { HiddenChip } from './ChannelVisibility';
 import { IconCalendar, IconFlame, IconLock, IconStar, IconTelegram, IconUsers } from './icons';
 import { FollowButton, StarButton } from './SocialButtons';
 import { YearList } from './YearList';
@@ -183,6 +184,7 @@ export function ProfileView({ p, signedIn }: { p: PublicProfile; signedIn: boole
                           Contributor
                         </span>
                       ) : null}
+                      {c.hidden ? <HiddenChip /> : null}
                     </span>
                     <span className="faint small">
                       {c.handle ? `@${c.handle}` : 'Private channel'}

@@ -30,6 +30,8 @@ export interface ChannelPage {
   memberCount: number | null;
   connectedAt: string;
   status: repo.ChannelRecord['status'];
+  /** Kept to the people who run it; only they ever get this page. */
+  hidden: boolean;
   owner: ChannelPerson;
   /** Other Tally members who help run the channel (its Telegram admins), public profiles only. */
   contributors: (ChannelPerson & { role: repo.ChannelAdminRole | 'bot' })[];
@@ -64,7 +66,7 @@ export function channelMeta(ref: string): { id: string; title: string; handle: s
   const channel = repo.findChannelByRef(ref);
   if (!channel?.userId) return null;
   const owner = repo.getUser(channel.userId);
-  if (!owner?.profilePublic || owner.suspendedAt) return null;
+  if (!owner?.profilePublic || owner.suspendedAt || channel.hidden) return null;
   return { id: channel.id, title: channel.title, handle: channel.handle, ownerName: owner.name, posts: repo.channelPostStats([channel.id]).get(channel.id)?.posts ?? 0 };
 }
 
@@ -75,6 +77,8 @@ export function loadChannelPage(ref: string, viewer: repo.UserRecord | null, now
   if (!owner) return null;
   const isOwner = viewer?.id === owner.id;
   if ((!owner.profilePublic || owner.suspendedAt) && !isOwner) return null;
+  // A hidden channel is kept to the people who run it.
+  if (channel.hidden && !(viewer && canEditChannel(channel, viewer))) return null;
 
   refreshChannelAdminsIfStale(channel);
   const team = repo.channelContributors(channel.id, { ownerTelegramId: owner.telegramUserId ?? channel.addedByExternalUser });
@@ -97,6 +101,7 @@ export function loadChannelPage(ref: string, viewer: repo.UserRecord | null, now
     memberCount: channel.memberCount,
     connectedAt: channel.connectedAt,
     status: channel.status,
+    hidden: channel.hidden,
     owner: person(owner),
     contributors: [...shown.map((p) => ({ ...person(p), role: p.role })), ...tallyContributor()],
     otherAdmins: team.otherAdmins + hidden,

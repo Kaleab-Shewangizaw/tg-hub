@@ -4,6 +4,7 @@ import { notFound } from 'next/navigation';
 import { Suspense } from 'react';
 import { Avatar } from '@/components/Avatar';
 import { ChannelCard } from '@/components/ChannelCard';
+import { HiddenChip } from '@/components/ChannelVisibility';
 import { monthYear } from '@/components/ProfileView';
 import { PanelSkeleton } from '@/components/Skeletons';
 import { currentUser } from '@/server/auth';
@@ -60,7 +61,7 @@ async function Channels({ params }: { params: Promise<{ handle: string }> }) {
             c={c}
             index={i}
             signedIn={!!viewer}
-            tag={c.contributor ? <span className="chip chip-accent pchannel-tag">Contributor</span> : null}
+            tag={c.contributor ? <span className="chip chip-accent pchannel-tag">Contributor</span> : c.hidden ? <HiddenChip /> : null}
             byline={
               c.contributor ? (
                 <>

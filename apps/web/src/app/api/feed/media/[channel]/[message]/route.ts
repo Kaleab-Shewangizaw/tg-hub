@@ -41,7 +41,7 @@ export async function GET(req: Request, ctx: { params: Promise<{ channel: string
   const { channel: channelId, message } = await ctx.params;
   if (!/^\d{1,10}$/.test(message)) return new Response('Not found', { status: 404 });
   const channel = repo.getChannel(channelId);
-  if (!channel || !isLiveReadable(channel) || (channel.userId !== user?.id && !repo.channelOwnerVisible(channel.id))) return new Response('Not found', { status: 404 });
+  if (!channel || !isLiveReadable(channel) || (channel.userId !== user?.id && !repo.channelOwnerVisible(channel.id) && !(user && repo.isChannelAdmin(channel.id, user.id)))) return new Response('Not found', { status: 404 });
   const from = repo.channelHasMessage(channel.id, message) ? 'post' : repo.channelHasPhotoChange(channel.id, message) ? 'photo-change' : null;
   if (!from) return new Response('Not found', { status: 404 });
   if (!allowed(user ? `u:${user.id}` : `ip:${clientIp(req.headers)}`, user ? PER_MINUTE.user : PER_MINUTE.anonymous)) return new Response('Too many requests', { status: 429, headers: { 'Retry-After': '60' } });

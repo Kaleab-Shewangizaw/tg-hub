@@ -301,6 +301,7 @@ export async function loadPostPage(ref: string, messageId: string, viewer: repo.
   const owner = repo.getUser(channel.userId);
   if (!owner) return null;
   if ((!owner.profilePublic || owner.suspendedAt) && viewer?.id !== owner.id) return null;
+  if (channel.hidden && viewer?.id !== owner.id && !(viewer && repo.isChannelAdmin(channel.id, viewer.id))) return null;
   const row = repo.getFeedPost(channel.id, messageId, viewer?.id ?? null);
   if (!row) return null;
   const [post, ...more] = await hydrate([row, ...repo.channelRecentFeedPosts(channel.id, row.id, viewer?.id ?? null, 4)].map((r) => ({ r })));

@@ -6,6 +6,7 @@ import { ChannelFinder } from '@/components/ChannelFinder';
 import { DescriptionClaimForm, ImportForm, LinkTelegram, RemoveChannelButton } from '@/components/ChannelForms';
 import { ChannelHistory } from '@/components/ChannelHistory';
 import { ChannelStatusChip, SourceChip } from '@/components/ChannelStatus';
+import { ChannelVisibility } from '@/components/ChannelVisibility';
 import { ChannelAvatar } from '@/components/ChannelAvatar';
 import { channelPath } from '@/components/channelPath';
 import { IconCheck, IconHeart, IconX } from '@/components/icons';
@@ -218,6 +219,7 @@ async function Channels() {
               ) : null}
               <div className="ch-actions">
                 <SourceChip source={c.source} />
+                <ChannelVisibility channelId={c.id} hidden={c.hidden} />
                 <RemoveChannelButton channelId={c.id} title={c.title} viaDescription={c.trackedBy === 'description'} />
               </div>
             </article>

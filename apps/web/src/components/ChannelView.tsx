@@ -11,6 +11,7 @@ import { IconEye, IconForward, IconHeart, IconLock, IconStar, IconTelegram, Icon
 import { monthYear } from './ProfileView';
 import { recapCards } from './RecapPageView';
 import { RecapStory } from './RecapStory';
+import { HiddenChip } from './ChannelVisibility';
 import { StarButton } from './SocialButtons';
 import { YearList } from './YearList';
 
@@ -47,6 +48,7 @@ export function ChannelView({ c, capabilities, signedIn, path }: { c: ChannelPag
               </>
             )}
           </span>
+          {c.hidden ? <HiddenChip /> : null}
         </div>
         <div className="repo-actions">
           <StarButton channelId={c.id} starred={c.starredByViewer} count={c.stars} signedIn={signedIn} />
