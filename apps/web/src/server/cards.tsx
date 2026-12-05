@@ -175,7 +175,7 @@ function Brand({ t, size = 30 }: { t: Theme; size?: number }) {
 /** Background, squares, who it is on top, the link at the bottom, the card's content between. */
 function Shell({ c, t, width, height, pad = 80, children }: { c: CardSubject; t: Theme; width: number; height: number; pad?: number; children: React.ReactNode }) {
   return (
-    <div style={{ width, height, display: 'flex', position: 'relative', background: t.bg, color: t.ink, fontFamily: 'Geist', overflow: 'hidden' }}>
+    <div style={{ width, height, display: 'flex', position: 'relative', background: t.bg, color: t.ink, fontFamily: 'Geist' }}>
       <Squares t={t} width={width} />
       <div style={{ display: 'flex', flexDirection: 'column', width, height, padding: pad }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
@@ -625,7 +625,7 @@ export function ProfileCard({ c }: { c: CardSubject; r: Recap }) {
     { value: fmt(d.streaks.best), label: `${d.streaks.unit} streak` },
   ];
   return (
-    <div style={{ width: FEED.width, height: FEED.height, display: 'flex', position: 'relative', background: t.bg, color: t.ink, fontFamily: 'Geist', overflow: 'hidden' }}>
+    <div style={{ width: FEED.width, height: FEED.height, display: 'flex', position: 'relative', background: t.bg, color: t.ink, fontFamily: 'Geist' }}>
       <Squares t={t} width={FEED.width} />
       <div style={{ display: 'flex', flexDirection: 'column', width: FEED.width, height: FEED.height, padding: pad }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
