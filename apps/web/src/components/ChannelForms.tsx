@@ -127,7 +127,7 @@ export function DescriptionClaimForm() {
       {code && !connected ? (
         <div className="desc-code">
           <p className="small">
-            Paste this anywhere in <b>{code.title}</b>’s description (on Telegram: channel info → Edit → Description), then save:
+            Paste this into <b>{code.title}</b>’s description and save:
           </p>
           <div className="desc-code-row">
             <span className="code desc-code-value">{code.code}</span>
@@ -142,9 +142,8 @@ export function DescriptionClaimForm() {
             </button>
           </div>
           <button className="btn btn-accent" type="submit" name="intent" value="check" disabled={pending} style={{ justifySelf: 'start' }}>
-            {pending ? 'Checking…' : 'Check description'}
+            {pending ? 'Checking…' : 'Check'}
           </button>
-          <p className="faint small">The code only works for your Tally account. You can delete it from the description once the channel is connected.</p>
         </div>
       ) : null}
       {state && !state.ok ? (
@@ -154,7 +153,7 @@ export function DescriptionClaimForm() {
       ) : null}
       {connected ? (
         <p className="banner banner-mint" role="status">
-          <b>{connected.title}</b> is connected. Its past posts are being fetched, and new ones show up within about 5 minutes. You can remove the code from the description now.
+          <b>{connected.title}</b> is connected. You can remove the code now.
         </p>
       ) : null}
     </form>

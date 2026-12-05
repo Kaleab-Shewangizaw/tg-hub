@@ -88,7 +88,7 @@ async function findPublicChannel(ref: string): Promise<Found> {
 function ownedByOther(userId: string, chatId: string): string | null {
   const existing = repo.findChannel('telegram', chatId);
   if (!existing?.userId || existing.userId === userId) return null;
-  return 'This channel is already connected to another Tally account. If you help run it, link your Telegram and add the bot as an admin to join it as a contributor.';
+  return 'This channel is already connected to another Tally account.';
 }
 
 /** Step 1: the code for this channel. */
@@ -124,7 +124,7 @@ export async function checkDescriptionClaim(user: repo.UserRecord, ref: string):
       code,
       title,
       handle,
-      error: `The code isn’t in @${handle}’s description yet. Save it there, then check again. Telegram can take a minute to show a new description.`,
+      error: `The code isn’t in @${handle}’s description yet. Save it, then try again in a minute.`,
     };
   }
 

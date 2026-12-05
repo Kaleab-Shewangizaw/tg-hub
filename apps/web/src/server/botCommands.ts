@@ -80,7 +80,7 @@ const reminderToggle = (on: boolean): MessageButton => (on ? { text: '🔕 Turn 
 export function statusMessage(user: repo.UserRecord): BotMessage {
   const channels = repo.listChannels(user.id);
   if (channels.length === 0) {
-    return msg(['<b>No channel connected yet</b>', '', 'Add me to your channel as an admin (no permissions needed), then press Verify on the Channels page.' + linkLine('/dashboard/channels')], linkRow('Open Channels', '/dashboard/channels'));
+    return msg(['<b>No channel connected yet</b>', '', 'Open Channels in Tally, enter your channel’s @username and paste the code you get into its description.' + linkLine('/dashboard/channels')], linkRow('Open Channels', '/dashboard/channels'));
   }
   const { dashboard: d } = loadDashboard(user);
   const week = d.grid.weeks.find((w) => w.some((c) => c.isToday));
@@ -128,7 +128,7 @@ export function linkedMessage(claimedChannels: number): BotMessage {
       '',
       claimedChannels > 0
         ? `I found ${claimedChannels === 1 ? 'a channel' : `${claimedChannels} channels`} you added me to, and tracking is on.`
-        : 'Next, add me to your channel as an administrator. I don’t need permission to post, edit or delete anything.',
+        : 'Next, connect your channel: open Channels in Tally, enter its @username and paste the code into its description.',
       '',
       'Reminders, if you turn them on, will arrive in this chat.',
     ],
@@ -147,15 +147,16 @@ export function linkRefusedMessage(reason: 'already-linked' | 'taken'): BotMessa
 }
 
 export function linkExpiredMessage(): BotMessage {
-  return msg(['<b>That link has expired</b> or was already used.', '', 'Open Channels in Tally and press “Link Telegram” to get a fresh one.' + linkLine('/dashboard/channels')], linkRow('Open Channels', '/dashboard/channels'));
+  return msg(['<b>That link has expired</b> or was already used.', '', 'Open Settings in Tally and press “Link Telegram” to get a fresh one.' + linkLine('/dashboard/settings')], linkRow('Open Settings', '/dashboard/settings'));
 }
 
 function linkSteps(): string[] {
   return [
     '<b>To get started</b>',
     `1. Sign in to Tally${publicAppUrl() ? '' : ` at ${esc(base())}`}`,
-    '2. Go to Channels and press “Link Telegram”',
-    '3. Add me to your channel as an admin (no permissions needed)',
+    '2. Go to Channels and enter your channel’s @username',
+    '3. Paste the code you get into the channel’s description',
+    '4. For reminders here, press “Link Telegram” in Settings',
     '',
     'Then I’ll track your posts, nudge you at most once a day if your goal isn’t met, and tell you when you earn a medal.',
   ];

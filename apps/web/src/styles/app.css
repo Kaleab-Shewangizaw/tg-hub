@@ -5968,6 +5968,49 @@ input[type='file'].input {
   user-select: all;
 }
 
+ol.quick-steps {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: qs;
+  display: grid;
+  gap: 6px;
+  font-size: 13.5px;
+  color: var(--ink-2);
+}
+.quick-steps li {
+  counter-increment: qs;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.quick-steps li::before {
+  content: counter(qs);
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--surface-2);
+  border: 1px solid var(--line-2);
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--ink-3);
+}
+.way-alt {
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+.way-alt-body {
+  display: grid;
+  gap: 14px;
+  margin-top: 14px;
+}
+.way-alt-body > p {
+  margin: 0;
+}
+
 /* ─── Channels: find a channel to add ─────────────────────────────────────── */
 
 .finder {

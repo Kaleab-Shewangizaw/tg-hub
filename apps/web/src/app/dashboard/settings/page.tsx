@@ -41,7 +41,7 @@ async function Settings() {
 
       {mode === 'live' && !user.telegramUserId && user.settings.reminders.enabled ? (
         <p className="banner banner-amber narrow">
-          Reminders need a linked Telegram account. <Link href="/dashboard/channels">Link Telegram</Link>
+          Reminders need a linked Telegram account. <Link href="#telegram">Link Telegram</Link>
         </p>
       ) : null}
 
@@ -50,7 +50,7 @@ async function Settings() {
       </div>
 
       <div className="settings">
-        <TelegramAccount linked={!!user.telegramUserId} name={user.telegramName} username={user.telegramUsername || null} />
+        <TelegramAccount linked={!!user.telegramUserId} name={user.telegramName} username={user.telegramUsername || null} mode={mode} />
       </div>
 
       <div className="settings">
@@ -105,7 +105,7 @@ async function Settings() {
         </div>
         {!user.telegramUserId ? (
           <p className="small faint">
-            Messages need a linked Telegram account. <Link href="/dashboard/channels">Link Telegram</Link>
+            Messages need a linked Telegram account. <Link href="#telegram">Link Telegram</Link>
           </p>
         ) : null}
       </section>

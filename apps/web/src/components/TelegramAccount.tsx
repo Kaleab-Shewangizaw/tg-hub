@@ -1,11 +1,11 @@
-import Link from 'next/link';
+import { LinkTelegram } from './ChannelForms';
 import { IconTelegram } from './icons';
 
 /**
  * Settings → Telegram: which Telegram account this Tally account is linked to.
  * Linking is one-time, so there's no unlink; this only shows who it is.
  */
-export function TelegramAccount({ name, username, linked }: { name: string | null; username: string | null; linked: boolean }) {
+export function TelegramAccount({ name, username, linked, mode }: { name: string | null; username: string | null; linked: boolean; mode: 'live' | 'development' }) {
   return (
     <section className="set-section" id="telegram" aria-labelledby="tg-h">
       <div className="set-section-head">
@@ -35,9 +35,7 @@ export function TelegramAccount({ name, username, linked }: { name: string | nul
               </span>
             </div>
           ) : (
-            <Link href="/dashboard/channels" className="btn btn-sm btn-accent">
-              <IconTelegram size={15} /> Link Telegram
-            </Link>
+            <LinkTelegram mode={mode} linked={linked} />
           )}
         </div>
       </div>

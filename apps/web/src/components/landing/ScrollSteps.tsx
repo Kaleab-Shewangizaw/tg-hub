@@ -9,7 +9,7 @@ import { slice, useScrollProgress } from './motion';
  */
 
 const STEPS = [
-  { title: 'Add the bot', body: 'Make the Tally bot an admin of your Telegram channel. It doesn’t need any permissions switched on.' },
+  { title: 'Connect your channel', body: 'Paste a short code into your channel’s description. No bot, no admin rights.' },
   { title: 'Keep posting', body: 'Each post fills in its day. Busier days get darker. Reaction counts are recorded too.' },
   { title: 'Look back', body: 'Your dashboard shows the year, your weekly goal and any streak you’re on.' },
 ];
@@ -47,21 +47,21 @@ export function ScrollSteps({ recent }: { recent: number[] }) {
         </div>
 
         <div className="ss-scene" aria-hidden>
-          {/* 1. The bot joins the channel's admins. */}
+          {/* 1. The code goes into the channel's description. */}
           <div className={`ss-card ${active === 0 ? 'is-on' : ''}`}>
-            <p className="ss-card-title">Field Notes · Administrators</p>
+            <p className="ss-card-title">Field Notes · Description</p>
             <div className="ss-row">
-              <span className="ss-ava">Y</span>
+              <span className="ss-ava">F</span>
               <span>
-                <strong>You</strong>
-                <span>Owner</span>
+                <strong>Field Notes</strong>
+                <span>Notes from the field, every day.</span>
               </span>
             </div>
             <div className={`ss-row ss-bot ${t1 > 0.3 ? 'is-in' : ''}`}>
               <span className="ss-ava is-bot">T</span>
               <span>
-                <strong>Tally</strong>
-                <span>Bot · Admin</span>
+                <strong className="mono">tally-3f9a1c7b2e</strong>
+                <span>Code pasted</span>
               </span>
             </div>
             <span className={`ss-status ${t1 > 0.65 ? 'is-on' : ''}`}>{t1 > 0.65 ? 'Tracking' : 'Not tracking yet'}</span>

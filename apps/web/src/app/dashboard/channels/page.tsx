@@ -71,7 +71,6 @@ async function Channels() {
             </div>
           ) : (
             <>
-              <p>This confirms it’s you and lets the bot send your reminders.</p>
               <LinkTelegram mode={mode} linked={linked} />
             </>
           )}
@@ -81,7 +80,7 @@ async function Channels() {
         <span className="step-mark">2</span>
         <div className="step-body">
           <h3>Add {botName} as an admin</h3>
-          <p>In your channel: Administrators → Add admin. You can turn every permission off. The bot only reads. Already there? Go to step 3.</p>
+          <p>Channel → Administrators → Add admin. Turn every permission off.</p>
           {mode === 'development' && linked ? (
             <form action={simulateAddChannelAction} className="row-form">
               <label htmlFor="sim-title" className="sr-only">
@@ -102,7 +101,7 @@ async function Channels() {
           {mode === 'live' ? (
             linked ? (
               <>
-                <p>It usually connects on its own when you add the bot. If it doesn’t, or you removed it from Tally before, add it here:</p>
+                <p>It usually connects by itself. If not, add it here:</p>
                 <ChannelFinder found={found} botName={botName} />
               </>
             ) : (
@@ -116,59 +115,31 @@ async function Channels() {
     </ol>
   );
 
-  const setup = (
+  const botNote = <p className="small muted">For private channels: add {botName} as an admin with every permission off. Posts then arrive instantly.</p>;
+  const setup = byDescription.ok ? (
     <div className="connect-ways">
-      <section className="way" aria-labelledby="way-bot">
-        <div className="way-head">
-          <h3 id="way-bot">Add the bot as an admin</h3>
-          <span className="chip chip-mint">Recommended</span>
-        </div>
-        <ul className="track-list">
-          <li>
-            <IconCheck size={15} /> New posts and reactions arrive the moment they happen
-          </li>
-          <li>
-            <IconCheck size={15} /> Works for private channels too
-          </li>
-          <li>
-            <IconCheck size={15} /> The channel’s other admins can join it as contributors
-          </li>
-          <li>
-            <IconCheck size={15} /> Read-only: you can turn every admin permission off
-          </li>
-        </ul>
-        {botSteps}
+      <section className="way" aria-label="Connect with a code">
+        <ol className="quick-steps">
+          <li>Enter your channel’s @username</li>
+          <li>Paste the code into the channel’s description</li>
+          <li>Press Check</li>
+        </ol>
+        <DescriptionClaimForm />
+        <p className="faint small">No bot, no admin rights. Public channels only.</p>
       </section>
-
-      <section className="way" aria-labelledby="way-description">
-        <div className="way-head">
-          <h3 id="way-description">Or: put a code in the channel’s description</h3>
+      <details className="way-alt">
+        <summary className="btn-text small">Private channel? Add the bot instead</summary>
+        <div className="way-alt-body">
+          {botNote}
+          {botSteps}
         </div>
-        <p className="small muted">No bot in your channel. Paste a code into the description to show it’s yours, and Tally reads the channel from outside.</p>
-        <ul className="track-list">
-          <li>
-            <IconCheck size={15} /> No admin rights and no Telegram link needed
-          </li>
-          <li>
-            <IconCheck size={15} /> Past posts, views, forwards and reactions, like with the bot
-          </li>
-          <li className="off">
-            <IconX size={15} /> New posts show up within about 5 minutes, not instantly
-          </li>
-          <li className="off">
-            <IconX size={15} /> Public channels only (with an @username)
-          </li>
-          <li className="off">
-            <IconX size={15} /> No contributors: other admins can’t join it
-          </li>
-        </ul>
-        {byDescription.ok ? (
-          <DescriptionClaimForm />
-        ) : (
-          <p className="small faint">{isAdmin(user) || mode === 'development' ? byDescription.reason : 'Not available on this server yet.'}</p>
-        )}
-        <p className="faint small">Add the bot later and the channel switches to instant updates by itself.</p>
-      </section>
+      </details>
+    </div>
+  ) : (
+    <div className="connect-ways">
+      {isAdmin(user) && mode === 'live' ? <p className="small faint">Code connect is off: {byDescription.reason}</p> : null}
+      {botNote}
+      {botSteps}
     </div>
   );
 
@@ -207,9 +178,7 @@ async function Channels() {
               </div>
               {c.statusDetail && c.status !== 'active' ? <p className="ch-detail">{c.statusDetail}</p> : null}
               {c.status === 'active' && c.trackedBy === 'description' ? (
-                <p className="ch-detail">
-                  Connected with a description code: new posts show up within about 5 minutes. Add {botName} as an admin to get them instantly and let the channel’s other admins join as contributors.
-                </p>
+                <p className="ch-detail">New posts show up within about 5 minutes.</p>
               ) : null}
               <dl className="ch-stats" style={{ margin: 0 }}>
                 <div>
@@ -320,7 +289,6 @@ async function Channels() {
             <section className="panel" aria-label="Setup">
               <div className="panel-head">
                 <h2 className="panel-title">Connect a channel</h2>
-                <span className="panel-sub">Two ways: pick one</span>
               </div>
               {setup}
             </section>
@@ -371,7 +339,7 @@ async function Channels() {
               </li>
             </ul>
             <p className="faint small" style={{ marginTop: 14, paddingTop: 12, borderTop: '1px solid var(--line)' }}>
-              Read-only. The bot never posts, edits or deletes anything.
+              Read-only. Tally never posts, edits or deletes anything.
             </p>
           </section>
         </div>
