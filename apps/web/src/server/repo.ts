@@ -1063,6 +1063,243 @@ export function popularPostsFor(userId: string, since: string, minReactions: num
   }));
 }
 
+// ─── Overview: the feed ─────────────────────────────────────────────────────
+//
+// The dashboard's middle column: posts from the person's own channels, the
+// channels they starred and the channels of creators they follow, with
+// posts from other public channels mixed in as suggestions. Same visibility
+// rule as above. The rows only say which posts exist; their full text and
+// pictures are read from Telegram when the feed is shown (see
+// server/liveFeed.ts) and never stored.
+
+export interface FeedPostRow extends Post {
+  /** Telegram message ids of every item, the post's own first (several for an album). */
+  messageIds: number[];
+  /** In one of the viewer's own channels. */
+  yours: boolean;
+  /** Reactions, for picking suggestions. */
+  reactions: number;
+}
+
+const FEED_COLUMNS = `p.*, c.platform, c.user_id = ?1 AS yours,
+  COALESCE(CAST(json_extract(p.metrics_json, '$.reactions.value') AS INTEGER), 0) AS reactions,
+  (SELECT group_concat(m.external_id) FROM post_members m WHERE m.post_id = p.id) AS member_ids`;
+const FOLLOWED = `(c.id IN (SELECT channel_id FROM channel_stars WHERE user_id = ?1) OR c.user_id IN (SELECT followee_id FROM follows WHERE follower_id = ?1))`;
+
+function toFeedRow(r: Row): FeedPostRow {
+  const ids = [String(r.external_id), ...String(r.member_ids ?? '').split(',')].map(Number).filter((n) => Number.isInteger(n) && n > 0);
+  return { ...toPost(r), messageIds: [...new Set(ids)].sort((a, b) => a - b), yours: Number(r.yours) === 1, reactions: Number(r.reactions ?? 0) };
+}
+
+/** Newest posts in your own channels and the ones you follow or starred, published in [since, before). */
+export function followingPosts(userId: string, before: string | null, since: string, limit: number): FeedPostRow[] {
+  return (
+    getDb()
+      .prepare(
+        `SELECT ${FEED_COLUMNS}
+         FROM posts p JOIN channels c ON c.id = p.channel_id JOIN users o ON o.id = c.user_id
+         WHERE (c.user_id = ?1 OR (o.profile_public = 1 AND o.suspended_at IS NULL AND ${FOLLOWED}))
+           AND (?2 IS NULL OR p.published_at < ?2) AND p.published_at >= ?3
+         ORDER BY p.published_at DESC LIMIT ?4`,
+      )
+      .all(userId, before, since, limit) as Row[]
+  ).map(toFeedRow);
+}
+
+/** Every post from the channels you starred and those of creators you follow (not your own), older than `before`, newest first. */
+export function followedOnlyPosts(userId: string, before: string | null, limit: number): FeedPostRow[] {
+  return (
+    getDb()
+      .prepare(
+        `SELECT ${FEED_COLUMNS}
+         FROM posts p JOIN channels c ON c.id = p.channel_id JOIN users o ON o.id = c.user_id
+         WHERE c.user_id != ?1 AND o.profile_public = 1 AND o.suspended_at IS NULL AND ${FOLLOWED}
+           AND (?2 IS NULL OR p.published_at < ?2)
+         ORDER BY p.published_at DESC LIMIT ?3`,
+      )
+      .all(userId, before, limit) as Row[]
+  ).map(toFeedRow);
+}
+
+// ─── Discover: channels and people to suggest ───────────────────────────────
+//
+// Candidates with the signals server/discover.ts scores them by. Channels:
+// public, not yours, not starred yet, not run by someone you already follow
+// (their posts already reach you). People: public, not you, not followed yet.
+
+export interface ChannelCandidate {
+  channel: ChannelRecord;
+  /** Posts, reactions, views and forwards since `since`. */
+  posts: number;
+  reactions: number;
+  views: number;
+  forwards: number;
+  stars: number;
+  /** How many people you follow starred it, and one of their names. */
+  starredByFollowed: number;
+  starredByName: string | null;
+}
+
+export function discoverChannelCandidates(userId: string, since: string, limit = 300): ChannelCandidate[] {
+  const metric = (k: string) => `COALESCE(SUM(CAST(json_extract(p.metrics_json, '$.${k}.value') AS INTEGER)), 0)`;
+  return (
+    getDb()
+      .prepare(
+        `SELECT c.*, COUNT(p.id) AS n_posts, ${metric('reactions')} AS n_reactions, ${metric('views')} AS n_views, ${metric('forwards')} AS n_forwards,
+           (SELECT COUNT(*) FROM channel_stars s WHERE s.channel_id = c.id) AS n_stars,
+           (SELECT COUNT(*) FROM channel_stars s JOIN follows f ON f.followee_id = s.user_id AND f.follower_id = ?1 WHERE s.channel_id = c.id) AS n_friend_stars,
+           (SELECT u.name FROM channel_stars s JOIN follows f ON f.followee_id = s.user_id AND f.follower_id = ?1 JOIN users u ON u.id = s.user_id
+             WHERE s.channel_id = c.id AND u.profile_public = 1 ORDER BY s.created_at DESC LIMIT 1) AS friend_name
+         FROM channels c JOIN users o ON o.id = c.user_id
+         LEFT JOIN posts p ON p.channel_id = c.id AND p.published_at >= ?2
+         WHERE c.user_id != ?1 AND o.profile_public = 1 AND o.suspended_at IS NULL AND c.status != 'disconnected'
+           AND c.id NOT IN (SELECT channel_id FROM channel_stars WHERE user_id = ?1)
+           AND c.user_id NOT IN (SELECT followee_id FROM follows WHERE follower_id = ?1)
+         GROUP BY c.id
+         LIMIT ?3`,
+      )
+      .all(userId, since, limit) as Row[]
+  ).map((r) => ({
+    channel: toChannel(r),
+    posts: Number(r.n_posts),
+    reactions: Number(r.n_reactions),
+    views: Number(r.n_views),
+    forwards: Number(r.n_forwards),
+    stars: Number(r.n_stars),
+    starredByFollowed: Number(r.n_friend_stars),
+    starredByName: str(r.friend_name),
+  }));
+}
+
+export interface PersonCandidate {
+  id: string;
+  name: string;
+  handle: string;
+  avatarUrl: string | null;
+  bio: string | null;
+  createdAt: string;
+  followers: number;
+  /** They follow you. */
+  followsYou: boolean;
+  /** How many people you follow follow them, and one of their names. */
+  followedByFollowed: number;
+  followedByName: string | null;
+  /** Reactions on their channels' posts since `since`. */
+  reactions: number;
+  channels: number;
+}
+
+export function discoverPeopleCandidates(userId: string, since: string, excludeIds: string[], limit = 300): PersonCandidate[] {
+  const skip = [userId, ...excludeIds];
+  return (
+    getDb()
+      .prepare(
+        `SELECT u.id, u.name, u.handle, u.avatar_url, u.bio, u.created_at,
+           (SELECT COUNT(*) FROM follows f JOIN users fu ON fu.id = f.follower_id WHERE f.followee_id = u.id AND fu.profile_public = 1 AND fu.suspended_at IS NULL) AS n_followers,
+           EXISTS (SELECT 1 FROM follows f WHERE f.follower_id = u.id AND f.followee_id = ?1) AS follows_you,
+           (SELECT COUNT(*) FROM follows f JOIN follows mine ON mine.followee_id = f.follower_id AND mine.follower_id = ?1 WHERE f.followee_id = u.id) AS n_friend_follows,
+           (SELECT fu.name FROM follows f JOIN follows mine ON mine.followee_id = f.follower_id AND mine.follower_id = ?1 JOIN users fu ON fu.id = f.follower_id
+             WHERE f.followee_id = u.id AND fu.profile_public = 1 ORDER BY f.created_at DESC LIMIT 1) AS friend_name,
+           (SELECT COALESCE(SUM(CAST(json_extract(p.metrics_json, '$.reactions.value') AS INTEGER)), 0)
+             FROM posts p JOIN channels c ON c.id = p.channel_id WHERE c.user_id = u.id AND p.published_at >= ?2) AS n_reactions,
+           (SELECT COUNT(*) FROM channels c WHERE c.user_id = u.id AND c.status != 'disconnected') AS n_channels
+         FROM users u
+         WHERE u.profile_public = 1 AND u.suspended_at IS NULL
+           AND u.id NOT IN (${skip.map((_, i) => `?${i + 4}`).join(',')})
+           AND u.id NOT IN (SELECT followee_id FROM follows WHERE follower_id = ?1)
+         LIMIT ?3`,
+      )
+      .all(userId, since, limit, ...skip) as Row[]
+  ).map((r) => ({
+    id: String(r.id),
+    name: String(r.name),
+    handle: String(r.handle),
+    avatarUrl: str(r.avatar_url),
+    bio: str(r.bio),
+    createdAt: String(r.created_at),
+    followers: Number(r.n_followers),
+    followsYou: Number(r.follows_you) === 1,
+    followedByFollowed: Number(r.n_friend_follows),
+    followedByName: str(r.friend_name),
+    reactions: Number(r.n_reactions),
+    channels: Number(r.n_channels),
+  }));
+}
+
+/**
+ * Suggestions: posts from public channels that aren't yours and that you
+ * neither starred nor follow the creator of, published in [after, before).
+ * `by: 'reactions'` picks the liveliest in that span; `'time'` the newest.
+ */
+export function suggestedPosts(userId: string, opts: { before: string | null; after: string | null; limit: number; by: 'reactions' | 'time' }): FeedPostRow[] {
+  return (
+    getDb()
+      .prepare(
+        `SELECT ${FEED_COLUMNS}
+         FROM posts p JOIN channels c ON c.id = p.channel_id JOIN users o ON o.id = c.user_id
+         WHERE c.user_id != ?1 AND o.profile_public = 1 AND o.suspended_at IS NULL AND NOT ${FOLLOWED}
+           AND (?2 IS NULL OR p.published_at < ?2) AND (?3 IS NULL OR p.published_at >= ?3)
+         ORDER BY ${opts.by === 'reactions' ? 'reactions DESC, ' : ''}p.published_at DESC LIMIT ?4`,
+      )
+      .all(userId, opts.before, opts.after, opts.limit) as Row[]
+  ).map(toFeedRow);
+}
+
+/**
+ * Trending candidates: posts since `since` with more than `minReactions`
+ * reactions, from the viewer's own channels and every channel whose page
+ * opens (public, unsuspended owner). server/feed.ts ranks them. A null
+ * viewer (signed out) sees public channels only.
+ */
+export function trendingCandidates(viewerId: string | null, since: string, minReactions: number, limit = 400): FeedPostRow[] {
+  return (
+    getDb()
+      .prepare(
+        `SELECT ${FEED_COLUMNS}
+         FROM posts p JOIN channels c ON c.id = p.channel_id JOIN users o ON o.id = c.user_id
+         WHERE (c.user_id = ?1 OR (o.profile_public = 1 AND o.suspended_at IS NULL)) AND p.published_at >= ?2
+           AND COALESCE(CAST(json_extract(p.metrics_json, '$.reactions.value') AS INTEGER), 0) > ?3
+         ORDER BY p.published_at DESC LIMIT ?4`,
+      )
+      .all(viewerId ?? '', since, minReactions, limit) as Row[]
+  ).map(toFeedRow);
+}
+
+/** One post of a channel by its Telegram message id; an album item's id finds its album. */
+export function getFeedPost(channelId: string, externalId: string, viewerId: string | null): FeedPostRow | null {
+  const r = getDb()
+    .prepare(
+      `SELECT ${FEED_COLUMNS} FROM posts p JOIN channels c ON c.id = p.channel_id
+       WHERE p.channel_id = ?2 AND (p.external_id = ?3 OR p.id = (SELECT post_id FROM post_members WHERE channel_id = ?2 AND external_id = ?3))
+       LIMIT 1`,
+    )
+    .get(viewerId ?? '', channelId, externalId) as Row | undefined;
+  return r ? toFeedRow(r) : null;
+}
+
+/** A channel's newest posts, leaving one out (the post being viewed). */
+export function channelRecentFeedPosts(channelId: string, excludePostId: string, viewerId: string | null, limit: number): FeedPostRow[] {
+  return (
+    getDb()
+      .prepare(`SELECT ${FEED_COLUMNS} FROM posts p JOIN channels c ON c.id = p.channel_id WHERE p.channel_id = ?2 AND p.id != ?3 ORDER BY p.published_at DESC LIMIT ?4`)
+      .all(viewerId ?? '', channelId, excludePostId, limit) as Row[]
+  ).map(toFeedRow);
+}
+
+/** Whether this Telegram message id is one of the channel's stored posts (or an album item of one). */
+export function channelHasMessage(channelId: string, externalId: string): boolean {
+  return !!getDb()
+    .prepare('SELECT 1 FROM posts WHERE channel_id = ?1 AND external_id = ?2 UNION SELECT 1 FROM post_members WHERE channel_id = ?1 AND external_id = ?2 LIMIT 1')
+    .get(channelId, externalId);
+}
+
+/** Whether the channel's owner has a public, unsuspended profile (its page opens). */
+export function channelOwnerVisible(channelId: string): boolean {
+  return !!getDb()
+    .prepare('SELECT 1 FROM channels c JOIN users u ON u.id = c.user_id WHERE c.id = ? AND u.profile_public = 1 AND u.suspended_at IS NULL')
+    .get(channelId);
+}
+
 /** The people who followed this person most recently (public, unsuspended), newest first. */
 export function recentFollowers(userId: string, limit = 5): { user: ProfileSummary; at: string }[] {
   return (

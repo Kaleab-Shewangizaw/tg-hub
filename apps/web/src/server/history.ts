@@ -156,7 +156,7 @@ function friendlyError(e: unknown): string {
 }
 
 /** One MTProto session per bot token, kept so we don't log in on every run (Telegram limits bot logins). */
-async function connect(creds?: { apiId: string; apiHash: string }): Promise<TelegramClient> {
+export async function connect(creds?: { apiId: string; apiHash: string }): Promise<TelegramClient> {
   const s = { ...botSettings(), ...creds };
   const tokenId = sha256(s.botToken!).slice(0, 16);
   let saved: { tokenId: string; session: string } | null = null;
@@ -210,7 +210,7 @@ async function fetchHistory(channelId: string) {
 }
 
 /** Bots may refer to a channel they're in with access_hash 0 to get the real one. */
-async function resolveChannel(client: TelegramClient, bareId: string): Promise<Api.InputChannel> {
+export async function resolveChannel(client: TelegramClient, bareId: string): Promise<Api.InputChannel> {
   const found = await client.invoke(new Api.channels.GetChannels({ id: [new Api.InputChannel({ channelId: helpers.returnBigInt(bareId), accessHash: helpers.returnBigInt(0) })] }));
   const chat = found.chats.find((c): c is Api.Channel => c instanceof Api.Channel);
   if (!chat) throw new Error('CHANNEL_INVALID');
