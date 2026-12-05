@@ -113,7 +113,9 @@ function PostDialog({ post, onClose }: { post: PostDetails; onClose: () => void 
         <footer className="pd-foot">
           {post.url ? null : <p className="faint small pd-foot-note">This post is in a private channel, so there’s no public link to it on Telegram.</p>}
           {post.path ? (
-            <Link className="btn btn-accent" href={post.path}>
+            // Closed first: a modal left open while the page changes stays in the top layer, so the
+            // next page can't be clicked and the dialog comes back misplaced on returning.
+            <Link className="btn btn-accent" href={post.path} onClick={() => ref.current?.close()}>
               See the post
             </Link>
           ) : null}
