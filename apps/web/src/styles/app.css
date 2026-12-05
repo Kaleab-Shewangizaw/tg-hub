@@ -3503,6 +3503,29 @@ a.pchannel-title:hover {
   margin: 0;
   font-size: 14px;
 }
+/* For you: where the new posts end, and the bottom of the endless list. */
+.ffeed-caught {
+  display: grid;
+  gap: 4px;
+  justify-items: center;
+  margin: 8px 0;
+  padding: 22px 16px;
+  text-align: center;
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+  list-style: none;
+}
+.ffeed-caught strong {
+  font-size: 15px;
+}
+.ffeed-loading,
+.ffeed-end {
+  display: grid;
+  place-items: center;
+  min-height: 64px;
+  margin: 0;
+  text-align: center;
+}
 .ffeed-more {
   display: flex;
   width: fit-content;

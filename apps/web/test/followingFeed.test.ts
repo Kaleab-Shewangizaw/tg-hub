@@ -1,15 +1,20 @@
 import { mkdtempSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+
+// Feed cards open their post with the app router, which isn't mounted in a test render.
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push: () => {} }), redirect: () => { throw new Error('redirect'); } }));
 
 process.env.DATA_DIR = mkdtempSync(path.join(os.tmpdir(), 'tally-ffeed-'));
 delete process.env.TELEGRAM_BOT_TOKEN;
 
 describe('Dashboard: the feed', () => {
-  it('shows the last 3 days of your channels and the ones you follow, newest first, with a few suggestions mixed in', async () => {
+  it('For you: ranked batches with no repeats, suggestions mixed in, seen posts after "caught up", private channels never', async () => {
     const repo = await import('@/server/repo');
-    const { loadFollowingFeed } = await import('@/server/feed');
+    const { loadForYou, FOR_YOU_PAGE } = await import('@/server/feed');
+    const { forYouItems } = await import('@/components/FollowingFeed');
+    const { renderToString } = await import('react-dom/server');
     let n = 0;
     const make = (name: string, isPublic = true) => {
       const u = repo.createUser({ email: `ff${++n}@example.com`, name, passwordHash: 'x', settings: repo.defaultSettings('UTC') })!;
@@ -40,29 +45,42 @@ describe('Dashboard: the feed', () => {
     post(hidden.id, '1', 1, 900); // private owner: never suggested
     post(zeds.id, 'a', 2.5, 5);
     post(zeds.id, 'b', 5, 50);
-    post(zeds.id, 'c', 30, 100); // older than the first page's span
-    post(adas.id, 'old', 80, 0); // more than 3 days ago: not in the feed
-    post(zeds.id, 'old', 80, 999);
+    post(zeds.id, 'c', 30, 100);
+    post(adas.id, 'old', 24 * 40, 0); // past the 30-day windows, from someone you follow: not in For you
+    post(zeds.id, 'old', 24 * 40, 999); // a popular older suggestion: after "caught up"
 
-    const load = (before: string | null) => loadFollowingFeed(me, before);
-    const first = await load(null);
-    expect(first.posts).toHaveLength(22);
-    expect(first.posts.slice(0, 6).map((p) => `${p.channel.title}:${p.preview}`)).toEqual(['Mine:post 1', 'Ada:post 1', 'Bo:post 1', 'Ada:post 2', 'Zed:post a', 'Ada:post 3']);
-    expect(first.posts[0]!.yours).toBe(true);
-    expect(first.posts.filter((p) => p.suggested).map((p) => p.preview)).toEqual(['post a', 'post b']);
-    expect(first.posts.some((p) => p.channel.title === 'Hidden')).toBe(false);
-    expect(first.posts.every((p) => p.live === null)).toBe(true); // no bot here: stored previews
-    expect(first.older).toBe(at(18));
+    const exclude = new Set<string>();
+    const first = await loadForYou(me, { seed: 1, exclude });
+    expect(first.posts).toHaveLength(FOR_YOU_PAGE);
+    expect(first.done).toBe(false);
+    expect(first.posts.some(({ post }) => post.channel.title === 'Hidden')).toBe(false);
+    expect(first.posts.some(({ post }) => post.suggested)).toBe(true);
+    expect(first.posts.every(({ stale }) => !stale)).toBe(true);
+    expect(first.posts.every(({ post }) => post.live === null)).toBe(true); // no bot here: stored previews
     // Telegram leaves reactions out over MTProto: the stored counts show.
-    expect(first.posts.find((p) => p.preview === 'post b')).toMatchObject({ reactions: 50, reactionList: [] });
-    repo.mergePostMetrics(mine.id, '1', { reactions: { value: 26, breakdown: [{ label: '❤', count: 7 }, { label: '👍', count: 19 }], observedAt: at(0) } });
-    const again = await load(null);
-    expect(again.posts[0]).toMatchObject({ reactions: 26, reactionList: [{ emoji: '👍', count: 19 }, { emoji: '❤', count: 7 }] });
+    expect(first.posts.find(({ post }) => post.preview === 'post b')?.post).toMatchObject({ reactions: 50, reactionList: [] });
 
-    // The posts you follow run out: the rest of the page is suggestions, newest first.
-    const second = await load(first.older);
-    expect(second.posts.map((p) => `${p.channel.title}:${p.preview}`)).toEqual(['Ada:post 19', 'Ada:post 20', 'Ada:post 21', 'Ada:post 22', 'Ada:post 23', 'Ada:post 24', 'Ada:post 25', 'Zed:post c']);
-    expect(second.older).toBeNull();
+    first.ids.forEach((id) => exclude.add(id));
+    const second = await loadForYou(me, { seed: 1, exclude });
+    expect(second.done).toBe(true);
+    const all = [...first.posts, ...second.posts];
+    expect(new Set(all.map(({ post }) => post.id)).size).toBe(all.length); // no repeats
+    // Ada's 40-day-old post is past the windows and isn't a suggestion (you follow her): only Zed's shows.
+    expect(all.filter(({ post }) => post.preview === 'post old').map(({ post }) => post.channel.title)).toEqual(['Zed']);
+    expect(all.find(({ post }) => post.channel.title === 'Zed' && post.preview === 'post old')!.stale).toBe(true);
+
+    // Seen posts move behind "you're all caught up" on the next visit.
+    const seenOne = first.posts[0]!.post;
+    expect(repo.markPostsSeen(me.id, [seenOne.id, 'no-such-post'])).toBe(1);
+    const next = await loadForYou(me, { seed: 2, exclude: new Set() });
+    expect(next.posts[0]!.post.id).not.toBe(seenOne.id);
+    const later = await loadForYou(me, { seed: 2, exclude: new Set(next.ids) });
+    expect(later.posts.find(({ post }) => post.id === seenOne.id)?.stale).toBe(true);
+    const html = renderToString(forYouItems(later, false).node as React.ReactElement);
+    expect(html).toContain('You’re all caught up');
+    expect(html).toContain(`data-feed-id="${seenOne.id}"`);
+    expect(forYouItems(later, true).dividerShown).toBe(true);
+    expect(renderToString(forYouItems(later, true).node as React.ReactElement)).not.toContain('all caught up');
 
     // The Following tab: only channels you follow or starred; not yours, no suggestions, no time limit.
     const { loadFollowingOnly } = await import('@/server/feed');

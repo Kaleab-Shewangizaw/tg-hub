@@ -3,6 +3,7 @@ import { addDays, localDate, zonedTimeToUtc, type MetricValue, type PostKind } f
 import { postPath } from '@/components/channelPath';
 import { channelPhotos } from './channelPhotos';
 import { scoreChannel, scorePerson, topSuggestions } from './discover';
+import { FOR_YOU_WINDOWS_DAYS, rankForYou } from './forYou';
 import { isLiveReadable, readPosts, type LivePost } from './liveFeed';
 import * as repo from './repo';
 import { TALLY_USER_ID } from './system';
@@ -245,30 +246,51 @@ export function loadFeed(viewer: repo.UserRecord, now = new Date()): Feed {
 // ─── The dashboard's middle column ──────────────────────────────────────────
 
 export const FOLLOWING_PAGE = 20;
-/** The feed covers this many days; older posts live on channel pages. */
-export const FEED_WINDOW_DAYS = 3;
-/** Suggested posts mixed into a full page of posts you follow. */
-export const SUGGESTED_PER_PAGE = 5;
+/** Posts per batch of the For you feed. */
+export const FOR_YOU_PAGE = 20;
+const FOR_YOU_POOL = { yours: 600, suggested: 300, older: 100 };
+
+export interface ForYouBatch {
+  /** The batch in order; `stale` marks posts past "you're all caught up". */
+  posts: { post: FollowingPost; stale: boolean }[];
+  /** Every post this batch took, shown or not (one deleted on Telegram drops out): leave them out of the next. */
+  ids: string[];
+  /** Nothing more to show. */
+  done: boolean;
+}
 
 /**
- * The feed: the last 3 days of posts in your own channels, channels you
- * starred and creators you follow, newest first, 20 at a time, with up to 5
- * suggestions per page from other public channels: the posts with the most
- * reactions in the same span of time, mixed in by date. Once the posts you
- * follow run out, suggestions fill the page, newest first.
+ * The For you feed, one batch at a time, ranked (see server/forYou.ts): your
+ * channels, the ones you follow or starred and suggestions from other public
+ * channels over the last 30 days, then popular older posts and what you've
+ * already seen. `seed` stays the same for one visit, so batches follow on from
+ * each other; `exclude` is every post the visit has shown so far.
  */
-export async function loadFollowingFeed(viewer: repo.UserRecord, before: string | null, now = new Date()): Promise<{ posts: FollowingPost[]; older: string | null }> {
-  const since = new Date(now.getTime() - FEED_WINDOW_DAYS * 86_400_000).toISOString();
-  const followed = repo.followingPosts(viewer.id, before, since, FOLLOWING_PAGE + 1);
-  const full = followed.length > FOLLOWING_PAGE;
-  const mine = followed.slice(0, FOLLOWING_PAGE);
-  const suggestLimit = full ? SUGGESTED_PER_PAGE : FOLLOWING_PAGE - mine.length + SUGGESTED_PER_PAGE;
-  const suggested = repo.suggestedPosts(viewer.id, { before, after: full ? mine.at(-1)!.publishedAt : since, limit: suggestLimit + 1, by: full ? 'reactions' : 'time' });
-  const moreSuggested = !full && suggested.length > suggestLimit;
-  const page = [...mine.map((r) => ({ r, suggested: false })), ...suggested.slice(0, suggestLimit).map((r) => ({ r, suggested: true }))].sort((a, b) => b.r.publishedAt.localeCompare(a.r.publishedAt));
-  const posts = await hydrate(page);
-  const older = full || moreSuggested ? (page.at(-1)?.r.publishedAt ?? null) : null;
-  return { posts, older };
+export async function loadForYou(viewer: repo.UserRecord, opts: { seed: number; exclude: ReadonlySet<string> }, now = new Date()): Promise<ForYouBatch> {
+  const days = FOR_YOU_WINDOWS_DAYS.at(-1)!;
+  const since = new Date(now.getTime() - days * 86_400_000).toISOString();
+  const seen = repo.seenPostIds(viewer.id, now);
+  const rows = [
+    ...repo.followingPosts(viewer.id, null, since, FOR_YOU_POOL.yours).map((r) => ({ r, suggested: false })),
+    ...repo.suggestedPosts(viewer.id, { before: null, after: since, limit: FOR_YOU_POOL.suggested, by: 'reactions' }).map((r) => ({ r, suggested: true })),
+    ...repo.suggestedPosts(viewer.id, { before: since, after: null, limit: FOR_YOU_POOL.older, by: 'reactions' }).map((r) => ({ r, suggested: true })),
+  ];
+  const candidates = rows.map(({ r, suggested }) => ({
+    id: r.id,
+    channelId: r.channelId,
+    publishedAt: r.publishedAt,
+    reactions: r.reactions,
+    forwards: r.metrics.forwards?.value ?? 0,
+    yours: r.yours,
+    suggested,
+    seen: seen.has(r.id),
+    row: r,
+  }));
+  const left = rankForYou(candidates, opts.seed, now.getTime()).filter((x) => !opts.exclude.has(x.item.id));
+  const batch = left.slice(0, FOR_YOU_PAGE);
+  const stale = new Map(batch.map((x) => [x.item.id, x.stale]));
+  const posts = await hydrate(batch.map((x) => ({ r: x.item.row, suggested: x.item.suggested })));
+  return { posts: posts.map((post) => ({ post, stale: stale.get(post.id) ?? false })), ids: batch.map((x) => x.item.id), done: left.length <= FOR_YOU_PAGE };
 }
 
 /** The Following tab: every post from the channels you starred and those of creators you follow, newest first, 20 at a time. */

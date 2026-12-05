@@ -328,6 +328,16 @@ const MIGRATIONS: Migration[] = [
   // 18: how Tally gets a channel's new posts: 'bot' (the bot is an admin and Telegram
   // pushes them) or 'description' (proven with a code in the description; read every few minutes).
   `ALTER TABLE channels ADD COLUMN tracked_by TEXT NOT NULL DEFAULT 'bot';`,
+  // 19: which feed posts each person has scrolled past, so For you shows something new; only ids, kept 14 days.
+  `
+  CREATE TABLE feed_seen (
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    post_id TEXT NOT NULL REFERENCES posts(id) ON DELETE CASCADE,
+    seen_at TEXT NOT NULL,
+    PRIMARY KEY (user_id, post_id)
+  );
+  CREATE INDEX feed_seen_at ON feed_seen(seen_at);
+  `,
 ];
 
 function migrate(db: DatabaseSync) {

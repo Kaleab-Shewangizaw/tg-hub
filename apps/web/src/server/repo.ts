@@ -1151,6 +1151,31 @@ export function followingPosts(userId: string, before: string | null, since: str
   ).map(toFeedRow);
 }
 
+/** How long a post counts as seen in the For you feed. */
+export const FEED_SEEN_DAYS = 14;
+
+/** Posts the person scrolled past in the feed (ids of posts that exist; at most 200 at a time). */
+export function markPostsSeen(userId: string, postIds: string[], at = nowIso()): number {
+  const ids = [...new Set(postIds)].slice(0, 200);
+  if (ids.length === 0) return 0;
+  return Number(
+    getDb()
+      .prepare(
+        `INSERT INTO feed_seen (user_id, post_id, seen_at)
+         SELECT ?, id, ? FROM posts WHERE id IN (${ids.map(() => '?').join(',')})
+         ON CONFLICT (user_id, post_id) DO UPDATE SET seen_at = excluded.seen_at`,
+      )
+      .run(userId, at, ...ids).changes,
+  );
+}
+
+/** Posts the person has seen in the feed in the last two weeks. */
+export function seenPostIds(userId: string, now = new Date()): Set<string> {
+  const since = new Date(now.getTime() - FEED_SEEN_DAYS * DAY_MS).toISOString();
+  const rows = getDb().prepare('SELECT post_id FROM feed_seen WHERE user_id = ? AND seen_at >= ?').all(userId, since) as Row[];
+  return new Set(rows.map((r) => String(r.post_id)));
+}
+
 /** Every post from the channels you starred and those of creators you follow (not your own), older than `before`, newest first. */
 export function followedOnlyPosts(userId: string, before: string | null, limit: number): FeedPostRow[] {
   return (
@@ -1822,6 +1847,7 @@ export function purgeExpired(now = new Date()): Record<string, number> {
     devOutbox: run('DELETE FROM dev_outbox WHERE created_at < ?', ago(30)),
     telegramLogins: run('DELETE FROM telegram_logins WHERE expires_at < ?', ago(1)),
     passwordResets: run('DELETE FROM password_resets WHERE expires_at < ?', iso),
+    feedSeen: run('DELETE FROM feed_seen WHERE seen_at < ?', ago(FEED_SEEN_DAYS)),
   }));
 }
 

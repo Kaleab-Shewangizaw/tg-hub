@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import type { FollowingPost } from '@/server/feed';
+import type { FollowingPost, ForYouBatch } from '@/server/feed';
 import type { LiveMedia, LivePost, TextEntity } from '@/server/liveFeed';
 import { ChannelAvatar } from './ChannelAvatar';
 import { channelPath } from './channelPath';
@@ -43,7 +43,7 @@ export function FeedTabsNav({ tab, basePath }: { tab: FeedTab; basePath: string 
 const EMPTY: Record<FeedTab, React.ReactNode> = {
   foryou: (
     <>
-      No posts in the last 3 days. Star channels or follow creators on <Link href="/explore">Explore</Link> and their new posts show up here.
+      Nothing here yet. Star channels or follow creators on <Link href="/explore">Explore</Link> and their posts show up here.
     </>
   ),
   following: (
@@ -82,12 +82,37 @@ export function FollowingFeed({ tab, posts, older, basePath }: { tab: FeedTab; p
   );
 }
 
-/** One post as a card: opens the post's own page when clicked. `rank` numbers it on the Trending page. */
-export function FeedPost({ post: p, rank }: { post: FollowingPost; rank?: number }) {
+/**
+ * A batch of the For you feed as list items, with "you're all caught up"
+ * before the first post past it (once per visit: `dividerShown` says whether
+ * an earlier batch put it on the page already). Each card carries its id, so
+ * the page can tell which ones were scrolled past.
+ */
+export function forYouItems(batch: ForYouBatch, dividerShown: boolean): { node: React.ReactNode; dividerShown: boolean } {
+  let shown = dividerShown;
+  const items = batch.posts.flatMap(({ post, stale }) => {
+    const out: React.ReactNode[] = [];
+    if (stale && !shown) {
+      shown = true;
+      out.push(
+        <li key="caught-up" className="ffeed-caught">
+          <strong>You’re all caught up</strong>
+          <span className="small muted">You’ve seen the new posts. Here are popular ones from around Tally and some you’ve seen before.</span>
+        </li>,
+      );
+    }
+    out.push(<FeedPost key={post.id} post={post} trackId={post.id} />);
+    return out;
+  });
+  return { node: <>{items}</>, dividerShown: shown };
+}
+
+/** One post as a card: opens the post's own page when clicked. `rank` numbers it on the Trending page; `trackId` marks it for "seen" in For you. */
+export function FeedPost({ post: p, rank, trackId }: { post: FollowingPost; rank?: number; trackId?: string }) {
   const live = p.live;
   const { reactions, views } = p;
   return (
-    <PostCardLink href={p.path} className="fpost is-linked">
+    <PostCardLink href={p.path} className="fpost is-linked" feedId={trackId}>
       <header className="fpost-head">
         {rank ? <span className={`fpost-rank r${Math.min(rank, 4)}`}>{rank}</span> : null}
         <Link href={channelPath(p.channel)} className="fpost-avatar" tabIndex={-1} aria-hidden>

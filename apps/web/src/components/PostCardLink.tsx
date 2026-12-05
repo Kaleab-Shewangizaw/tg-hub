@@ -9,11 +9,12 @@ import { useRouter } from 'next/navigation';
  * card's timestamp is a real link to the same page, for keyboards and screen
  * readers.
  */
-export function PostCardLink({ href, className, children }: { href: string; className: string; children: React.ReactNode }) {
+export function PostCardLink({ href, className, feedId, children }: { href: string; className: string; feedId?: string; children: React.ReactNode }) {
   const router = useRouter();
   return (
     <li
       className={className}
+      data-feed-id={feedId}
       onClick={(e) => {
         if ((e.target as Element).closest('a, button, [tabindex], dialog')) return;
         if (window.getSelection()?.toString()) return;

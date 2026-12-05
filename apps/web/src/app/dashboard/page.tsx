@@ -1,5 +1,7 @@
+import { randomInt } from 'node:crypto';
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { connection } from 'next/server';
 import { Suspense } from 'react';
 import { formatLongDate, zonedParts } from '@emberly/core';
 import { ChannelStatusChip } from '@/components/ChannelStatus';
@@ -8,12 +10,13 @@ import { OverviewFeed } from '@/components/OverviewFeed';
 import { LeftSidebar } from '@/components/OverviewSidebar';
 import { CenterDashboard, ProgressCard } from '@/components/TodayDashboard';
 import { IconArrow, IconInfo, IconTelegram } from '@/components/icons';
-import { FeedTabsNav, FollowingFeed, type FeedTab } from '@/components/FollowingFeed';
+import { FeedTabsNav, FollowingFeed, forYouItems, type FeedTab } from '@/components/FollowingFeed';
+import { ForYouFeed } from '@/components/ForYouFeed';
 import { DashboardSkeleton, PanelSkeleton } from '@/components/Skeletons';
 import { requireUser } from '@/server/auth';
 import { channelPhotos } from '@/server/channelPhotos';
 import { loadContributedDashboard, loadDashboard } from '@/server/dashboard';
-import { loadFeed, loadFollowingFeed, loadFollowingOnly, loadTrendingPage } from '@/server/feed';
+import { loadFeed, loadFollowingOnly, loadForYou, loadTrendingPage } from '@/server/feed';
 import * as repo from '@/server/repo';
 
 export const metadata: Metadata = { title: 'Overview' };
@@ -227,7 +230,15 @@ async function Overview({ searchParams }: { searchParams: Promise<Record<string,
 
 /** One tab of the feed. Its posts are read live from Telegram, so it streams in after the rest of the page. */
 async function FeedColumn({ user, tab, before, basePath }: { user: repo.UserRecord; tab: FeedTab; before: string | null; basePath: string }) {
-  const { posts, older } =
-    tab === 'trending' ? { posts: await loadTrendingPage(user), older: null } : tab === 'following' ? await loadFollowingOnly(user, before) : await loadFollowingFeed(user, before);
+  if (tab === 'foryou') {
+    // A new order on every visit: the seed shuffles posts of similar weight; later batches reuse it.
+    await connection();
+    const seed = randomInt(2 ** 31);
+    const batch = await loadForYou(user, { seed, exclude: new Set() });
+    if (batch.posts.length === 0 && batch.done) return <FollowingFeed tab={tab} posts={[]} older={null} basePath={basePath} />;
+    const { node, dividerShown } = forYouItems(batch, false);
+    return <ForYouFeed initial={node} initialIds={batch.ids} seed={seed} done={batch.done} dividerShown={dividerShown} />;
+  }
+  const { posts, older } = tab === 'trending' ? { posts: await loadTrendingPage(user), older: null } : await loadFollowingOnly(user, before);
   return <FollowingFeed tab={tab} posts={posts} older={older} basePath={basePath} />;
 }
