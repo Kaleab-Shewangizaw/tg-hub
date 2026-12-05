@@ -19,6 +19,10 @@ COPY packages/telegram/package.json packages/telegram/
 RUN --mount=type=cache,id=pnpm,target=/pnpm/store pnpm install --frozen-lockfile --filter "web..."
 COPY packages packages
 COPY apps/web apps/web
+# The public address, for the absolute links (canonical, og:url, og:image) in
+# pages built ahead of time, like the home page. Pages built per request read
+# APP_URL at run time instead. Without it, those links say localhost.
+ARG APP_URL
 RUN pnpm --filter web build
 
 # ── Run ──────────────────────────────────────────────────────────────────────

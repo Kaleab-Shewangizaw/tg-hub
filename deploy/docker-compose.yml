@@ -8,6 +8,10 @@ services:
     build:
       context: ..
       dockerfile: Dockerfile
+      # Pages built ahead of time need the address too. Changing DOMAIN means
+      # rebuilding: docker compose up -d --build
+      args:
+        APP_URL: https://${DOMAIN}
     restart: unless-stopped
     env_file: .env
     environment:

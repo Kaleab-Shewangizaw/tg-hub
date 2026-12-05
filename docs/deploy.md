@@ -86,7 +86,8 @@ nano .env
   e.g. `DOMAIN=203-0-113-7.sslip.io`. sslip.io is a free DNS service that
   points that name at your IP, so Caddy can get a real certificate for it.
   When you buy a domain later, point an `A` record at the server, change
-  `DOMAIN`, and run `docker compose up -d` again.
+  `DOMAIN`, and run `docker compose up -d --build` again (the build bakes the
+  address into pages built ahead of time).
 - Generate secrets with `openssl rand -hex 32` for `TELEGRAM_WEBHOOK_SECRET`
   and `CRON_SECRET`.
 - Put the bot token and API credentials **here** rather than in Admin → Bot.
