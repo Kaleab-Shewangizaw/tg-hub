@@ -1818,6 +1818,30 @@ details > summary::-webkit-details-marker {
   --ms-sky-b: #f6f8fa;
   --ms-1: #0891b2;
 }
+.ms.is-photo {
+  --ms-sky-a: #1a0f24;
+  --ms-sky-b: #3b1d4f;
+  --ms-1: #c084fc;
+  --ms-2: #f472b6;
+  --ms-3: #fdf4ff;
+}
+:root[data-theme='light'] .ms.is-photo {
+  --ms-sky-a: #f1e4ff;
+  --ms-sky-b: #fcf7ff;
+  --ms-1: #a855f7;
+}
+.ms.is-renamed {
+  --ms-sky-a: #071c1c;
+  --ms-sky-b: #10373a;
+  --ms-1: #2dd4bf;
+  --ms-2: #f59e0b;
+  --ms-3: #f0fdfa;
+}
+:root[data-theme='light'] .ms.is-renamed {
+  --ms-sky-a: #d2f4ef;
+  --ms-sky-b: #f0fbf9;
+  --ms-1: #0d9488;
+}
 /* The sky is the picture's background gradient; its rect only sets the size. */
 .ms-sky {
   fill: none;
@@ -1966,6 +1990,91 @@ details > summary::-webkit-details-marker {
 .ms-onair-glow {
   fill: var(--ms-2);
   opacity: 0.25;
+}
+
+/* New photo. */
+.ms-frame {
+  fill: var(--ms-3);
+}
+:root[data-theme='light'] .ms-frame {
+  fill: #ffffff;
+  stroke: var(--ms-1);
+  stroke-opacity: 0.35;
+}
+.ms-old {
+  opacity: 0.45;
+}
+.ms-person {
+  fill: var(--ms-2);
+}
+.ms-swap {
+  fill: none;
+  stroke: var(--ms-3);
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: 0.7;
+}
+:root[data-theme='light'] .ms-swap {
+  stroke: var(--ms-1);
+}
+.is-photo .ms-lit {
+  fill: #fff;
+}
+:root[data-theme='light'] .is-photo .ms-spark,
+:root[data-theme='light'] .is-photo .ms-spark-glow {
+  fill: var(--ms-2);
+}
+
+.ms-empty {
+  fill: none;
+  stroke: var(--ms-3);
+  stroke-width: 2.5;
+  stroke-dasharray: 7 6;
+  opacity: 0.75;
+}
+:root[data-theme='light'] .ms-empty {
+  stroke: var(--ms-1);
+}
+.ms-empty-x {
+  stroke: var(--ms-2);
+  stroke-width: 3;
+  stroke-linecap: round;
+}
+
+/* Name tag. */
+.ms-tag {
+  fill: var(--ms-3);
+}
+:root[data-theme='light'] .ms-tag {
+  fill: #ffffff;
+  stroke: var(--ms-1);
+  stroke-opacity: 0.35;
+}
+.ms-string {
+  fill: none;
+  stroke: var(--ms-3);
+  stroke-width: 2;
+  stroke-linecap: round;
+  opacity: 0.6;
+}
+:root[data-theme='light'] .ms-string {
+  stroke: #64748b;
+}
+.ms-sky-dot {
+  fill: var(--ms-sky-b);
+}
+.ms-old-name {
+  fill: #94a3b8;
+  opacity: 0.6;
+}
+.ms-strike {
+  stroke: var(--ms-2);
+  stroke-width: 3;
+  stroke-linecap: round;
+}
+.ms-nib {
+  fill: #334155;
 }
 
 /* Tower. */

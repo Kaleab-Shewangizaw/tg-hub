@@ -250,6 +250,16 @@ export interface LiveStream {
   durationSec: number | null;
 }
 
+export interface ChannelChange {
+  channelId: string;
+  kind: 'photo' | 'photo_removed' | 'renamed';
+  at: string;
+  /** The Telegram service message that announced it. */
+  messageId: string;
+  /** For "renamed": the new name. */
+  title: string | null;
+}
+
 /**
  * Record a live stream's start or end. An end closes the stream that started
  * before it; one whose start we never saw is added, starting `duration` earlier.
@@ -280,6 +290,35 @@ export function listLiveStreams(channelIds: string[]): LiveStream[] {
     .prepare(`SELECT channel_id, started_at, ended_at, duration_sec FROM live_streams WHERE channel_id IN (${channelIds.map(() => '?').join(',')}) ORDER BY started_at`)
     .all(...channelIds) as Row[];
   return rows.map((r) => ({ channelId: String(r.channel_id), startedAt: String(r.started_at), endedAt: str(r.ended_at), durationSec: r.duration_sec == null ? null : Number(r.duration_sec) }));
+}
+
+/** A channel's new photo or name, or its photo taken down, once per Telegram message however often it's seen (webhook, history fetch, import). */
+export function recordChannelChange(channelId: string, c: { messageId: string; at: string; kind: ChannelChange['kind']; title: string | null }) {
+  getDb().prepare('INSERT OR IGNORE INTO channel_changes (id, channel_id, kind, at, message_id, title) VALUES (?, ?, ?, ?, ?, ?)').run(randomUUID(), channelId, c.kind, c.at, c.messageId, c.title);
+}
+
+export function listChannelChanges(channelIds: string[]): ChannelChange[] {
+  if (channelIds.length === 0) return [];
+  const rows = getDb()
+    .prepare(`SELECT channel_id, kind, at, message_id, title FROM channel_changes WHERE channel_id IN (${channelIds.map(() => '?').join(',')}) ORDER BY at`)
+    .all(...channelIds) as Row[];
+  return rows.map((r): ChannelChange => ({
+    channelId: String(r.channel_id),
+    kind: r.kind === 'renamed' || r.kind === 'photo_removed' ? r.kind : 'photo',
+    at: String(r.at),
+    messageId: String(r.message_id),
+    title: str(r.title),
+  }));
+}
+
+/** Whether this message announced a new photo for the channel (so its picture may be shown). */
+export function channelHasPhotoChange(channelId: string, messageId: string): boolean {
+  return !!getDb().prepare("SELECT 1 FROM channel_changes WHERE channel_id = ? AND message_id = ? AND kind = 'photo'").get(channelId, messageId);
+}
+
+/** The channel's name, as Telegram just announced it. */
+export function setChannelTitle(channelId: string, title: string) {
+  getDb().prepare('UPDATE channels SET title = ? WHERE id = ?').run(title, channelId);
 }
 
 /** Record when the channel was created on Telegram (kept once known). */

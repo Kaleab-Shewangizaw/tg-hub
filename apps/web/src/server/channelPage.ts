@@ -81,7 +81,7 @@ export function loadChannelPage(ref: string, viewer: repo.UserRecord | null, now
   const shown = team.people.filter((p) => p.id !== owner.id && p.profilePublic && !p.suspended);
   const hidden = team.people.filter((p) => p.id !== owner.id).length - shown.length;
   const posts = withForwardLinks(repo.listPostsForChannel(channel.id));
-  const milestones = buildMilestones({ timeZone: owner.settings.timeZone, channels: [channel], liveStreams: repo.listLiveStreams([channel.id]) });
+  const milestones = buildMilestones({ timeZone: owner.settings.timeZone, channels: [channel], liveStreams: repo.listLiveStreams([channel.id]), changes: repo.listChannelChanges([channel.id]) });
   const dashboard = buildDashboard({ posts, channels: [channel], schedule: owner.settings, now, year, medalSettings: medalSettings(), milestones });
   const { counts, mine } = repo.channelStars([channel.id], viewer?.id ?? null);
   const sum = (k: 'views' | 'forwards') => {

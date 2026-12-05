@@ -7,16 +7,29 @@ import type { DayMilestone } from '@emberly/core';
  * never cropped (the card's sky gradient fills any room around it); the
  * colours come from CSS (--ms-sky, --ms-1, --ms-2, --ms-3) so each kind and
  * theme can tint them. `photoUrl` is the channel's picture, shown in the
- * "connected" scene instead of a paper plane when there is one.
+ * "connected" scene instead of a paper plane when there is one; `pictureUrl`
+ * is the picture a "photo" milestone put up, read live from Telegram.
  */
-export function MilestoneArt({ kind, photoUrl = null }: { kind: DayMilestone['kind']; photoUrl?: string | null }) {
+export function MilestoneArt({ kind, photoUrl = null, pictureUrl = null, removed = false }: { kind: DayMilestone['kind']; photoUrl?: string | null; pictureUrl?: string | null; removed?: boolean }) {
   return (
     <div className={`ms-art is-${kind}`} aria-hidden>
       <svg viewBox="0 0 320 120" preserveAspectRatio="xMidYMid meet">
         {/* Sets the drawing's size; the sky itself is the frame's background. */}
         <rect width="320" height="120" className="ms-sky" />
         <Stars />
-        {kind === 'joined' ? <Rocket /> : kind === 'connected' ? <LinkScene photoUrl={photoUrl} /> : kind === 'live' ? <OnAir /> : <Tower />}
+        {kind === 'joined' ? (
+          <Rocket />
+        ) : kind === 'connected' ? (
+          <LinkScene photoUrl={photoUrl} />
+        ) : kind === 'live' ? (
+          <OnAir />
+        ) : kind === 'photo' ? (
+          <NewPhoto pictureUrl={pictureUrl} removed={removed} />
+        ) : kind === 'renamed' ? (
+          <NameTag />
+        ) : (
+          <Tower />
+        )}
       </svg>
     </div>
   );
@@ -169,6 +182,89 @@ function OnAir() {
       <g transform="translate(160 24)">
         <circle r="11" className="ms-onair-glow" />
         <circle r="6" className="ms-onair" />
+      </g>
+    </g>
+  );
+}
+
+/**
+ * A new photo: the old picture slides away behind the new one (the real one
+ * when it can be read; a drawn face shows until it loads, or if it can't), a
+ * sparkle on its corner. Removed: an empty frame where the picture was.
+ */
+function NewPhoto({ pictureUrl, removed }: { pictureUrl: string | null; removed: boolean }) {
+  const clip = `ms-pic-${useId().replace(/:/g, '')}`;
+  if (removed) {
+    return (
+      <g>
+        <g transform="translate(132 64) rotate(-12)" className="ms-old">
+          <rect x="-34" y="-34" width="68" height="68" rx="12" className="ms-frame" />
+          <circle cy="-6" r="11" className="ms-person" />
+          <path d="M-20 26 a 20 16 0 0 1 40 0 Z" className="ms-person" />
+        </g>
+        <path d="M112 22 C 128 8, 156 6, 172 18" className="ms-swap" />
+        <path d="M166 10 L 173 19 L 162 21" className="ms-swap" />
+        <g transform="translate(184 68) rotate(6)">
+          <rect x="-38" y="-38" width="76" height="76" rx="14" className="ms-empty" />
+          <path d="M-10 -10 L 10 10 M10 -10 L -10 10" className="ms-empty-x" />
+        </g>
+      </g>
+    );
+  }
+  return (
+    <g>
+      {/* The old picture, tilted back and faded. */}
+      <g transform="translate(132 64) rotate(-12)" className="ms-old">
+        <rect x="-34" y="-34" width="68" height="68" rx="12" className="ms-frame" />
+        <circle cy="-6" r="11" className="ms-person" />
+        <path d="M-20 26 a 20 16 0 0 1 40 0 Z" className="ms-person" />
+      </g>
+      {/* The swap. */}
+      <path d="M112 22 C 128 8, 156 6, 172 18" className="ms-swap" />
+      <path d="M166 10 L 173 19 L 162 21" className="ms-swap" />
+      {/* The new one in front. */}
+      <g transform="translate(184 68) rotate(6)">
+        <rect x="-38" y="-38" width="76" height="76" rx="14" className="ms-frame" />
+        <rect x="-32" y="-32" width="64" height="64" rx="10" className="ms-c1" />
+        <circle cy="-8" r="12" className="ms-lit" />
+        <path d="M-22 32 a 22 18 0 0 1 44 0 Z" className="ms-lit" />
+        {pictureUrl ? (
+          <>
+            <clipPath id={clip}>
+              <rect x="-32" y="-32" width="64" height="64" rx="10" />
+            </clipPath>
+            <image href={pictureUrl} x="-32" y="-32" width="64" height="64" clipPath={`url(#${clip})`} preserveAspectRatio="xMidYMid slice" />
+          </>
+        ) : null}
+      </g>
+      <g transform="translate(222 30)">
+        <circle r="10" className="ms-spark-glow" />
+        <path d="M0 -9 L 2.6 -2.6 L 9 0 L 2.6 2.6 L 0 9 L -2.6 2.6 L -9 0 L -2.6 -2.6 Z" className="ms-spark" />
+      </g>
+    </g>
+  );
+}
+
+/** Renamed: a name tag with the old name struck through and the new one written in. */
+function NameTag() {
+  return (
+    <g>
+      <g transform="translate(160 62) rotate(-4)">
+        {/* The tag, on its string. */}
+        <path d="M-62 -30 C -80 -46, -96 -40, -104 -52" className="ms-string" />
+        <path d="M-74 -30 H 74 a 10 10 0 0 1 10 10 V 30 a 10 10 0 0 1 -10 10 H -74 L -92 5 Z" className="ms-tag" />
+        <circle cx="-74" cy="5" r="4" className="ms-sky-dot" />
+        {/* The old name, crossed out. */}
+        <rect x="-56" y="-16" width="70" height="8" rx="4" className="ms-old-name" />
+        <path d="M-60 -12 H 18" className="ms-strike" />
+        {/* The new one. */}
+        <rect x="-56" y="6" width="96" height="10" rx="5" className="ms-c1" />
+      </g>
+      {/* The pen that wrote it. */}
+      <g transform="translate(236 70) rotate(40)">
+        <rect x="-5" y="-34" width="10" height="44" rx="2" className="ms-c2" />
+        <rect x="-5" y="-34" width="10" height="8" rx="2" className="ms-lit" />
+        <path d="M-5 10 L 0 22 L 5 10 Z" className="ms-nib" />
       </g>
     </g>
   );

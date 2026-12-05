@@ -13,7 +13,7 @@ export type DashboardPayload = DashboardResponse;
 export function loadDashboard(user: repo.UserRecord, now = new Date(), year: number | null = null): DashboardPayload {
   const channels = repo.listChannels(user.id);
   const posts = withForwardLinks(repo.listPostsForUser(user.id));
-  const milestones = buildMilestones({ timeZone: user.settings.timeZone, joinedAt: user.createdAt, channels, liveStreams: repo.listLiveStreams(channels.map((c) => c.id)) });
+  const milestones = buildMilestones({ timeZone: user.settings.timeZone, joinedAt: user.createdAt, channels, liveStreams: repo.listLiveStreams(channels.map((c) => c.id)), changes: repo.listChannelChanges(channels.map((c) => c.id)) });
   const dashboard = buildDashboard({ posts, channels, schedule: user.settings, now, year, stars: repo.starTimesForOwner(user.id), medalSettings: medalSettings(), milestones });
   return {
     user: { name: user.name, telegramLinked: !!user.telegramUserId },
@@ -44,7 +44,7 @@ export function loadContributedDashboard(user: repo.UserRecord, channelId: strin
   const owner = entry.channel.userId ? repo.getUser(entry.channel.userId) : null;
   const schedule = owner?.settings ?? user.settings;
   const posts = withForwardLinks(repo.listPostsForChannel(entry.channel.id));
-  const milestones = buildMilestones({ timeZone: schedule.timeZone, channels: [entry.channel], liveStreams: repo.listLiveStreams([entry.channel.id]) });
+  const milestones = buildMilestones({ timeZone: schedule.timeZone, channels: [entry.channel], liveStreams: repo.listLiveStreams([entry.channel.id]), changes: repo.listChannelChanges([entry.channel.id]) });
   const dashboard = buildDashboard({ posts, channels: [entry.channel], schedule, now, year, medalSettings: medalSettings(), milestones });
   const { userId: _u, addedByExternalUser: _a, ...channel } = entry.channel;
   return {

@@ -234,6 +234,8 @@ function milestoneTitle(m: DayMilestone, c: GridChannel | null): string {
   if (m.kind === 'joined') return 'Joined Tally';
   if (m.kind === 'connected') return `Connected ${name} to Tally`;
   if (m.kind === 'created') return `Created ${name} on Telegram`;
+  if (m.kind === 'photo') return m.removed ? `Removed the photo of ${name}` : `New photo for ${name}`;
+  if (m.kind === 'renamed') return m.from ? `Renamed “${m.from}” to “${m.title ?? name}”` : `Renamed ${m.title && m.title !== name ? name : 'the channel'} to “${m.title ?? name}”`;
   return `Went live on ${name}${m.durationSec ? ` for ${duration(m.durationSec)}` : ''}`;
 }
 
@@ -242,7 +244,47 @@ const MILESTONE_TEXT: Record<DayMilestone['kind'], string> = {
   connected: 'Tally started following this channel, and every post since counts here.',
   created: 'The channel’s very first day on Telegram.',
   live: 'A live stream on Telegram, with the channel watching in real time.',
+  photo: 'A new face for the channel on Telegram.',
+  renamed: 'The channel took a new name on Telegram.',
 };
+
+/** What a day's milestone says under its title: a rename says what the channel was called before, when Tally knows. */
+function milestoneText(m: DayMilestone): string {
+  if (m.kind === 'renamed' && m.from) return `It was called “${m.from}” before.`;
+  if (m.kind === 'photo' && m.removed) return 'The channel went without a picture on Telegram.';
+  return MILESTONE_TEXT[m.kind];
+}
+
+/** A milestone's headline, with the channel's name linking to its page. */
+function MilestoneHead({ m, c }: { m: DayMilestone; c: GridChannel | null }) {
+  const link = c ? <Link href={channelPath(c)}>{c.title}</Link> : 'a channel';
+  switch (m.kind) {
+    case 'joined':
+      return <>Joined Tally</>;
+    case 'connected':
+      return <>Connected {link} to Tally</>;
+    case 'created':
+      return <>Created {link} on Telegram</>;
+    case 'photo':
+      return m.removed ? <>Removed the photo of {link}</> : <>New photo for {link}</>;
+    case 'renamed':
+      // Today's name links to the channel; the one it took that day is quoted.
+      return m.title && m.title !== c?.title ? (
+        <>
+          Renamed {link} to “{m.title}”
+        </>
+      ) : (
+        <>Renamed {link}</>
+      );
+    case 'live':
+      return (
+        <>
+          Went live on {link}
+          {m.durationSec ? ` for ${duration(m.durationSec)}` : ''}
+        </>
+      );
+  }
+}
 
 function DayDetail({ cell, posts, milestones, channel }: { cell: GridCell; posts: DayPost[]; milestones: DayMilestone[]; channel: (id: string | null) => GridChannel | null }) {
   const title = dayName(cell.date, { weekday: 'long', month: 'long', day: 'numeric' });
@@ -280,20 +322,18 @@ function DayDetail({ cell, posts, milestones, channel }: { cell: GridCell; posts
             const c = channel(m.channelId);
             return (
               <li key={`${m.kind}:${m.channelId ?? ''}:${i}`} className={`ms is-${m.kind}`}>
-                <MilestoneArt kind={m.kind} photoUrl={c?.photoUrl ?? null} />
+                <MilestoneArt
+                  kind={m.kind}
+                  photoUrl={c?.photoUrl ?? null}
+                  removed={!!m.removed}
+                  // The new picture, read live from Telegram when the channel is public there; never stored.
+                  pictureUrl={m.kind === 'photo' && m.messageId && m.channelId && c?.handle ? `/api/feed/media/${m.channelId}/${m.messageId}?small=1` : null}
+                />
                 <span className="ms-text">
                   <b>
-                    {m.kind === 'joined' ? (
-                      'Joined Tally'
-                    ) : (
-                      <>
-                        {m.kind === 'connected' ? 'Connected ' : m.kind === 'created' ? 'Created ' : 'Went live on '}
-                        {c ? <Link href={channelPath(c)}>{c.title}</Link> : 'a channel'}
-                        {m.kind === 'connected' ? ' to Tally' : m.kind === 'created' ? ' on Telegram' : m.durationSec ? ` for ${duration(m.durationSec)}` : ''}
-                      </>
-                    )}
+                    <MilestoneHead m={m} c={c} />
                   </b>
-                  <span className="small muted">{MILESTONE_TEXT[m.kind]}</span>
+                  <span className="small muted">{milestoneText(m)}</span>
                 </span>
               </li>
             );

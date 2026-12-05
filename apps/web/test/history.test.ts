@@ -90,6 +90,21 @@ describe('history over MTProto', () => {
     ]);
   });
 
+  it('finds new and removed channel photos and new names among history messages', async () => {
+    const { channelChangeMessages, scanMessages } = await import('@/server/history');
+    const photo = new Api.MessageService({ id: 50, peerId: peer, date: 1_700_000_000, action: new Api.MessageActionChatEditPhoto({ photo: new Api.PhotoEmpty({ id: returnBigInt(1) }) }) });
+    const title = new Api.MessageService({ id: 51, peerId: peer, date: 1_700_000_060, action: new Api.MessageActionChatEditTitle({ title: 'Field Notes' }) });
+    const removed = new Api.MessageService({ id: 52, peerId: peer, date: 1_700_000_120, action: new Api.MessageActionChatDeletePhoto() });
+    const expected = [
+      { messageId: '50', at: new Date(1_700_000_000_000).toISOString(), kind: 'photo', title: null },
+      { messageId: '51', at: new Date(1_700_000_060_000).toISOString(), kind: 'renamed', title: 'Field Notes' },
+      { messageId: '52', at: new Date(1_700_000_120_000).toISOString(), kind: 'photo_removed', title: null },
+    ];
+    expect(channelChangeMessages([photo, msg(49), title, removed])).toEqual(expected);
+    const scan = await scanMessages(async (from) => (from === 1 ? [photo, title, removed] : []), 0, () => {}, 0);
+    expect(scan.changes).toEqual(expected);
+  });
+
   it('uses the limits an admin set, and 0 turns a wait off', async () => {
     const { historyNextAllowedAt, historyLimits, setHistoryLimits, DEFAULT_HISTORY_LIMITS } = await import('@/server/history');
     const now = Date.parse('2026-12-01T12:00:00Z');

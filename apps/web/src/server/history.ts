@@ -1,5 +1,5 @@
 import 'server-only';
-import { parseTelegramExport } from '@emberly/telegram';
+import { parseTelegramExport, type ChannelChange } from '@emberly/telegram';
 // Import from the package root only: Next.js loads `telegram` as an external
 // package, and Node can't resolve its subpaths (no "exports" map).
 import { Api, helpers, Logger, sessions, TelegramClient } from 'telegram';
@@ -182,7 +182,7 @@ async function fetchHistory(channelId: string) {
     const input = await resolveChannel(client, bareId);
 
     const newestKnown = repo.maxExternalPostId(channel.id);
-    const { messages: exported, scannedTo, createdAt, liveStreams } = await scanMessages(
+    const { messages: exported, scannedTo, createdAt, liveStreams, changes } = await scanMessages(
       async (from, count) => {
         const ids = Array.from({ length: count }, (_, i) => new Api.InputMessageID({ id: from + i }));
         const res = await client.invoke(new Api.channels.GetMessages({ channel: input, id: ids }));
@@ -200,6 +200,8 @@ async function fetchHistory(channelId: string) {
     }
     if (createdAt) repo.setTelegramCreatedAt(channel.id, createdAt);
     for (const live of liveStreams) repo.recordLiveStream(channel.id, live);
+    for (const change of changes) repo.recordChannelChange(channel.id, change);
+    repo.setAppSetting(changesKey(channel.id), new Date().toISOString());
     setStatus(channelId, { state: 'done', found: parsed.posts.length, added, scannedTo });
 
     // Medals earned in the past are recorded quietly: no burst of messages for old posts.
@@ -255,6 +257,53 @@ export async function collectMetrics(ids: number[], getBatch: (ids: number[]) =>
     if (pauseMs && i + BATCH < ids.length) await sleep(pauseMs);
   }
   return out;
+}
+
+const gx = globalThis as unknown as { __tallyChangesTried?: Map<string, number>; __tallyChangesRunning?: boolean };
+const changesKey = (channelId: string) => `channelChanges.${channelId}`;
+
+/**
+ * Catch up on a channel's past photo changes and renames (and photos taken
+ * down) once: channels whose history was fetched before Tally kept these,
+ * and channels never fetched at all. Only the service messages are kept, and
+ * the walk is the history fetch's own (ids 1, 2, 3… in batches of 100). After
+ * that, new changes arrive from Telegram as they happen. A channel that fails
+ * is tried again an hour later.
+ */
+export async function backfillChannelChanges(now = Date.now()): Promise<number> {
+  if (!historyAvailability().ok || gx.__tallyChangesRunning || gc.__tallyCreatedRunning || gm.__tallyMetricsRunning || running.size > 0) return 0;
+  const tried = (gx.__tallyChangesTried ??= new Map());
+  const todo = repo.listLiveTelegramChannels().filter((c) => !repo.getAppSetting(changesKey(c.id)) && now - (tried.get(c.id) ?? 0) >= CREATED_RETRY_MS);
+  if (todo.length === 0) return 0;
+  gx.__tallyChangesRunning = true;
+  let found = 0;
+  try {
+    const client = await connect();
+    try {
+      for (const channel of todo) {
+        tried.set(channel.id, now);
+        try {
+          const input = await resolveChannel(client, channel.externalId.replace(/^-100/, ''));
+          const { changes } = await scanMessages(async (from, count) => {
+            const ids = Array.from({ length: count }, (_, i) => new Api.InputMessageID({ id: from + i }));
+            const res = await client.invoke(new Api.channels.GetMessages({ channel: input, id: ids }));
+            return 'messages' in res ? res.messages : [];
+          }, repo.maxExternalPostId(channel.id));
+          for (const change of changes) repo.recordChannelChange(channel.id, change);
+          repo.setAppSetting(changesKey(channel.id), new Date().toISOString());
+          found += changes.length;
+        } catch (e) {
+          console.error('[channel-changes] catch-up failed', channel.id, friendlyError(e));
+        }
+      }
+    } finally {
+      await client.disconnect().catch(() => {});
+    }
+  } finally {
+    gx.__tallyChangesRunning = false;
+  }
+  if (found) console.log(`[channel-changes] found ${found} past photo/name change(s)`);
+  return found;
 }
 
 /** Run the hourly (recent) or daily (all posts) refresh when one is due. Safe to call often. */
@@ -396,6 +445,19 @@ export function liveStreamMessages(messages: Api.TypeMessage[]): LiveStreamMessa
     });
 }
 
+/** New channel photos and names among these messages, and photos taken down. */
+export function channelChangeMessages(messages: Api.TypeMessage[]): ChannelChange[] {
+  return messages.flatMap((m): ChannelChange[] => {
+    if (!(m instanceof Api.MessageService)) return [];
+    const at = new Date(m.date * 1000).toISOString();
+    const messageId = String(m.id);
+    if (m.action instanceof Api.MessageActionChatEditTitle) return [{ messageId, at, kind: 'renamed', title: m.action.title }];
+    if (m.action instanceof Api.MessageActionChatEditPhoto) return [{ messageId, at, kind: 'photo', title: null }];
+    if (m.action instanceof Api.MessageActionChatDeletePhoto) return [{ messageId, at, kind: 'photo_removed', title: null }];
+    return [];
+  });
+}
+
 /** When a channel was created, from its "channel created" service message (usually message 1). */
 export function channelCreatedAt(messages: Api.TypeMessage[]): string | null {
   const created = messages.find((m): m is Api.MessageService => m instanceof Api.MessageService && m.action instanceof Api.MessageActionChannelCreate);
@@ -412,11 +474,12 @@ export async function scanMessages(
   newestKnown: number,
   onProgress: (found: number, scannedTo: number) => void = () => {},
   pauseMs = PAUSE_MS,
-): Promise<{ messages: ExportMessage[]; scannedTo: number; createdAt: string | null; liveStreams: LiveStreamMessage[] }> {
+): Promise<{ messages: ExportMessage[]; scannedTo: number; createdAt: string | null; liveStreams: LiveStreamMessage[]; changes: ChannelChange[] }> {
   const messages: ExportMessage[] = [];
   // The channel's first message is the "channel created" service message.
   let createdAt: string | null = null;
   const liveStreams: LiveStreamMessage[] = [];
+  const changes: ChannelChange[] = [];
   let emptyRun = 0;
   let scannedTo = 0;
   for (let from = 1; from <= MAX_ID; from += BATCH) {
@@ -426,13 +489,14 @@ export async function scanMessages(
     messages.push(...list.filter((m): m is Api.Message => m instanceof Api.Message).map((m) => toExport(m, peers)));
     createdAt ??= channelCreatedAt(list);
     liveStreams.push(...liveStreamMessages(list));
+    changes.push(...channelChangeMessages(list));
     scannedTo = from + BATCH - 1;
     emptyRun = list.some((m) => !(m instanceof Api.MessageEmpty)) ? 0 : emptyRun + 1;
     onProgress(messages.length, scannedTo);
     if (scannedTo >= newestKnown && emptyRun >= EMPTY_BATCHES_TO_STOP) break;
     if (pauseMs) await sleep(pauseMs);
   }
-  return { messages, scannedTo, createdAt, liveStreams };
+  return { messages, scannedTo, createdAt, liveStreams, changes };
 }
 
 // ─── MTProto message → Telegram Desktop export message ───────────────────────

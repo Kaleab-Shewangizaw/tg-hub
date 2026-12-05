@@ -52,15 +52,23 @@ export interface DayPost {
 
 /**
  * Days worth marking on an activity grid, besides posting: when the person
- * joined Tally, when they connected a channel to Tally, and when a channel was
- * created on Telegram. Keyed by local date by whoever builds them.
+ * joined Tally, when they connected a channel to Tally, when a channel was
+ * created on Telegram, went live, or got a new photo or name. Keyed by local
+ * date by whoever builds them.
  */
 export interface DayMilestone {
-  kind: 'joined' | 'connected' | 'created' | 'live';
-  /** The channel, for "connected", "created" and "live". */
+  kind: 'joined' | 'connected' | 'created' | 'live' | 'photo' | 'renamed';
+  /** The channel, for every kind but "joined". */
   channelId: string | null;
   /** For "live": how long the stream ran, once it ended. */
   durationSec?: number | null;
+  /** For "renamed": the new name, and the one before it when Tally knows it. */
+  title?: string | null;
+  from?: string | null;
+  /** For "photo": the photo was taken down, not replaced. */
+  removed?: boolean;
+  /** For "photo": the Telegram message that announced it, to show the new picture (read live, never stored). */
+  messageId?: string | null;
 }
 
 /**
@@ -113,12 +121,12 @@ export interface DashboardModel {
   overview: ActivityOverview;
   recentPosts: Post[];
   totals: { posts: number; postsWithReactions: number; reactions: number };
-  /** Milestones by local date (joined, connected, created, went live), for the grid's day details. */
+  /** Milestones by local date (joined, connected, created, went live, new photo, renamed), for the grid's day details. */
   milestones: Record<ISODate, DayMilestone[]>;
 }
 
 /** Milestones that count as contributions on the grid (connecting a channel doesn't). */
-const CONTRIBUTING: ReadonlySet<DayMilestone['kind']> = new Set(['joined', 'created', 'live']);
+const CONTRIBUTING: ReadonlySet<DayMilestone['kind']> = new Set(['joined', 'created', 'live', 'photo', 'renamed']);
 
 /** Contributions other than posts, per day: one for each milestone that counts. */
 export function contributionsFrom(milestones: Record<ISODate, DayMilestone[]>): Map<ISODate, number> {
@@ -142,7 +150,7 @@ export function buildDashboard(input: {
   year?: number | null;
   /** Admin overrides for medals. */
   medalSettings?: MedalSettings;
-  /** Milestones by local date; joining, creating a channel and going live count as contributions on the grid. */
+  /** Milestones by local date; all but connecting a channel count as contributions on the grid. */
   milestones?: Record<ISODate, DayMilestone[]>;
 }): DashboardModel {
   const { posts, schedule } = input;

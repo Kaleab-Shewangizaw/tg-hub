@@ -31,6 +31,13 @@ export function applyInboundEvents(platform: PlatformId, events: InboundEvent[],
           if (channel) repo.recordLiveStream(channel.id, e);
           break;
         }
+        case 'channel_changed': {
+          const channel = repo.findChannel(platform, e.channel.externalId);
+          if (!channel) break;
+          repo.recordChannelChange(channel.id, { messageId: e.messageId, at: e.at, kind: e.change === 'title' ? 'renamed' : e.change, title: e.title });
+          if (e.title) repo.setChannelTitle(channel.id, e.title);
+          break;
+        }
         case 'post_published':
         case 'post_edited': {
           let channel = repo.findChannel(platform, e.channel.externalId);

@@ -312,6 +312,19 @@ const MIGRATIONS: Migration[] = [
   );
   CREATE INDEX live_streams_channel ON live_streams(channel_id, started_at);
   `,
+  // 17: a channel's new photos and names, from Telegram's service messages; shown on the grid like live streams.
+  `
+  CREATE TABLE channel_changes (
+    id TEXT PRIMARY KEY,
+    channel_id TEXT NOT NULL REFERENCES channels(id) ON DELETE CASCADE,
+    kind TEXT NOT NULL,
+    at TEXT NOT NULL,
+    message_id TEXT NOT NULL,
+    title TEXT,
+    UNIQUE (channel_id, message_id)
+  );
+  CREATE INDEX channel_changes_channel ON channel_changes(channel_id, at);
+  `,
 ];
 
 function migrate(db: DatabaseSync) {

@@ -256,6 +256,7 @@ export function importTelegramExport(user: repo.UserRecord, json: unknown): { ch
   }
   if (parsed.createdAt) repo.setTelegramCreatedAt(channel.id, parsed.createdAt);
   for (const live of parsed.liveStreams) repo.recordLiveStream(channel.id, live);
+  for (const change of parsed.changes) repo.recordChannelChange(channel.id, change);
   return { channelTitle: channel.title, added, updated, skipped: parsed.skipped };
 }
 

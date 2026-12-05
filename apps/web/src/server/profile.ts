@@ -63,7 +63,7 @@ export function loadPublicProfile(handle: string, viewer: repo.UserRecord | null
 
   const channels = repo.listChannels(owner.id);
   const posts = withForwardLinks(repo.listPostsForUser(owner.id));
-  const milestones = buildMilestones({ timeZone: owner.settings.timeZone, joinedAt: isSystemUser(owner.id) ? null : owner.createdAt, channels, liveStreams: repo.listLiveStreams(channels.map((c) => c.id)) });
+  const milestones = buildMilestones({ timeZone: owner.settings.timeZone, joinedAt: isSystemUser(owner.id) ? null : owner.createdAt, channels, liveStreams: repo.listLiveStreams(channels.map((c) => c.id)), changes: repo.listChannelChanges(channels.map((c) => c.id)) });
   const dashboard = buildDashboard({ posts, channels, schedule: owner.settings, now, year, stars: repo.starTimesForOwner(owner.id), medalSettings: medalSettings(), milestones });
   const { counts, mine } = repo.channelStars(
     channels.map((c) => c.id),
@@ -143,7 +143,7 @@ export function loadExplore(viewer: repo.UserRecord | null, now = new Date()): E
     let contributorOf: number | null = null;
     if (ownsChannel) {
       const own = repo.listChannels(p.id);
-      const milestones = buildMilestones({ timeZone: person.settings.timeZone, joinedAt: person.createdAt, channels: own, liveStreams: repo.listLiveStreams(own.map((c) => c.id)) });
+      const milestones = buildMilestones({ timeZone: person.settings.timeZone, joinedAt: person.createdAt, channels: own, liveStreams: repo.listLiveStreams(own.map((c) => c.id)), changes: repo.listChannelChanges(own.map((c) => c.id)) });
       d = buildDashboard({ posts: repo.listPostsForUser(p.id), channels: own, schedule: person.settings, now, milestones });
     } else {
       // Same channels their profile lists: connected by someone whose profile is public.
@@ -258,7 +258,7 @@ export function channelCards(channels: repo.ChannelRecord[], viewer: repo.UserRe
         owner: { name: owner.name, handle: owner.handle },
         grid: buildActivityGrid({
           counts: countPostsByDay(repo.listPostsForChannel(c.id), tz),
-          extra: contributionsFrom(buildMilestones({ timeZone: tz, channels: [c], liveStreams: repo.listLiveStreams([c.id]) })),
+          extra: contributionsFrom(buildMilestones({ timeZone: tz, channels: [c], liveStreams: repo.listLiveStreams([c.id]), changes: repo.listChannelChanges([c.id]) })),
           schedule: owner.settings,
           today: localDate(now, tz),
           trackingStart: localDate(since, tz),

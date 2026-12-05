@@ -308,9 +308,9 @@ function toEntities(text: string, entities: Api.TypeMessageEntity[]): TextEntity
  * link preview's image; `small` for a thumbnail (320px). Downloaded from Telegram on first request and kept in
  * memory only (up to 64 MB across the server, an hour at most).
  */
-export async function readImage(channel: repo.ChannelRecord, messageId: number, small = false): Promise<Buffer | null> {
+export async function readImage(channel: repo.ChannelRecord, messageId: number, small = false, from: 'post' | 'photo-change' = 'post'): Promise<Buffer | null> {
   if (!isLiveReadable(channel)) return null;
-  const k = `${key(channel.id, messageId)}${small ? ':s' : ''}`;
+  const k = `${key(channel.id, messageId)}${small ? ':s' : ''}${from === 'post' ? '' : ':c'}`;
   const now = Date.now();
   const hit = s.images.get(k);
   if (hit && now - hit.at < IMAGE_TTL_MS) {
@@ -325,7 +325,7 @@ export async function readImage(channel: repo.ChannelRecord, messageId: number, 
   }
   const running = s.downloads.get(k);
   if (running) return running;
-  const job = download(channel, messageId, small)
+  const job = (from === 'post' ? download(channel, messageId, small) : downloadChangedPhoto(channel, messageId, small))
     .then((body) => {
       if (body && body.length <= IMAGE_CACHE_BYTES / 8) {
         s.images.set(k, { body, at: Date.now() });
@@ -345,6 +345,28 @@ export async function readImage(channel: repo.ChannelRecord, messageId: number, 
     .finally(() => s.downloads.delete(k));
   s.downloads.set(k, job);
   return job;
+}
+
+/** The new picture from a "channel photo changed" service message. */
+async function downloadChangedPhoto(channel: repo.ChannelRecord, messageId: number, small: boolean): Promise<Buffer | null> {
+  const res = await withTimeout(
+    withClient(async (client) => {
+      const input = await inputFor(client, channel);
+      return client.invoke(new Api.channels.GetMessages({ channel: input, id: [new Api.InputMessageID({ id: messageId })] }));
+    }),
+    FETCH_TIMEOUT_MS,
+  );
+  const m = 'messages' in res ? res.messages[0] : undefined;
+  const photo = m instanceof Api.MessageService && m.action instanceof Api.MessageActionChatEditPhoto && m.action.photo instanceof Api.Photo ? m.action.photo : null;
+  if (!photo) return (console.warn('[live-feed] no picture in photo change', channel.id, messageId), null);
+  const size = pickSize(photo.sizes, small ? 320 : 1280);
+  if (!size) return null;
+  const media = new Api.MessageMediaPhoto({ photo });
+  const body = await withTimeout(
+    withClient((client) => client.downloadMedia(media, { thumb: size.type as unknown as number })),
+    20_000,
+  );
+  return Buffer.isBuffer(body) && body.length > 0 ? body : null;
 }
 
 async function download(channel: repo.ChannelRecord, messageId: number, small: boolean): Promise<Buffer | null> {

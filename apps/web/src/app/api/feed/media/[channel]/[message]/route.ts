@@ -9,7 +9,8 @@ import * as repo from '@/server/repo';
  * server/liveFeed.ts). Only for posts Tally tracks in channels that are
  * public on Telegram (anyone can see them on t.me) and whose page opens on
  * Tally; post pages and Trending are public, so signed-out visitors may load
- * them too, with a lower per-IP limit.
+ * them too, with a lower per-IP limit. Also the new picture from a "channel
+ * photo changed" message Tally recorded, for that day's card on the grid.
  */
 
 const WINDOW_MS = 60_000;
@@ -40,12 +41,12 @@ export async function GET(req: Request, ctx: { params: Promise<{ channel: string
   const { channel: channelId, message } = await ctx.params;
   if (!/^\d{1,10}$/.test(message)) return new Response('Not found', { status: 404 });
   const channel = repo.getChannel(channelId);
-  if (!channel || !isLiveReadable(channel) || (channel.userId !== user?.id && !repo.channelOwnerVisible(channel.id)) || !repo.channelHasMessage(channel.id, message)) {
-    return new Response('Not found', { status: 404 });
-  }
+  if (!channel || !isLiveReadable(channel) || (channel.userId !== user?.id && !repo.channelOwnerVisible(channel.id))) return new Response('Not found', { status: 404 });
+  const from = repo.channelHasMessage(channel.id, message) ? 'post' : repo.channelHasPhotoChange(channel.id, message) ? 'photo-change' : null;
+  if (!from) return new Response('Not found', { status: 404 });
   if (!allowed(user ? `u:${user.id}` : `ip:${clientIp(req.headers)}`, user ? PER_MINUTE.user : PER_MINUTE.anonymous)) return new Response('Too many requests', { status: 429, headers: { 'Retry-After': '60' } });
 
-  const body = await readImage(channel, Number(message), new URL(req.url).searchParams.has('small'));
+  const body = await readImage(channel, Number(message), new URL(req.url).searchParams.has('small'), from);
   const mime = body ? mimeOf(body) : null;
   if (!body || !mime) return new Response('Not found', { status: 404, headers: { 'Cache-Control': 'private, max-age=60' } });
   return new Response(new Uint8Array(body), {
