@@ -6,7 +6,7 @@ const SESSION_COOKIE = 'emberly_session';
  * Optimistic checks on the session cookie only; real authorization happens
  * next to the data (requireUser).
  *
- *  - Signed-in visitors skip the landing page and go to their dashboard. (A
+ *  - Signed-in visitors skip the public home feed and go to their dashboard. (A
  *    cookie whose session has ended lands on /sign-in via /dashboard, never in a
  *    loop, since /sign-in isn't redirected here.)
  *  - Visitors without a session cookie are bounced from /dashboard and /admin.

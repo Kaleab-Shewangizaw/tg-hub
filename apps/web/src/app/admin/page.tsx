@@ -190,7 +190,7 @@ async function Overview() {
               <CreatorLinkForm
                 which="builtBy"
                 label="Built by link"
-                hint={`Where “Built by ${CREATOR_NAME}” on the landing page and “Built by” in the footer go.`}
+                hint={`Where “Built by ${CREATOR_NAME}” in the footer goes.`}
                 current={creatorLinkSetting('builtBy') || DEFAULT_CREATOR_URL}
                 isDefault={!creatorLinkSetting('builtBy')}
               />

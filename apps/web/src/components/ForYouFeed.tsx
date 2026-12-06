@@ -12,8 +12,23 @@ const FLUSH_EVERY_MS = 4_000;
  * the next loads as you near the bottom. Cards you actually look at (60% on
  * screen for most of a second) are reported as seen, every few seconds and
  * when the tab is hidden, so the next visit leads with posts you haven't seen.
+ * Signed out (the home page), nothing is reported: `trackSeen` is false.
  */
-export function ForYouFeed({ initial, initialIds, seed, done: initialDone, dividerShown: initialDivider }: { initial: React.ReactNode; initialIds: string[]; seed: number; done: boolean; dividerShown: boolean }) {
+export function ForYouFeed({
+  initial,
+  initialIds,
+  seed,
+  done: initialDone,
+  dividerShown: initialDivider,
+  trackSeen = true,
+}: {
+  initial: React.ReactNode;
+  initialIds: string[];
+  seed: number;
+  done: boolean;
+  dividerShown: boolean;
+  trackSeen?: boolean;
+}) {
   const [chunks, setChunks] = useState<React.ReactNode[]>([]);
   const [done, setDone] = useState(initialDone);
   const [failed, setFailed] = useState(false);
@@ -52,6 +67,7 @@ export function ForYouFeed({ initial, initialIds, seed, done: initialDone, divid
   const pending = useRef(new Set<string>());
   const sent = useRef(new Set<string>());
   useEffect(() => {
+    if (!trackSeen) return;
     const timers = new Map<Element, number>();
     const io = new IntersectionObserver(
       (entries) => {
@@ -73,9 +89,10 @@ export function ForYouFeed({ initial, initialIds, seed, done: initialDone, divid
       io.disconnect();
       timers.forEach((t) => window.clearTimeout(t));
     };
-  }, [chunks.length]);
+  }, [chunks.length, trackSeen]);
 
   useEffect(() => {
+    if (!trackSeen) return;
     const flush = (beacon: boolean) => {
       const ids = [...pending.current].slice(0, 200);
       if (ids.length === 0) return;
@@ -92,7 +109,7 @@ export function ForYouFeed({ initial, initialIds, seed, done: initialDone, divid
       document.removeEventListener('visibilitychange', hide);
       flush(true);
     };
-  }, []);
+  }, [trackSeen]);
 
   return (
     <>

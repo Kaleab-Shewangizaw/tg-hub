@@ -5,7 +5,7 @@ import { IconMoon, IconSun } from './icons';
 
 /**
  * Toggles light/dark. The app is dark unless the visitor picks light.
- * `icon` is a bare button (auth pages, landing); `menu` is an item for the
+ * `icon` is a bare button (auth pages, demo); `menu` is an item for the
  * account menu; `link` is a small text button (the footer).
  */
 export function ThemeToggle({ variant = 'icon' }: { variant?: 'icon' | 'menu' | 'link' }) {

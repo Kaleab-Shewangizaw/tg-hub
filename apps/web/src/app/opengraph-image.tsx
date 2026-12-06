@@ -6,7 +6,7 @@ export const alt = 'Tally: streaks, stats and reactions for your Telegram channe
 export const size = OG_SIZE;
 export const contentType = 'image/png';
 
-// A fixed date keeps the card the same on every build, like the landing page.
+// A fixed date keeps the card the same on every build.
 const SAMPLE_NOW = '2026-10-29T16:00:00Z';
 
 /** The card shown when the home page is shared: the pitch over a sample activity grid. */

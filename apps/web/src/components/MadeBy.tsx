@@ -2,7 +2,7 @@ import { CREATOR_NAME, contactUrl, creatorUrl } from '@/server/creator';
 
 /**
  * Credit to the person who built Tally: the Kal_X mark (three blades, one in
- * ember). MadeBy (the landing page only) links to their site; elsewhere the
+ * ember). The footer's BuiltBy links to their site; elsewhere the
  * name is plain text, and only "contact … here" links go anywhere. Admins set
  * both links in Admin → Overview.
  */
@@ -18,18 +18,6 @@ export function KalMark({ size = 20 }: { size?: number }) {
         <path d={BLADE} fill="currentColor" transform="rotate(240,50,50)" />
       </g>
     </svg>
-  );
-}
-
-export async function MadeBy({ className = '' }: { className?: string }) {
-  const url = await creatorUrl();
-  return (
-    <a href={url} target="_blank" rel="noopener" className={`made-by ${className}`.trim()}>
-      <KalMark />
-      <span>
-        Built by <strong>{CREATOR_NAME}</strong>
-      </span>
-    </a>
   );
 }
 

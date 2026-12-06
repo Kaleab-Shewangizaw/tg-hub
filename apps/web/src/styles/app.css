@@ -2538,14 +2538,14 @@ html:has(dialog.pd[open]) {
   transition: transform 0.7s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 /* Hovering turns the coin in the light. */
-:is(.coin-row li, .achievement-grid li, .medal-card, .lp-medal):hover .coin-art {
+:is(.coin-row li, .achievement-grid li, .medal-card):hover .coin-art {
   transform: perspective(400px) rotateY(-20deg) translateY(-2px);
 }
-:is(.coin-row li, .achievement-grid li, .medal-card, .lp-medal):hover .coin-sheen {
+:is(.coin-row li, .achievement-grid li, .medal-card):hover .coin-sheen {
   transform: translate(20px, 16px);
 }
 @media (prefers-reduced-motion: reduce) {
-  :is(.coin-row li, .achievement-grid li, .medal-card, .lp-medal):hover .coin-art {
+  :is(.coin-row li, .achievement-grid li, .medal-card):hover .coin-art {
     transform: none;
   }
 }
@@ -4505,6 +4505,66 @@ a.pchannel-title:hover {
 .ov-rail .panel {
   padding: 16px;
 }
+
+/* The home page (signed out): the public feed with a way in beside it. The
+   feed never ends, so a rail stacked under it would never be reached: below
+   1024px the intro above the feed is the way in, and the rail is hidden. */
+.home {
+  width: 100%;
+  max-width: 1040px;
+  margin: 0 auto;
+}
+.home-intro {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 20px;
+}
+.home-intro h1 {
+  margin: 0 0 4px;
+  font-size: clamp(20px, 2.4vw, 26px);
+  letter-spacing: -0.02em;
+}
+.home-intro p {
+  margin: 0;
+  max-width: 52ch;
+  font-size: 14px;
+}
+.home-join {
+  display: grid;
+  gap: 10px;
+}
+.home-join .panel-title,
+.home-join p {
+  margin: 0;
+}
+.home-links {
+  display: flex;
+  gap: 16px;
+  padding: 0 4px;
+}
+.home-links a {
+  color: var(--ink-2);
+  text-decoration: none;
+}
+.home-links a:hover {
+  color: var(--ink);
+}
+@media (max-width: 1023px) {
+  .home > .ov-rail {
+    display: none;
+  }
+}
+@media (min-width: 1024px) {
+  .home {
+    grid-template-columns: minmax(0, 1fr) 300px;
+  }
+  .home > .ov-rail {
+    position: sticky;
+    top: 87px;
+  }
+}
 .ov-more {
   display: block;
   margin-top: 12px;
@@ -6344,4 +6404,66 @@ ol.quick-steps {
   align-items: center;
   gap: 4px 12px;
   margin: 0;
+}
+
+/* Channel initial (also used on the channels page). */
+.avatar {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  color: var(--ink);
+  font-weight: 600;
+}
+
+/* Grid preview (explore cards, channel cards) */
+.gp {
+  --c: clamp(6px, 1.05vw, 13px);
+  --g: clamp(2px, 0.3vw, 3px);
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: var(--c);
+  gap: var(--g);
+  justify-content: space-between;
+  overflow: hidden;
+}
+@media (max-width: 639px) {
+  .gp {
+    --c: 7px;
+    --g: 2px;
+  }
+  .gp-col:nth-last-child(n + 31) {
+    display: none;
+  }
+}
+.gp-col {
+  display: grid;
+  gap: var(--g);
+}
+.gp-cell {
+  width: var(--c);
+  height: var(--c);
+  border-radius: 2px;
+  background: var(--g0);
+}
+.gp-cell.lv1 {
+  background: var(--g1);
+}
+.gp-cell.lv2 {
+  background: var(--g2);
+}
+.gp-cell.lv3 {
+  background: var(--g3);
+}
+.gp-cell.lv4 {
+  background: var(--g4);
+}
+.gp-cell.lvx {
+  visibility: hidden;
+}
+.gp-cell[data-state='paused'].lv0 {
+  background: var(--slate-soft);
 }

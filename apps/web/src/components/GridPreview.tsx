@@ -1,6 +1,6 @@
 import type { ActivityGrid } from '@emberly/core';
 
-/** Decorative, non-interactive grid (landing, explore cards). `animated` fills it in column by column. */
+/** Decorative, non-interactive grid (explore cards). `animated` fills it in column by column. */
 export function GridPreview({ grid, weeks = grid.weeks.length, animated = false }: { grid: ActivityGrid; weeks?: number; animated?: boolean }) {
   const cols = grid.weeks.slice(-weeks);
   return (

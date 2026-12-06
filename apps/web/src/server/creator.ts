@@ -4,7 +4,7 @@ import * as repo from './repo';
 
 /**
  * The person who built Tally. Two links, set separately in Admin → Overview:
- *  - "built by": where the landing page's "Built by" credit goes;
+ *  - "built by": where the footer's "Built by" credit goes;
  *  - "contact": where the legal pages' "contact … here" links go.
  * Elsewhere the name is plain text. Pages read the links through a cache that
  * a save refreshes at once.

@@ -1,17 +1,17 @@
 'use server';
 
 import { forYouItems } from '@/components/FollowingFeed';
-import { requireUser } from '@/server/auth';
+import { currentUser, requireUser } from '@/server/auth';
 import { likePostAs, loadForYou } from '@/server/feed';
 import type { PostLikes } from '@/server/repo';
 
 /**
  * The next batch of the For you feed, rendered: `seed` is the visit's,
  * `exclude` every post it has shown so far, `dividerShown` whether "you're all
- * caught up" is already on the page.
+ * caught up" is already on the page. Signed out, the home page's feed.
  */
 export async function moreForYou(seed: number, exclude: string[], dividerShown: boolean) {
-  const user = await requireUser();
+  const user = await currentUser();
   if (!Number.isInteger(seed) || !Array.isArray(exclude) || exclude.length > 2_000 || !exclude.every((id) => typeof id === 'string' && id.length <= 64)) {
     return { node: null, ids: [], done: true, dividerShown };
   }

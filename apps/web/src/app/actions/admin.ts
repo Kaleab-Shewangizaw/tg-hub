@@ -152,7 +152,7 @@ export type CreatorLinkState = { ok: boolean; message: string | null; error: str
 const LINK_NAMES: Record<CreatorLink, string> = { builtBy: 'Built by link', contact: 'Contact link' };
 
 /**
- * Admin → Overview: the "Built by" link (landing page) or the contact link
+ * Admin → Overview: the "Built by" link (the footer) or the contact link
  * (the legal pages' "here"); `which` says which. `intent=reset` restores the default.
  */
 export async function saveCreatorLinkAction(_prev: CreatorLinkState, fd: FormData): Promise<CreatorLinkState> {

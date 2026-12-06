@@ -269,15 +269,21 @@ export interface ForYouBatch {
  * channels over the last 30 days, then popular older posts and what you've
  * already seen. `seed` stays the same for one visit, so batches follow on from
  * each other; `exclude` is every post the visit has shown so far.
+ *
+ * Signed out (the home page), it's every public channel's posts, ranked the
+ * same way, with nothing marked as a suggestion.
  */
-export async function loadForYou(viewer: repo.UserRecord, opts: { seed: number; exclude: ReadonlySet<string> }, now = new Date()): Promise<ForYouBatch> {
+export async function loadForYou(viewer: repo.UserRecord | null, opts: { seed: number; exclude: ReadonlySet<string> }, now = new Date()): Promise<ForYouBatch> {
   const days = FOR_YOU_WINDOWS_DAYS.at(-1)!;
   const since = new Date(now.getTime() - days * 86_400_000).toISOString();
-  const seen = repo.seenPostIds(viewer.id, now);
+  const seen = viewer ? repo.seenPostIds(viewer.id, now) : new Set<string>();
+  // No viewer: nobody's channels are "yours" or followed, so every public post is a candidate.
+  const me = viewer?.id ?? '';
+  const recent = viewer ? FOR_YOU_POOL.suggested : FOR_YOU_POOL.yours;
   const rows = [
-    ...repo.followingPosts(viewer.id, null, since, FOR_YOU_POOL.yours).map((r) => ({ r, suggested: false })),
-    ...repo.suggestedPosts(viewer.id, { before: null, after: since, limit: FOR_YOU_POOL.suggested, by: 'reactions' }).map((r) => ({ r, suggested: true })),
-    ...repo.suggestedPosts(viewer.id, { before: since, after: null, limit: FOR_YOU_POOL.older, by: 'reactions' }).map((r) => ({ r, suggested: true })),
+    ...(viewer ? repo.followingPosts(viewer.id, null, since, FOR_YOU_POOL.yours).map((r) => ({ r, suggested: false })) : []),
+    ...repo.suggestedPosts(me, { before: null, after: since, limit: recent, by: 'reactions' }).map((r) => ({ r, suggested: !!viewer })),
+    ...repo.suggestedPosts(me, { before: since, after: null, limit: FOR_YOU_POOL.older, by: 'reactions' }).map((r) => ({ r, suggested: !!viewer })),
   ];
   const candidates = rows.map(({ r, suggested }) => ({
     id: r.id,
@@ -293,7 +299,7 @@ export async function loadForYou(viewer: repo.UserRecord, opts: { seed: number; 
   const left = rankForYou(candidates, opts.seed, now.getTime()).filter((x) => !opts.exclude.has(x.item.id));
   const batch = left.slice(0, FOR_YOU_PAGE);
   const stale = new Map(batch.map((x) => [x.item.id, x.stale]));
-  const posts = await hydrate(batch.map((x) => ({ r: x.item.row, suggested: x.item.suggested })), viewer.id);
+  const posts = await hydrate(batch.map((x) => ({ r: x.item.row, suggested: x.item.suggested })), viewer?.id ?? null);
   return { posts: posts.map((post) => ({ post, stale: stale.get(post.id) ?? false })), ids: batch.map((x) => x.item.id), done: left.length <= FOR_YOU_PAGE };
 }
 

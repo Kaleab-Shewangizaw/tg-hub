@@ -4,7 +4,7 @@ import { currentUser } from '@/server/auth';
 import { Avatar } from './Avatar';
 
 /**
- * The top-right buttons on pages outside the app (landing, demo). Signed-in
+ * The top-right buttons on pages outside the app (the demo). Signed-in
  * visitors get a way back to their dashboard instead of "Sign in", so the
  * site never looks like it forgot them. The rest of the page stays static.
  */

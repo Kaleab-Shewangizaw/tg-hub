@@ -2,7 +2,6 @@ import type { Metadata, Viewport } from 'next';
 import { Geist, Geist_Mono } from 'next/font/google';
 import './globals.css';
 import '../styles/app.css';
-import '../styles/landing.css';
 import '../styles/channel.css';
 import '../styles/site.css';
 
