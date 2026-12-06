@@ -13,7 +13,7 @@ import { IconTelegram, IconX } from './icons';
  * linking is for, what Tally gets from Telegram and what it never sees.
  */
 
-export type GateReason = 'like' | 'star' | 'follow' | 'general';
+export type GateReason = 'like' | 'save' | 'star' | 'follow' | 'general';
 
 let required = false;
 let reason: GateReason | null = null;
@@ -41,6 +41,7 @@ export function telegramNeeded(why: GateReason): boolean {
 
 const TITLES: Record<GateReason, string> = {
   like: 'Link Telegram to like posts',
+  save: 'Link Telegram to save posts',
   star: 'Link Telegram to star channels',
   follow: 'Link Telegram to follow people',
   general: 'Link your Telegram account',
@@ -76,7 +77,7 @@ export function TelegramGate({ mode }: { mode: 'live' | 'development' }) {
         <span className="tg-gate-icon" aria-hidden>
           <IconTelegram size={20} />
         </span>
-        Likes, stars and follows on Tally come from real people: each Telegram account links to one Tally account, so everyone counts once.
+        Likes, saves, stars and follows on Tally come from real people: each Telegram account links to one Tally account, so everyone counts once.
       </p>
       <ul className="tg-gate-facts">
         <li>

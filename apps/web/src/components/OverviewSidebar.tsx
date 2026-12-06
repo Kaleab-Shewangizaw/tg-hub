@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { ChannelAvatar } from './ChannelAvatar';
 import { channelPath } from './channelPath';
+import { IconBookmark, IconSquareLike } from './icons';
 
 interface SideChannel {
   id: string;
@@ -26,10 +27,10 @@ function ChannelLinks({ channels }: { channels: SideChannel[] }) {
   );
 }
 
-/** Dashboard, left column: today's progress, your channels, then the ones you starred. */
+/** Dashboard, left column: today's progress, your channels, the ones you starred, then your saved and liked posts. */
 export function LeftSidebar({ progress, channels, starred, starCount }: { progress: React.ReactNode; channels: SideChannel[]; starred: SideChannel[]; starCount: number }) {
   return (
-    <aside className="ov-side" aria-label="Your progress, channels and stars">
+    <aside className="ov-side" aria-label="Your progress, channels, stars and saved posts">
       {progress}
       <section>
         <div className="ov-side-head">
@@ -62,6 +63,29 @@ export function LeftSidebar({ progress, channels, starred, starCount }: { progre
         ) : (
           <ChannelLinks channels={starred} />
         )}
+      </section>
+      <section>
+        <div className="ov-side-head">
+          <h2>Saved</h2>
+        </div>
+        <ul className="ov-side-list">
+          <li>
+            <Link href="/dashboard/saved">
+              <span className="ov-side-icon" aria-hidden>
+                <IconBookmark size={16} />
+              </span>
+              <span className="ov-side-name">Saved posts</span>
+            </Link>
+          </li>
+          <li>
+            <Link href="/dashboard/saved?tab=liked">
+              <span className="ov-side-icon" aria-hidden>
+                <IconSquareLike size={16} />
+              </span>
+              <span className="ov-side-name">Liked posts</span>
+            </Link>
+          </li>
+        </ul>
       </section>
     </aside>
   );

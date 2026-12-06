@@ -6,7 +6,7 @@ import { telegramMode } from '@/server/botSettings';
 import type { UserRecord } from '@/server/repo';
 import { Avatar } from './Avatar';
 import { HeaderSearch } from './ExploreSearch';
-import { IconLogout, IconShield, IconSliders, IconStar, IconUser, Logo } from './icons';
+import { IconBookmark, IconLogout, IconShield, IconSliders, IconStar, IconUser, Logo } from './icons';
 import { MenuDetails } from './MenuDetails';
 import { NavLinks } from './NavLinks';
 import { SiteFooter } from './SiteFooter';
@@ -108,6 +108,9 @@ function UserMenu({ user }: { user: UserRecord }) {
         </div>
         <Link href={`/u/${user.handle}`} className="menu-item">
           <IconUser size={16} /> Your profile
+        </Link>
+        <Link href="/dashboard/saved" className="menu-item">
+          <IconBookmark size={16} /> Saved and liked
         </Link>
         <Link href="/dashboard/stars" className="menu-item">
           <IconStar size={16} /> Starred channels

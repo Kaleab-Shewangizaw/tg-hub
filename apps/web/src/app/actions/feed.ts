@@ -2,8 +2,8 @@
 
 import { forYouItems } from '@/components/FollowingFeed';
 import { currentUser, requireUser } from '@/server/auth';
-import { likePostAs, loadForYou } from '@/server/feed';
-import type { PostLikes } from '@/server/repo';
+import { loadForYou, markPostAs } from '@/server/feed';
+import type { PostCount, PostMark } from '@/server/repo';
 
 /**
  * The next batch of the For you feed, rendered: `seed` is the visit's,
@@ -21,12 +21,12 @@ export async function moreForYou(seed: number, exclude: string[], dividerShown: 
 }
 
 /**
- * Like a post, or take the like back. Returns the post's likes afterwards, or
- * null when it can't be liked. No refresh: the button shows the answer, and
- * the rest of the feed stays as it is.
+ * Like or save a post, or take it back. Returns the post's count afterwards,
+ * or null when it can't be. No refresh: the button shows the answer, and the
+ * rest of the feed stays as it is.
  */
-export async function likePostAction(postId: string, liked: boolean): Promise<PostLikes | null | 'needs-telegram'> {
+export async function markPostAction(kind: PostMark, postId: string, on: boolean): Promise<PostCount | null | 'needs-telegram'> {
   const user = await requireUser();
-  if (typeof postId !== 'string' || postId.length > 64 || typeof liked !== 'boolean') return null;
-  return likePostAs(user, postId, liked);
+  if ((kind !== 'like' && kind !== 'save') || typeof postId !== 'string' || postId.length > 64 || typeof on !== 'boolean') return null;
+  return markPostAs(user, kind, postId, on);
 }

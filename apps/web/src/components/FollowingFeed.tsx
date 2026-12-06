@@ -5,7 +5,7 @@ import { ChannelAvatar } from './ChannelAvatar';
 import { channelPath } from './channelPath';
 import { ExpandableText } from './ExpandableText';
 import { FeedGallery } from './FeedGallery';
-import { LikeButton } from './LikeButton';
+import { LikeButton, SaveButton } from './LikeButton';
 import { PostCardLink } from './PostCardLink';
 import { IconEye, IconForward, IconTelegram } from './icons';
 import { ago, kindLabel } from './postFormat';
@@ -178,6 +178,7 @@ export function FeedPost({ post: p, rank, trackId }: { post: FollowingPost; rank
         <span className="fpost-views" title={`${views.toLocaleString('en-US')} views`}>
           <IconEye size={15} /> {compact(views)}
         </span>
+        <SaveButton postId={p.id} saves={p.saves} />
       </footer>
     </PostCardLink>
   );

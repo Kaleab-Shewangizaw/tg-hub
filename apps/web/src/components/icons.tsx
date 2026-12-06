@@ -187,6 +187,12 @@ export const IconSquareLike = ({ filled, ...p }: P & { filled?: boolean }) => (
     <rect x="4.5" y="4.5" width="15" height="15" rx="4" fill={filled ? 'currentColor' : 'none'} />
   </Svg>
 );
+/** A bookmark with a square top, to sit beside the square like. */
+export const IconBookmark = ({ filled, ...p }: P & { filled?: boolean }) => (
+  <Svg {...p}>
+    <path d="M8 4.5h8a2 2 0 0 1 2 2v13l-6-3.8-6 3.8v-13a2 2 0 0 1 2-2z" fill={filled ? 'currentColor' : 'none'} />
+  </Svg>
+);
 export const IconUsers = (p: P) => (
   <Svg {...p}>
     <circle cx="9" cy="8.5" r="3.2" />

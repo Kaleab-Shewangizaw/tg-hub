@@ -74,7 +74,7 @@ describe('Likes', () => {
     vi.resetModules();
     const { getDb: reload } = await import('@/server/db');
     const after = reload();
-    expect((after.prepare('PRAGMA user_version').get() as { user_version: number }).user_version).toBe(22);
+    expect((after.prepare('PRAGMA user_version').get() as { user_version: number }).user_version).toBe(23);
     expect(after.prepare("SELECT 1 FROM sqlite_master WHERE name = 'post_votes'").get()).toBeUndefined();
     expect(after.prepare('SELECT user_id FROM post_likes').all()).toEqual([{ user_id: a.id }]);
   });

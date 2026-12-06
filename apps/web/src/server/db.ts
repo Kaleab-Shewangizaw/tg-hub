@@ -384,6 +384,19 @@ const MIGRATIONS: Migration[] = [
       `);
     }
   },
+  // 23: bookmarks on posts, private to each person: only the counts are shown.
+  // Both lists open newest first on the Saved page.
+  `
+  CREATE TABLE IF NOT EXISTS post_saves (
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    post_id TEXT NOT NULL REFERENCES posts(id) ON DELETE CASCADE,
+    created_at TEXT NOT NULL,
+    PRIMARY KEY (user_id, post_id)
+  );
+  CREATE INDEX IF NOT EXISTS post_saves_post ON post_saves(post_id);
+  CREATE INDEX IF NOT EXISTS post_saves_user ON post_saves(user_id, created_at);
+  CREATE INDEX IF NOT EXISTS post_likes_user ON post_likes(user_id, created_at);
+  `,
 ];
 
 function migrate(db: DatabaseSync) {

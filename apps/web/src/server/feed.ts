@@ -48,7 +48,9 @@ export interface FollowingPost {
   views: number;
   forwards: number;
   /** Likes given on Tally (not Telegram's reactions). */
-  likes: repo.PostLikes;
+  likes: repo.PostCount;
+  /** Bookmarks: how many people saved it, and whether you did. */
+  saves: repo.PostCount;
   /** Posted in one of your own channels. */
   yours: boolean;
   /** From a channel you don't follow yet: a suggestion. */
@@ -63,7 +65,9 @@ const feedChannel = (c: repo.ChannelRecord, photos: Map<string, string | null>):
  * left out; when Telegram can't be reached the stored preview shows.
  */
 async function hydrate(entries: { r: repo.FeedPostRow; suggested?: boolean }[], viewerId: string | null): Promise<FollowingPost[]> {
-  const likes = repo.postLikes(entries.map(({ r }) => r.id), viewerId);
+  const ids = entries.map(({ r }) => r.id);
+  const likes = repo.postMarks('like', ids, viewerId);
+  const saves = repo.postMarks('save', ids, viewerId);
   const records = [...new Set(entries.map(({ r }) => r.channelId))].map((id) => repo.getChannel(id)).filter((c): c is repo.ChannelRecord => !!c);
   const photos = channelPhotos(records);
   const live = new Map(await Promise.all(records.map(async (c) => [c.id, await readPosts(c, entries.filter(({ r }) => r.channelId === c.id).map(({ r }) => r))] as const)));
@@ -91,6 +95,7 @@ async function hydrate(entries: { r: repo.FeedPostRow; suggested?: boolean }[], 
         views: Math.max(content?.views ?? 0, r.metrics.views?.value ?? 0),
         forwards: r.metrics.forwards?.value ?? 0,
         likes: likes.get(r.id)!,
+        saves: saves.get(r.id)!,
         yours: r.yours,
         suggested,
       },
@@ -370,16 +375,35 @@ export function canEngage(user: repo.UserRecord): boolean {
 }
 
 /**
- * Like a post, or take the like back, for anyone signed in who can see it.
- * Returns the post's likes afterwards, null when there's no such post or it
+ * Like or save a post, or take it back, for anyone signed in who can see it.
+ * Returns the post's count afterwards, null when there's no such post or it
  * isn't theirs to see, or 'needs-telegram' when the account has no Telegram
- * linked yet (see `canEngage`).
+ * linked yet (see `canEngage`): saves are counted too, so they need it as well.
  */
-export function likePostAs(viewer: repo.UserRecord, postId: string, liked: boolean): repo.PostLikes | null | 'needs-telegram' {
+export function markPostAs(viewer: repo.UserRecord, kind: repo.PostMark, postId: string, on: boolean): repo.PostCount | null | 'needs-telegram' {
   const channelId = repo.postChannelId(postId);
   const channel = channelId ? repo.getChannel(channelId) : null;
   if (!channel || !channelOwnerFor(channel, viewer.id)) return null;
-  if (liked && !canEngage(viewer)) return 'needs-telegram';
-  repo.likePost(viewer.id, postId, liked);
-  return repo.postLikes([postId], viewer.id).get(postId)!;
+  if (on && !canEngage(viewer)) return 'needs-telegram';
+  repo.markPost(kind, viewer.id, postId, on);
+  return repo.postMarks(kind, [postId], viewer.id).get(postId)!;
+}
+
+export function likePostAs(viewer: repo.UserRecord, postId: string, liked: boolean): repo.PostCount | null | 'needs-telegram' {
+  return markPostAs(viewer, 'like', postId, liked);
+}
+
+// ─── Saved and liked ─────────────────────────────────────────────────────────
+
+/** The Saved page shows this many posts at a time. */
+export const MARKED_PAGE = 20;
+
+/**
+ * The posts you saved (or liked), the most recent first, so you can find
+ * them again however far the feed has moved on. `older` pages further back.
+ */
+export async function loadMarkedPosts(viewer: repo.UserRecord, kind: repo.PostMark, before: string | null): Promise<{ posts: FollowingPost[]; older: string | null }> {
+  const rows = repo.markedPosts(kind, viewer.id, before, MARKED_PAGE);
+  const posts = await hydrate(rows.map((r) => ({ r })), viewer.id);
+  return { posts, older: rows.length === MARKED_PAGE ? rows[rows.length - 1].cursor : null };
 }

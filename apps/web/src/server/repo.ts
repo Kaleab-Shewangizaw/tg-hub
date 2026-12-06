@@ -1437,34 +1437,78 @@ export function channelStars(channelIds: string[], viewerId: string | null): { c
   return { counts, mine };
 }
 
-/** A post's likes on Tally, and whether the viewer liked it (null: signed out). */
-export interface PostLikes {
+/**
+ * What a person can do to a post on Tally: like it (a public "this is good")
+ * or save it (a private bookmark, to come back to). Both are counted on the
+ * post; who did either is never shown.
+ */
+export type PostMark = 'like' | 'save';
+const MARK_TABLE: Record<PostMark, string> = { like: 'post_likes', save: 'post_saves' };
+
+/** How many people liked (or saved) a post, and whether the viewer did (null: signed out). */
+export interface PostCount {
   count: number;
   mine: boolean | null;
 }
+export type PostLikes = PostCount;
 
-/** Like a post, or take the like back. */
-export function likePost(userId: string, postId: string, liked: boolean) {
+/** Like or save a post, or take it back. */
+export function markPost(kind: PostMark, userId: string, postId: string, on: boolean) {
   const db = getDb();
-  if (liked) db.prepare('INSERT OR IGNORE INTO post_likes (user_id, post_id, created_at) VALUES (?, ?, ?)').run(userId, postId, nowIso());
-  else db.prepare('DELETE FROM post_likes WHERE user_id = ? AND post_id = ?').run(userId, postId);
+  const table = MARK_TABLE[kind];
+  if (on) db.prepare(`INSERT OR IGNORE INTO ${table} (user_id, post_id, created_at) VALUES (?, ?, ?)`).run(userId, postId, nowIso());
+  else db.prepare(`DELETE FROM ${table} WHERE user_id = ? AND post_id = ?`).run(userId, postId);
 }
 
-/** Likes per post, with whether the viewer liked each. Every id in `postIds` gets an entry. */
-export function postLikes(postIds: string[], viewerId: string | null): Map<string, PostLikes> {
-  const out = new Map<string, PostLikes>(postIds.map((id) => [id, { count: 0, mine: viewerId ? false : null }]));
+/** Likes (or saves) per post, with whether the viewer gave each. Every id in `postIds` gets an entry. */
+export function postMarks(kind: PostMark, postIds: string[], viewerId: string | null): Map<string, PostCount> {
+  const out = new Map<string, PostCount>(postIds.map((id) => [id, { count: 0, mine: viewerId ? false : null }]));
   if (postIds.length === 0) return out;
   const marks = postIds.map(() => '?').join(',');
+  const table = MARK_TABLE[kind];
   const db = getDb();
-  for (const r of db.prepare(`SELECT post_id, COUNT(*) AS n FROM post_likes WHERE post_id IN (${marks}) GROUP BY post_id`).all(...postIds) as Row[]) {
+  for (const r of db.prepare(`SELECT post_id, COUNT(*) AS n FROM ${table} WHERE post_id IN (${marks}) GROUP BY post_id`).all(...postIds) as Row[]) {
     out.get(String(r.post_id))!.count = Number(r.n);
   }
   if (viewerId) {
-    for (const r of db.prepare(`SELECT post_id FROM post_likes WHERE user_id = ? AND post_id IN (${marks})`).all(viewerId, ...postIds) as Row[]) {
+    for (const r of db.prepare(`SELECT post_id FROM ${table} WHERE user_id = ? AND post_id IN (${marks})`).all(viewerId, ...postIds) as Row[]) {
       out.get(String(r.post_id))!.mine = true;
     }
   }
   return out;
+}
+
+/** Like a post, or take the like back. */
+export function likePost(userId: string, postId: string, liked: boolean) {
+  markPost('like', userId, postId, liked);
+}
+
+/** Likes per post, with whether the viewer liked each. Every id in `postIds` gets an entry. */
+export function postLikes(postIds: string[], viewerId: string | null): Map<string, PostLikes> {
+  return postMarks('like', postIds, viewerId);
+}
+
+/**
+ * The posts a person liked (or saved), most recently first, after the one
+ * `before` names (its `cursor`: when it was marked, and its id, so two marked
+ * in the same millisecond both show). Only posts they can still see: their
+ * own channels', and public channels' (a hidden one's to its admins too).
+ */
+export function markedPosts(kind: PostMark, userId: string, before: string | null, limit: number): (FeedPostRow & { cursor: string })[] {
+  const [beforeAt = null, beforeId = ''] = before ? before.split('|') : [];
+  return (
+    getDb()
+      .prepare(
+        `SELECT ${FEED_COLUMNS}, k.created_at AS marked_at
+         FROM ${MARK_TABLE[kind]} k JOIN posts p ON p.id = k.post_id JOIN channels c ON c.id = p.channel_id JOIN users o ON o.id = c.user_id
+         WHERE k.user_id = ?1
+           AND (c.user_id = ?1 OR (o.profile_public = 1 AND o.suspended_at IS NULL AND (c.hidden = 0 OR c.id IN (
+             SELECT a.channel_id FROM channel_admins a JOIN users me ON me.telegram_user_id = a.telegram_user_id WHERE me.id = ?1))))
+           AND (?2 IS NULL OR k.created_at < ?2 OR (k.created_at = ?2 AND k.post_id < ?3))
+         ORDER BY k.created_at DESC, k.post_id DESC LIMIT ?4`,
+      )
+      .all(userId, beforeAt, beforeId, limit) as Row[]
+  ).map((r) => ({ ...toFeedRow(r), cursor: `${r.marked_at}|${r.id}` }));
 }
 
 /** The channel a stored post belongs to, or null when there's no such post. */

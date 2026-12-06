@@ -5,7 +5,7 @@ import { ChannelAvatar } from './ChannelAvatar';
 import { channelPath } from './channelPath';
 import { compact, FeedPost, LiveBody } from './FollowingFeed';
 import { IconForward, IconTelegram } from './icons';
-import { LikeButton } from './LikeButton';
+import { LikeButton, SaveButton } from './LikeButton';
 import { kindLabel } from './postFormat';
 import { ReactionEmoji } from './ReactionEmoji';
 
@@ -66,6 +66,7 @@ export function PostView({ page }: { page: PostPage }) {
 
         <div className="ppost-like">
           <LikeButton postId={p.id} likes={p.likes} />
+          <SaveButton postId={p.id} saves={p.saves} />
         </div>
 
         <dl className="ppost-stats">
