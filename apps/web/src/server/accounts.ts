@@ -46,7 +46,7 @@ export async function signIn(input: { login: unknown; password: unknown }, ip: s
   if (!byAccount.ok) return { ok: false, error: byAccount.message, rateLimited: true };
   const fail = (): AccountResult => {
     consume(LIMITS.signInAccount(who));
-    return { ok: false, error: 'Those details don’t match an account. Signed up with Telegram? Use Continue with Telegram below.' };
+    return { ok: false, error: 'Those details don’t match an account. Signed up with Telegram? Use Continue with Telegram above.' };
   };
   const hash = user ? repo.getPasswordHash(user.id) : null;
   if (!user || !hash) {

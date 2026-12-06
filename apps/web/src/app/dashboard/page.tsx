@@ -12,6 +12,7 @@ import { CenterDashboard, ProgressCard } from '@/components/TodayDashboard';
 import { IconArrow, IconInfo, IconTelegram } from '@/components/icons';
 import { FeedTabsNav, FollowingFeed, forYouItems, type FeedTab } from '@/components/FollowingFeed';
 import { ForYouFeed } from '@/components/ForYouFeed';
+import { LinkTelegramButton } from '@/components/TelegramGate';
 import { DashboardSkeleton, PanelSkeleton } from '@/components/Skeletons';
 import { requireUser } from '@/server/auth';
 import { channelPhotos } from '@/server/channelPhotos';
@@ -65,7 +66,15 @@ async function Overview({ searchParams }: { searchParams: Promise<Record<string,
   };
   const frame = (content: React.ReactNode, opts: { progress?: React.ReactNode; banner?: React.ReactNode } = {}) => (
     <>
-      {opts.banner}
+      {opts.banner ??
+        (user.telegramUserId ? null : (
+          <div className="contrib-bar" role="note">
+            <span>
+              <b>Link your Telegram</b> to like posts, star channels and follow people. Each Telegram account counts once, and Tally never sees your phone number or chats.
+            </span>
+            <LinkTelegramButton />
+          </div>
+        ))}
       <div className="dboard">
         <LeftSidebar progress={opts.progress} channels={[...channels.map((c) => side(c)), ...helping.map((h) => side(h.channel, true))]} starred={starredShown.map((c) => side(c))} starCount={starredAll.length} />
         <div className="ov-body">

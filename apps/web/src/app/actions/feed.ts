@@ -25,7 +25,7 @@ export async function moreForYou(seed: number, exclude: string[], dividerShown: 
  * null when it can't be liked. No refresh: the button shows the answer, and
  * the rest of the feed stays as it is.
  */
-export async function likePostAction(postId: string, liked: boolean): Promise<PostLikes | null> {
+export async function likePostAction(postId: string, liked: boolean): Promise<PostLikes | null | 'needs-telegram'> {
   const user = await requireUser();
   if (typeof postId !== 'string' || postId.length > 64 || typeof liked !== 'boolean') return null;
   return likePostAs(user, postId, liked);

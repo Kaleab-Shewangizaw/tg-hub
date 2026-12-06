@@ -6,6 +6,7 @@ import { likePostAction } from '@/app/actions/feed';
 import type { PostLikes } from '@/server/repo';
 import { IconSquareLike } from './icons';
 import { compactCount } from './PostStats';
+import { openTelegramPrompt, telegramNeeded } from './TelegramGate';
 
 /**
  * Like a post without leaving the feed. Every post on Tally is a square on
@@ -34,13 +35,15 @@ export function LikeButton({ postId, likes }: { postId: string; likes: PostLikes
   const toggle = () => {
     const before = shown;
     const liked = !before.mine;
+    if (liked && telegramNeeded('like')) return;
     setShown({ count: before.count + (liked ? 1 : -1), mine: liked });
     if (liked) setBurst((b) => b + 1);
     const id = ++latest.current;
     start(async () => {
       const settled = await likePostAction(postId, liked).catch(() => null);
       if (id !== latest.current) return;
-      setShown(settled ?? before);
+      if (settled === 'needs-telegram') openTelegramPrompt('like');
+      setShown(settled && settled !== 'needs-telegram' ? settled : before);
     });
   };
 

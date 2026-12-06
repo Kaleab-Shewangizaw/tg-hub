@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { Suspense } from 'react';
 import { signOutAction } from '@/app/actions/auth';
 import { currentUser, isAdmin } from '@/server/auth';
+import { telegramMode } from '@/server/botSettings';
 import type { UserRecord } from '@/server/repo';
 import { Avatar } from './Avatar';
 import { HeaderSearch } from './ExploreSearch';
@@ -9,6 +10,7 @@ import { IconLogout, IconShield, IconSliders, IconStar, IconUser, Logo } from '.
 import { MenuDetails } from './MenuDetails';
 import { NavLinks } from './NavLinks';
 import { SiteFooter } from './SiteFooter';
+import { TelegramGate } from './TelegramGate';
 import { ThemeToggle } from './ThemeToggle';
 
 /**
@@ -82,6 +84,8 @@ async function HeaderSession() {
         <HeaderSearch />
         <UserMenu user={user} />
       </div>
+      {/* Liking, starring and following ask to link Telegram first. */}
+      {user.telegramUserId ? null : <TelegramGate mode={telegramMode()} />}
     </>
   );
 }

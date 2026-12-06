@@ -133,6 +133,53 @@
 .tg-login-start .btn {
   width: 100%;
 }
+/* Under the Telegram button: what Tally gets from Telegram. */
+.auth-tg-note {
+  margin: 8px 0 0;
+  font-size: 12.5px;
+  color: var(--ink-3);
+  text-align: center;
+}
+.auth-email-choice {
+  width: 100%;
+}
+
+/* Asking to link Telegram before a like, star or follow (TelegramGate). */
+.tg-gate-lead {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  margin: 0;
+  font-size: 14px;
+  color: var(--ink-2);
+}
+.tg-gate-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 999px;
+  background: #229ed9;
+  color: #fff;
+}
+.tg-gate-facts {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 12px 14px 12px 30px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  font-size: 13px;
+  color: var(--ink-2);
+}
+.tg-gate-facts b {
+  color: var(--ink);
+}
+.tg-gate-later {
+  align-self: center;
+}
+
 .auth-or {
   display: flex;
   align-items: center;

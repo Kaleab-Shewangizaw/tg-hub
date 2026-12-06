@@ -353,14 +353,27 @@ function channelOwnerFor(channel: repo.ChannelRecord, viewerId: string | null): 
 // ─── Likes ───────────────────────────────────────────────────────────────────
 
 /**
- * Like a post, or take the like back, for anyone signed in who can see it.
- * Returns the post's likes afterwards, or null when there's no such post or
- * it isn't theirs to see.
+ * Whether this account may like, star and follow: only once a Telegram
+ * account is linked. Email addresses aren't verified, so anyone could make
+ * many accounts with them; a Telegram account links to one Tally account
+ * only, so each person counts once. Taking a like, star or follow back is
+ * always allowed.
  */
-export function likePostAs(viewer: repo.UserRecord, postId: string, liked: boolean): repo.PostLikes | null {
+export function canEngage(user: repo.UserRecord): boolean {
+  return !!user.telegramUserId;
+}
+
+/**
+ * Like a post, or take the like back, for anyone signed in who can see it.
+ * Returns the post's likes afterwards, null when there's no such post or it
+ * isn't theirs to see, or 'needs-telegram' when the account has no Telegram
+ * linked yet (see `canEngage`).
+ */
+export function likePostAs(viewer: repo.UserRecord, postId: string, liked: boolean): repo.PostLikes | null | 'needs-telegram' {
   const channelId = repo.postChannelId(postId);
   const channel = channelId ? repo.getChannel(channelId) : null;
   if (!channel || !channelOwnerFor(channel, viewer.id)) return null;
+  if (liked && !canEngage(viewer)) return 'needs-telegram';
   repo.likePost(viewer.id, postId, liked);
   return repo.postLikes([postId], viewer.id).get(postId)!;
 }

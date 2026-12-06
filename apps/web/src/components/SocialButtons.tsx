@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useOptimistic, useTransition } from 'react';
 import { followAction, starAction } from '@/app/actions/social';
 import { IconStar } from './icons';
+import { openTelegramPrompt, telegramNeeded } from './TelegramGate';
 
 /**
  * Follow and Star buttons. Both update instantly (optimistic) and settle on
@@ -23,12 +24,13 @@ export function FollowButton({ handle, following, signedIn, size = 'md' }: { han
   }
   return (
     <form
-      action={(fd) =>
+      action={(fd) => {
+        if (!shown && telegramNeeded('follow')) return;
         start(async () => {
           setShown(!shown);
-          await followAction(fd);
-        })
-      }
+          if ((await followAction(fd)) === 'needs-telegram') openTelegramPrompt('follow');
+        });
+      }}
     >
       <input type="hidden" name="handle" value={handle} />
       <input type="hidden" name="intent" value={shown ? 'unfollow' : 'follow'} />
@@ -73,12 +75,13 @@ export function StarButton({ channelId, starred, count, signedIn, disabled }: { 
   }
   return (
     <form
-      action={(fd) =>
+      action={(fd) => {
+        if (!shown.starred && telegramNeeded('star')) return;
         start(async () => {
           setShown({ starred: !shown.starred, count: shown.count + (shown.starred ? -1 : 1) });
-          await starAction(fd);
-        })
-      }
+          if ((await starAction(fd)) === 'needs-telegram') openTelegramPrompt('star');
+        });
+      }}
     >
       <input type="hidden" name="channelId" value={channelId} />
       <input type="hidden" name="intent" value={shown.starred ? 'unstar' : 'star'} />

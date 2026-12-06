@@ -11,10 +11,16 @@ describe('Likes', () => {
     const repo = await import('@/server/repo');
     const { likePostAs, loadPostPage } = await import('@/server/feed');
     let n = 0;
-    const make = (name: string) => repo.createUser({ email: `likes${++n}@example.com`, name, passwordHash: 'x', settings: repo.defaultSettings('UTC') })!;
+    // Liking needs a linked Telegram account; everyone here has one except `drifter`.
+    const make = (name: string, linked = true) => {
+      const u = repo.createUser({ email: `likes${++n}@example.com`, name, passwordHash: 'x', settings: repo.defaultSettings('UTC') })!;
+      if (linked) repo.linkTelegramAccount(u.id, { id: String(9000 + n), name, username: null });
+      return repo.getUser(u.id)!;
+    };
     const owner = make('Owner');
     const fan = make('Fan');
     const friend = make('Friend');
+    const drifter = make('Drifter', false);
     const channel = repo.upsertChannel({ platform: 'telegram', externalId: '-1009900', title: 'Likes', handle: null, status: 'active', statusDetail: null, source: 'live', userId: owner.id })!;
     repo.upsertPost(channel.id, { externalId: '7', publishedAt: new Date().toISOString(), kind: 'text', textPreview: 'hello', url: null, metrics: {} }, 'live');
     const postId = repo.getFeedPost(channel.id, '7', null)!.id;
@@ -24,6 +30,10 @@ describe('Likes', () => {
     expect(likePostAs(friend, postId, true)).toEqual({ count: 2, mine: true });
     expect(likePostAs(fan, postId, false)).toEqual({ count: 1, mine: false }); // taken back
     expect(likePostAs(fan, 'no-such-post', true)).toBeNull();
+
+    // No Telegram linked: asked to link it first, and nothing is counted.
+    expect(likePostAs(drifter, postId, true)).toBe('needs-telegram');
+    expect(repo.postLikes([postId], drifter.id).get(postId)).toEqual({ count: 1, mine: false });
 
     // Signed out: the count, no like of their own.
     expect(repo.postLikes([postId], null).get(postId)).toEqual({ count: 1, mine: null });

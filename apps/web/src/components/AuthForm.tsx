@@ -39,6 +39,8 @@ export function AuthForm({ mode, action }: Props) {
   const [chars, setChars] = useState(0);
   const [pw, setPw] = useState(0);
   const [showPw, setShowPw] = useState(false);
+  // Sign-up leads with Telegram; email is a step away. Sign-in shows both, for accounts made with email.
+  const [emailChosen, setEmailChosen] = useState(false);
   const fe = state.fieldErrors ?? {};
   const up = mode === 'sign-up';
 
@@ -110,43 +112,51 @@ export function AuthForm({ mode, action }: Props) {
 
           <div className="auth-head">
             <h1>{up ? 'Start your year' : 'Welcome back'}</h1>
-            <p>{up ? 'Make an account, then connect your Telegram channel.' : 'Sign in to see how your channel is doing.'}</p>
+            <p>{up ? 'Sign up with Telegram in a few seconds, then connect your channel.' : 'Sign in to see how your channel is doing.'}</p>
           </div>
 
-          <form action={formAction} className="auth-form" onInput={onInput} noValidate>
-            {state.error && !Object.keys(fe).length ? (
-              <p className="alert" role="alert">
-                {state.error}
-              </p>
-            ) : null}
-            {up ? field('name', 'Name', 'text', 'name', 'Your name') : null}
-            {up ? field('email', 'Email', 'email', 'email', 'you@example.com') : field('login', 'Email or Telegram username', 'text', 'username', 'you@example.com or @username')}
-            {field('password', 'Password', showPw ? 'text' : 'password', up ? 'new-password' : 'current-password', up ? `At least ${MIN_PASSWORD} characters` : undefined, pwToggle)}
-            {up ? (
-              <div id="password-hint" className={`auth-meter ${left === 0 ? 'is-ok' : ''}`}>
-                <span className="auth-meter-sq" aria-hidden>
-                  {Array.from({ length: MIN_PASSWORD }, (_, i) => (
-                    <i key={i} className={i < pw ? 'on' : ''} />
-                  ))}
-                </span>
-                <span>{left === 0 ? 'Long enough' : pw === 0 ? `${MIN_PASSWORD} characters or more` : `${left} more`}</span>
-              </div>
-            ) : null}
-            {up ? <input type="hidden" name="timeZone" value={tz} /> : null}
-            <button className="btn btn-accent btn-lg" type="submit" disabled={pending}>
-              {pending ? 'One moment…' : up ? 'Create account' : 'Sign in'}
-            </button>
-            {up ? (
-              <p className="auth-legal">
-                By creating an account you agree to the <Link href="/terms">Terms</Link> and <Link href="/privacy">Privacy Policy</Link>.
-              </p>
-            ) : null}
-          </form>
+          <TelegramSignIn timeZone={tz} label={up ? 'Sign up with Telegram' : 'Continue with Telegram'} />
+          <p className="auth-tg-note">Tally gets your Telegram name and @username. Never your phone number, contacts or chats.</p>
 
           <div className="auth-or" aria-hidden>
-            <span>or</span>
+            <span>{up ? 'or' : 'or use email'}</span>
           </div>
-          <TelegramSignIn timeZone={tz} label={up ? 'Sign up with Telegram' : 'Continue with Telegram'} />
+
+          {up && !emailChosen ? (
+            <button type="button" className="btn btn-ghost btn-lg auth-email-choice" onClick={() => setEmailChosen(true)}>
+              Sign up with email
+            </button>
+          ) : (
+            <form action={formAction} className="auth-form" onInput={onInput} noValidate>
+              {state.error && !Object.keys(fe).length ? (
+                <p className="alert" role="alert">
+                  {state.error}
+                </p>
+              ) : null}
+              {up ? field('name', 'Name', 'text', 'name', 'Your name') : null}
+              {up ? field('email', 'Email', 'email', 'email', 'you@example.com') : field('login', 'Email or Telegram username', 'text', 'username', 'you@example.com or @username')}
+              {field('password', 'Password', showPw ? 'text' : 'password', up ? 'new-password' : 'current-password', up ? `At least ${MIN_PASSWORD} characters` : undefined, pwToggle)}
+              {up ? (
+                <div id="password-hint" className={`auth-meter ${left === 0 ? 'is-ok' : ''}`}>
+                  <span className="auth-meter-sq" aria-hidden>
+                    {Array.from({ length: MIN_PASSWORD }, (_, i) => (
+                      <i key={i} className={i < pw ? 'on' : ''} />
+                    ))}
+                  </span>
+                  <span>{left === 0 ? 'Long enough' : pw === 0 ? `${MIN_PASSWORD} characters or more` : `${left} more`}</span>
+                </div>
+              ) : null}
+              {up ? <input type="hidden" name="timeZone" value={tz} /> : null}
+              <button className="btn btn-lg" type="submit" disabled={pending}>
+                {pending ? 'One moment…' : up ? 'Create account' : 'Sign in'}
+              </button>
+              {up ? (
+                <p className="auth-legal">
+                  You’ll link Telegram later to like, star and follow. By creating an account you agree to the <Link href="/terms">Terms</Link> and <Link href="/privacy">Privacy Policy</Link>.
+                </p>
+              ) : null}
+            </form>
+          )}
 
           <p className="auth-alt">
             {up ? (
