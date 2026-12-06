@@ -22,18 +22,28 @@ const href = (tab: Tab, before?: string | null) => {
  * The posts you saved, and the ones you liked, newest first: the feed keeps
  * moving, so this is where to find them again. Only you see these lists.
  */
-export default async function SavedPage({ searchParams }: PageProps<'/dashboard/saved'>) {
-  const sp = await searchParams;
-  const tab: Tab = sp.tab === 'liked' ? 'liked' : 'saved';
-  const before = typeof sp.before === 'string' && sp.before.length <= 100 ? sp.before : null;
+export default function SavedPage({ searchParams }: PageProps<'/dashboard/saved'>) {
   return (
     <div className="trending-page">
       <div className="page-head">
         <div>
           <h1>Saved</h1>
-          <p className="page-head-desc">Posts you saved and posts you liked, newest first.</p>
+          <p className="page-head-desc">Posts you saved and posts you liked, newest first. Only you can see these lists.</p>
         </div>
       </div>
+      <Suspense fallback={<PanelSkeleton rows={3} />}>
+        <Saved searchParams={searchParams} />
+      </Suspense>
+    </div>
+  );
+}
+
+async function Saved({ searchParams }: { searchParams: PageProps<'/dashboard/saved'>['searchParams'] }) {
+  const sp = await searchParams;
+  const tab: Tab = sp.tab === 'liked' ? 'liked' : 'saved';
+  const before = typeof sp.before === 'string' && sp.before.length <= 100 ? sp.before : null;
+  return (
+    <>
       <nav className="tabs" aria-label="Saved">
         <Link href={href('saved')} aria-current={tab === 'saved' ? 'page' : undefined} scroll={false}>
           Saved
@@ -45,7 +55,7 @@ export default async function SavedPage({ searchParams }: PageProps<'/dashboard/
       <Suspense key={`${tab}-${before}`} fallback={<PanelSkeleton rows={3} />}>
         <Posts tab={tab} before={before} />
       </Suspense>
-    </div>
+    </>
   );
 }
 
