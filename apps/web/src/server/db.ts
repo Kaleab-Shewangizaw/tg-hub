@@ -17,6 +17,16 @@ import { TALLY_HANDLE, TALLY_USER_ID } from './system';
 
 type Migration = string | ((db: DatabaseSync) => void);
 
+const POST_LIKES = `
+  CREATE TABLE IF NOT EXISTS post_likes (
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    post_id TEXT NOT NULL REFERENCES posts(id) ON DELETE CASCADE,
+    created_at TEXT NOT NULL,
+    PRIMARY KEY (user_id, post_id)
+  );
+  CREATE INDEX IF NOT EXISTS post_likes_post ON post_likes(post_id);
+`;
+
 const MIGRATIONS: Migration[] = [
   `
   CREATE TABLE users (
@@ -361,6 +371,19 @@ const MIGRATIONS: Migration[] = [
   );
   CREATE INDEX announcements_created ON announcements(created_at);
   `,
+  // 21: likes on posts, given on Tally: one per person per post. Only the counts are shown.
+  POST_LIKES,
+  // 22: a development database that ran an earlier 21 (likes and dislikes in
+  // post_votes) keeps its likes in post_likes; dislikes are gone.
+  (db) => {
+    db.exec(POST_LIKES);
+    if (db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'post_votes'").get()) {
+      db.exec(`
+        INSERT OR IGNORE INTO post_likes (user_id, post_id, created_at) SELECT user_id, post_id, created_at FROM post_votes WHERE value = 1;
+        DROP TABLE post_votes;
+      `);
+    }
+  },
 ];
 
 function migrate(db: DatabaseSync) {

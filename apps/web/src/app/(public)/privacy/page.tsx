@@ -13,7 +13,7 @@ export default function PrivacyPage() {
   return (
     <LegalPage
       title="Privacy Policy"
-      updated="December 1, 2026"
+      updated="December 6, 2026"
       other={{ href: '/terms', label: 'Terms of Service' }}
       summary={[
         'Tally keeps what it needs to track your channel: your account, your channel’s posts, and their reaction, view and forward counts.',
@@ -61,7 +61,7 @@ export default function PrivacyPage() {
               </ul>
               <h3>Using Tally</h3>
               <ul>
-                <li>Who you follow and which channels you star.</li>
+                <li>Who you follow, which channels you star, and which posts you like.</li>
                 <li>A record of the reminders and medal messages the bot sent you, so you don’t get the same one twice.</li>
                 <li>Your IP address, used only to count attempts for rate limiting (sign-in, sign-up, codes). Those counters expire within an hour.</li>
               </ul>
@@ -92,6 +92,9 @@ export default function PrivacyPage() {
               <p>
                 Every connected channel gets a page with its README, activity, recent post previews and counts, linked from your profile while your profile
                 is public. Posts from channels without a public @handle have no public Telegram link.
+              </p>
+              <p>
+                Posts show how many people liked them on Tally, but never who.
               </p>
               <p>
                 You can make your profile private in <Link href="/dashboard/settings#profile">Settings</Link>. A private profile is visible only to you.
@@ -147,7 +150,7 @@ export default function PrivacyPage() {
               <li>Account, channel and post data: for as long as your account exists.</li>
               <li>Sessions: 30 days. Sign-in links: 10 minutes. Password reset codes: 10 minutes, and they work once.</li>
               <li>Rate-limit counters: up to an hour. Reminder records: 90 days.</li>
-              <li>When an account is deleted, its channels, posts, follows and stars are deleted with it. Backups roll over within 7 days.</li>
+              <li>When an account is deleted, its channels, posts, follows, stars and likes are deleted with it. Backups roll over within 7 days.</li>
             </ul>
           ),
         },

@@ -1437,6 +1437,42 @@ export function channelStars(channelIds: string[], viewerId: string | null): { c
   return { counts, mine };
 }
 
+/** A post's likes on Tally, and whether the viewer liked it (null: signed out). */
+export interface PostLikes {
+  count: number;
+  mine: boolean | null;
+}
+
+/** Like a post, or take the like back. */
+export function likePost(userId: string, postId: string, liked: boolean) {
+  const db = getDb();
+  if (liked) db.prepare('INSERT OR IGNORE INTO post_likes (user_id, post_id, created_at) VALUES (?, ?, ?)').run(userId, postId, nowIso());
+  else db.prepare('DELETE FROM post_likes WHERE user_id = ? AND post_id = ?').run(userId, postId);
+}
+
+/** Likes per post, with whether the viewer liked each. Every id in `postIds` gets an entry. */
+export function postLikes(postIds: string[], viewerId: string | null): Map<string, PostLikes> {
+  const out = new Map<string, PostLikes>(postIds.map((id) => [id, { count: 0, mine: viewerId ? false : null }]));
+  if (postIds.length === 0) return out;
+  const marks = postIds.map(() => '?').join(',');
+  const db = getDb();
+  for (const r of db.prepare(`SELECT post_id, COUNT(*) AS n FROM post_likes WHERE post_id IN (${marks}) GROUP BY post_id`).all(...postIds) as Row[]) {
+    out.get(String(r.post_id))!.count = Number(r.n);
+  }
+  if (viewerId) {
+    for (const r of db.prepare(`SELECT post_id FROM post_likes WHERE user_id = ? AND post_id IN (${marks})`).all(viewerId, ...postIds) as Row[]) {
+      out.get(String(r.post_id))!.mine = true;
+    }
+  }
+  return out;
+}
+
+/** The channel a stored post belongs to, or null when there's no such post. */
+export function postChannelId(postId: string): string | null {
+  const r = getDb().prepare('SELECT channel_id FROM posts WHERE id = ?').get(postId) as Row | undefined;
+  return r ? String(r.channel_id) : null;
+}
+
 // ─── Admin ───────────────────────────────────────────────────────────────────
 
 const daysAgoIso = (days: number) => new Date(Date.now() - days * 86_400_000).toISOString();

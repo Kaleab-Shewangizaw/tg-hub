@@ -181,6 +181,12 @@ export const IconStar = ({ filled, ...p }: P & { filled?: boolean }) => (
     />
   </Svg>
 );
+/** A like on Tally: a day's square on the activity grid, filled once you've liked it. */
+export const IconSquareLike = ({ filled, ...p }: P & { filled?: boolean }) => (
+  <Svg {...p}>
+    <rect x="4.5" y="4.5" width="15" height="15" rx="4" fill={filled ? 'currentColor' : 'none'} />
+  </Svg>
+);
 export const IconUsers = (p: P) => (
   <Svg {...p}>
     <circle cx="9" cy="8.5" r="3.2" />

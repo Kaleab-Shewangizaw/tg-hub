@@ -5,6 +5,7 @@ import { ChannelAvatar } from './ChannelAvatar';
 import { channelPath } from './channelPath';
 import { ExpandableText } from './ExpandableText';
 import { FeedGallery } from './FeedGallery';
+import { LikeButton } from './LikeButton';
 import { PostCardLink } from './PostCardLink';
 import { IconEye, IconForward, IconTelegram } from './icons';
 import { ago, kindLabel } from './postFormat';
@@ -159,6 +160,7 @@ export function FeedPost({ post: p, rank, trackId }: { post: FollowingPost; rank
       )}
 
       <footer className="fpost-foot">
+        <LikeButton postId={p.id} likes={p.likes} />
         {p.reactionList.length > 0 ? (
           <span className="fpost-reactions" title={`${reactions.toLocaleString('en-US')} reactions`}>
             {p.reactionList.slice(0, 5).map((r) => (

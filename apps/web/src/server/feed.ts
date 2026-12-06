@@ -47,6 +47,8 @@ export interface FollowingPost {
   reactions: number;
   views: number;
   forwards: number;
+  /** Likes given on Tally (not Telegram's reactions). */
+  likes: repo.PostLikes;
   /** Posted in one of your own channels. */
   yours: boolean;
   /** From a channel you don't follow yet: a suggestion. */
@@ -60,7 +62,8 @@ const feedChannel = (c: repo.ChannelRecord, photos: Map<string, string | null>):
  * channel, a few minutes' memory cache. Posts Telegram says were deleted are
  * left out; when Telegram can't be reached the stored preview shows.
  */
-async function hydrate(entries: { r: repo.FeedPostRow; suggested?: boolean }[]): Promise<FollowingPost[]> {
+async function hydrate(entries: { r: repo.FeedPostRow; suggested?: boolean }[], viewerId: string | null): Promise<FollowingPost[]> {
+  const likes = repo.postLikes(entries.map(({ r }) => r.id), viewerId);
   const records = [...new Set(entries.map(({ r }) => r.channelId))].map((id) => repo.getChannel(id)).filter((c): c is repo.ChannelRecord => !!c);
   const photos = channelPhotos(records);
   const live = new Map(await Promise.all(records.map(async (c) => [c.id, await readPosts(c, entries.filter(({ r }) => r.channelId === c.id).map(({ r }) => r))] as const)));
@@ -87,6 +90,7 @@ async function hydrate(entries: { r: repo.FeedPostRow; suggested?: boolean }[]):
         ...reactionsOf(content ?? null, r.metrics.reactions),
         views: Math.max(content?.views ?? 0, r.metrics.views?.value ?? 0),
         forwards: r.metrics.forwards?.value ?? 0,
+        likes: likes.get(r.id)!,
         yours: r.yours,
         suggested,
       },
@@ -154,7 +158,7 @@ function rankTrending(viewer: repo.UserRecord | null, now: Date, limit: number):
 
 /** The Trending tab and page: up to 50 trending posts, in full. Signed out, public channels only (by UTC days). */
 export async function loadTrendingPage(viewer: repo.UserRecord | null, now = new Date()): Promise<FollowingPost[]> {
-  return hydrate(rankTrending(viewer, now, TRENDING_PAGE).map((r) => ({ r })));
+  return hydrate(rankTrending(viewer, now, TRENDING_PAGE).map((r) => ({ r })), viewer?.id ?? null);
 }
 
 // ─── The dashboard's right column ───────────────────────────────────────────
@@ -289,7 +293,7 @@ export async function loadForYou(viewer: repo.UserRecord, opts: { seed: number; 
   const left = rankForYou(candidates, opts.seed, now.getTime()).filter((x) => !opts.exclude.has(x.item.id));
   const batch = left.slice(0, FOR_YOU_PAGE);
   const stale = new Map(batch.map((x) => [x.item.id, x.stale]));
-  const posts = await hydrate(batch.map((x) => ({ r: x.item.row, suggested: x.item.suggested })));
+  const posts = await hydrate(batch.map((x) => ({ r: x.item.row, suggested: x.item.suggested })), viewer.id);
   return { posts: posts.map((post) => ({ post, stale: stale.get(post.id) ?? false })), ids: batch.map((x) => x.item.id), done: left.length <= FOR_YOU_PAGE };
 }
 
@@ -297,7 +301,7 @@ export async function loadForYou(viewer: repo.UserRecord, opts: { seed: number; 
 export async function loadFollowingOnly(viewer: repo.UserRecord, before: string | null): Promise<{ posts: FollowingPost[]; older: string | null }> {
   const rows = repo.followedOnlyPosts(viewer.id, before, FOLLOWING_PAGE + 1);
   const page = rows.slice(0, FOLLOWING_PAGE);
-  return { posts: await hydrate(page.map((r) => ({ r }))), older: rows.length > FOLLOWING_PAGE ? page.at(-1)!.publishedAt : null };
+  return { posts: await hydrate(page.map((r) => ({ r })), viewer.id), older: rows.length > FOLLOWING_PAGE ? page.at(-1)!.publishedAt : null };
 }
 
 // ─── A post's own page ───────────────────────────────────────────────────────
@@ -319,15 +323,44 @@ export interface PostPage {
 export async function loadPostPage(ref: string, messageId: string, viewer: repo.UserRecord | null): Promise<PostPage | null> {
   if (!/^\d{1,10}$/.test(messageId)) return null;
   const channel = repo.findChannelByRef(ref);
-  if (!channel?.userId) return null;
-  const owner = repo.getUser(channel.userId);
-  if (!owner) return null;
-  if ((!owner.profilePublic || owner.suspendedAt) && viewer?.id !== owner.id) return null;
-  if (channel.hidden && viewer?.id !== owner.id && !(viewer && repo.isChannelAdmin(channel.id, viewer.id))) return null;
+  const owner = channel && channelOwnerFor(channel, viewer?.id ?? null);
+  if (!channel || !owner) return null;
   const row = repo.getFeedPost(channel.id, messageId, viewer?.id ?? null);
   if (!row) return null;
-  const [post, ...more] = await hydrate([row, ...repo.channelRecentFeedPosts(channel.id, row.id, viewer?.id ?? null, 4)].map((r) => ({ r })));
+  const [post, ...more] = await hydrate(
+    [row, ...repo.channelRecentFeedPosts(channel.id, row.id, viewer?.id ?? null, 4)].map((r) => ({ r })),
+    viewer?.id ?? null,
+  );
   // Deleted on Telegram since: the page goes with it.
   if (!post || post.id !== row.id) return null;
   return { post, more, timeZone: viewer?.settings.timeZone ?? owner.settings.timeZone };
+}
+
+/**
+ * The channel's owner when this viewer may see its posts, else null: hidden
+ * when the owner's profile is private or suspended (except to the owner), and
+ * a hidden channel shows only to its owner and admins.
+ */
+function channelOwnerFor(channel: repo.ChannelRecord, viewerId: string | null): repo.UserRecord | null {
+  if (!channel.userId) return null;
+  const owner = repo.getUser(channel.userId);
+  if (!owner) return null;
+  if ((!owner.profilePublic || owner.suspendedAt) && viewerId !== owner.id) return null;
+  if (channel.hidden && viewerId !== owner.id && !(viewerId && repo.isChannelAdmin(channel.id, viewerId))) return null;
+  return owner;
+}
+
+// ─── Likes ───────────────────────────────────────────────────────────────────
+
+/**
+ * Like a post, or take the like back, for anyone signed in who can see it.
+ * Returns the post's likes afterwards, or null when there's no such post or
+ * it isn't theirs to see.
+ */
+export function likePostAs(viewer: repo.UserRecord, postId: string, liked: boolean): repo.PostLikes | null {
+  const channelId = repo.postChannelId(postId);
+  const channel = channelId ? repo.getChannel(channelId) : null;
+  if (!channel || !channelOwnerFor(channel, viewer.id)) return null;
+  repo.likePost(viewer.id, postId, liked);
+  return repo.postLikes([postId], viewer.id).get(postId)!;
 }
