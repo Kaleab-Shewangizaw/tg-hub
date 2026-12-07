@@ -28,7 +28,7 @@ export default function SavedPage({ searchParams }: PageProps<'/dashboard/saved'
       <div className="page-head">
         <div>
           <h1>Saved</h1>
-          <p className="page-head-desc">Posts you saved and posts you liked, newest first. Only you can see these lists.</p>
+          <p className="page-head-desc">Posts you saved and posts you liked, newest first.</p>
         </div>
       </div>
       <Suspense fallback={<PanelSkeleton rows={3} />}>
