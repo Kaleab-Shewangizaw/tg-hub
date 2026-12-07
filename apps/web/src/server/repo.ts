@@ -1127,16 +1127,38 @@ export interface FeedPostRow extends Post {
   yours: boolean;
   /** Reactions, for picking suggestions. */
   reactions: number;
+  /** Likes and saves given on Tally, for ranking. */
+  likeCount: number;
+  saveCount: number;
+  /** How many of the people the viewer follows liked it. */
+  friendLikes: number;
+  /** The viewer liked or saved it. */
+  markedByMe: boolean;
 }
 
 const FEED_COLUMNS = `p.*, c.platform, c.user_id = ?1 AS yours,
   COALESCE(CAST(json_extract(p.metrics_json, '$.reactions.value') AS INTEGER), 0) AS reactions,
-  (SELECT group_concat(m.external_id) FROM post_members m WHERE m.post_id = p.id) AS member_ids`;
+  (SELECT group_concat(m.external_id) FROM post_members m WHERE m.post_id = p.id) AS member_ids,
+  (SELECT COUNT(*) FROM post_likes l WHERE l.post_id = p.id) AS n_likes,
+  (SELECT COUNT(*) FROM post_saves s WHERE s.post_id = p.id) AS n_saves,
+  (SELECT COUNT(*) FROM post_likes l JOIN follows f ON f.followee_id = l.user_id AND f.follower_id = ?1 WHERE l.post_id = p.id) AS n_friend_likes,
+  (EXISTS (SELECT 1 FROM post_likes l WHERE l.post_id = p.id AND l.user_id = ?1) OR EXISTS (SELECT 1 FROM post_saves s WHERE s.post_id = p.id AND s.user_id = ?1)) AS marked_by_me`;
+/** How much Tally's own likes and saves weigh against Telegram's reactions when picking posts: a like as 4 reactions, a save as 5. */
+const TALLY_WEIGHT = `(reactions + 4 * n_likes + 5 * n_saves)`;
 const FOLLOWED = `(c.id IN (SELECT channel_id FROM channel_stars WHERE user_id = ?1) OR c.user_id IN (SELECT followee_id FROM follows WHERE follower_id = ?1))`;
 
 function toFeedRow(r: Row): FeedPostRow {
   const ids = [String(r.external_id), ...String(r.member_ids ?? '').split(',')].map(Number).filter((n) => Number.isInteger(n) && n > 0);
-  return { ...toPost(r), messageIds: [...new Set(ids)].sort((a, b) => a - b), yours: Number(r.yours) === 1, reactions: Number(r.reactions ?? 0) };
+  return {
+    ...toPost(r),
+    messageIds: [...new Set(ids)].sort((a, b) => a - b),
+    yours: Number(r.yours) === 1,
+    reactions: Number(r.reactions ?? 0),
+    likeCount: Number(r.n_likes ?? 0),
+    saveCount: Number(r.n_saves ?? 0),
+    friendLikes: Number(r.n_friend_likes ?? 0),
+    markedByMe: Number(r.marked_by_me ?? 0) === 1,
+  };
 }
 
 /** Newest posts in your own channels and the ones you follow or starred, published in [since, before). */
@@ -1302,7 +1324,8 @@ export function discoverPeopleCandidates(userId: string, since: string, excludeI
 /**
  * Suggestions: posts from public channels that aren't yours and that you
  * neither starred nor follow the creator of, published in [after, before).
- * `by: 'reactions'` picks the liveliest in that span; `'time'` the newest.
+ * `by: 'reactions'` picks the liveliest in that span (reactions, and likes
+ * and saves on Tally); `'time'` the newest.
  */
 export function suggestedPosts(userId: string, opts: { before: string | null; after: string | null; limit: number; by: 'reactions' | 'time' }): FeedPostRow[] {
   return (
@@ -1312,29 +1335,49 @@ export function suggestedPosts(userId: string, opts: { before: string | null; af
          FROM posts p JOIN channels c ON c.id = p.channel_id JOIN users o ON o.id = c.user_id
          WHERE c.user_id != ?1 AND o.profile_public = 1 AND o.suspended_at IS NULL AND c.hidden = 0 AND NOT ${FOLLOWED}
            AND (?2 IS NULL OR p.published_at < ?2) AND (?3 IS NULL OR p.published_at >= ?3)
-         ORDER BY ${opts.by === 'reactions' ? 'reactions DESC, ' : ''}p.published_at DESC LIMIT ?4`,
+         ORDER BY ${opts.by === 'reactions' ? `${TALLY_WEIGHT} DESC, ` : ''}p.published_at DESC LIMIT ?4`,
       )
       .all(userId, opts.before, opts.after, opts.limit) as Row[]
   ).map(toFeedRow);
 }
 
 /**
- * Trending candidates: posts since `since` with more than `minReactions`
- * reactions, from the viewer's own channels and every channel whose page
- * opens (public, unsuspended owner). server/feed.ts ranks them. A null
- * viewer (signed out) sees public channels only.
+ * Posts that people you follow liked, from public channels you don't follow
+ * yet and that aren't yours, published since `since`: the most liked first.
  */
-export function trendingCandidates(viewerId: string | null, since: string, minReactions: number, limit = 400): FeedPostRow[] {
+export function friendLikedPosts(userId: string, since: string, limit: number): FeedPostRow[] {
+  return (
+    getDb()
+      .prepare(
+        `SELECT ${FEED_COLUMNS}
+         FROM posts p JOIN channels c ON c.id = p.channel_id JOIN users o ON o.id = c.user_id
+         WHERE c.user_id != ?1 AND o.profile_public = 1 AND o.suspended_at IS NULL AND c.hidden = 0 AND NOT ${FOLLOWED}
+           AND p.published_at >= ?2
+           AND p.id IN (SELECT l.post_id FROM post_likes l JOIN follows f ON f.followee_id = l.user_id AND f.follower_id = ?1)
+         ORDER BY n_friend_likes DESC, p.published_at DESC LIMIT ?3`,
+      )
+      .all(userId, since, limit) as Row[]
+  ).map(toFeedRow);
+}
+
+/**
+ * Trending candidates: posts since `since` with more than `minReactions`
+ * reactions, or at least `minTally` likes and saves on Tally, from the
+ * viewer's own channels and every channel whose page opens (public,
+ * unsuspended owner). server/feed.ts ranks them. A null viewer (signed out)
+ * sees public channels only.
+ */
+export function trendingCandidates(viewerId: string | null, since: string, minReactions: number, minTally: number, limit = 400): FeedPostRow[] {
   return (
     getDb()
       .prepare(
         `SELECT ${FEED_COLUMNS}
          FROM posts p JOIN channels c ON c.id = p.channel_id JOIN users o ON o.id = c.user_id
          WHERE (c.user_id = ?1 OR (o.profile_public = 1 AND o.suspended_at IS NULL AND c.hidden = 0)) AND p.published_at >= ?2
-           AND COALESCE(CAST(json_extract(p.metrics_json, '$.reactions.value') AS INTEGER), 0) > ?3
+           AND (reactions > ?3 OR n_likes + n_saves >= ?5)
          ORDER BY p.published_at DESC LIMIT ?4`,
       )
-      .all(viewerId ?? '', since, minReactions, limit) as Row[]
+      .all(viewerId ?? '', since, minReactions, limit, minTally) as Row[]
   ).map(toFeedRow);
 }
 

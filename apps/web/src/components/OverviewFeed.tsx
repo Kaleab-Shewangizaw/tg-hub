@@ -11,7 +11,7 @@ import { FollowButton, StarButton } from './SocialButtons';
 
 /**
  * Dashboard → right column, top to bottom, at most 5 in each box: Trending
- * (this week's posts with more than 20 reactions, each opening its page),
+ * (this week's posts with more than 20 reactions or 3 likes and saves on Tally, each opening its page),
  * Discover channels (to star) and People to follow (each with why it's
  * suggested, see server/discover.ts), and New followers.
  */

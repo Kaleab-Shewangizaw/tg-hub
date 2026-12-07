@@ -52,7 +52,7 @@ const EMPTY: Record<FeedTab, React.ReactNode> = {
       No posts from channels you follow yet. Star channels or follow creators on <Link href="/explore">Explore</Link> and everything they post shows up here.
     </>
   ),
-  trending: <>Nothing is trending this week yet. Posts with more than 20 reactions from the last 7 days show up here.</>,
+  trending: <>Nothing is trending this week yet. Posts from the last 7 days with more than 20 reactions, or 3 likes and saves on Tally, show up here.</>,
 };
 
 /**
@@ -60,7 +60,7 @@ const EMPTY: Record<FeedTab, React.ReactNode> = {
  * full: text with its formatting, photos, video covers and link previews,
  * read live from Telegram (nothing of it is stored). For you: your channels,
  * the ones you follow and a few suggestions. Following: everything from the
- * ones you follow, however old. Trending: this week's posts with more than 20 reactions, ranked.
+ * ones you follow, however old. Trending: this week's posts with more than 20 reactions or 3 likes and saves on Tally, ranked.
  */
 export function FollowingFeed({ tab, posts, older, basePath }: { tab: FeedTab; posts: FollowingPost[]; older: string | null; basePath: string }) {
   return (

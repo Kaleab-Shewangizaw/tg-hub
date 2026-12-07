@@ -125,8 +125,9 @@ function reactionEmoji(label: string): string {
 
 // ─── Trending ────────────────────────────────────────────────────────────────
 
-/** A post trends with more than this many reactions… */
+/** A post trends with more than this many reactions, or this many likes and saves on Tally… */
 export const TRENDING_MIN_REACTIONS = 20;
+export const TRENDING_MIN_TALLY = 3;
 /** …posted this week: today and the six days before, in the viewer's time zone. */
 export const TRENDING_DAYS = 7;
 /** The Trending tab and page show up to this many. */
@@ -134,11 +135,13 @@ export const TRENDING_PAGE = 50;
 
 /**
  * How much attention a post is getting, HN-style: engagement over age, so a
- * fresh post can beat an older one with more reactions. A reaction counts 3,
- * a forward 5 (sharing is the strongest signal), and a view 1/20th.
+ * fresh post can beat an older one with more reactions. On Telegram a
+ * reaction counts 3, a forward 5 (sharing is a strong signal), a view
+ * 1/20th. On Tally, where every like and save is someone signed in with
+ * Telegram who sought the post out, a like counts 10 and a save 12.
  */
-export function trendingScore(m: { reactions: number; forwards: number; views: number }, ageHours: number): number {
-  const engagement = m.reactions * 3 + m.forwards * 5 + m.views * 0.05;
+export function trendingScore(m: { reactions: number; forwards: number; views: number; likes: number; saves: number }, ageHours: number): number {
+  const engagement = m.reactions * 3 + m.forwards * 5 + m.views * 0.05 + m.likes * 10 + m.saves * 12;
   return engagement > 0 ? engagement / Math.pow(Math.max(0, ageHours) + 2, 1.3) : 0;
 }
 
@@ -147,13 +150,13 @@ export function trendingSince(now: Date, timeZone: string): string {
   return zonedTimeToUtc(addDays(localDate(now, timeZone), -(TRENDING_DAYS - 1)), 0, timeZone).toISOString();
 }
 
-/** Posts with more than 20 reactions from this week, highest score first. */
+/** This week's posts with more than 20 reactions or 3 likes and saves on Tally, highest score first. */
 function rankTrending(viewer: repo.UserRecord | null, now: Date, limit: number): repo.FeedPostRow[] {
   const since = trendingSince(now, viewer?.settings.timeZone ?? 'UTC');
   return repo
-    .trendingCandidates(viewer?.id ?? null, since, TRENDING_MIN_REACTIONS)
+    .trendingCandidates(viewer?.id ?? null, since, TRENDING_MIN_REACTIONS, TRENDING_MIN_TALLY)
     .map((r) => {
-      const m = { reactions: r.metrics.reactions?.value ?? 0, forwards: r.metrics.forwards?.value ?? 0, views: r.metrics.views?.value ?? 0 };
+      const m = { reactions: r.metrics.reactions?.value ?? 0, forwards: r.metrics.forwards?.value ?? 0, views: r.metrics.views?.value ?? 0, likes: r.likeCount, saves: r.saveCount };
       return { r, score: trendingScore(m, (now.getTime() - Date.parse(r.publishedAt)) / 3_600_000) };
     })
     .sort((a, b) => b.score - a.score)
@@ -257,7 +260,7 @@ export function loadFeed(viewer: repo.UserRecord, now = new Date()): Feed {
 export const FOLLOWING_PAGE = 20;
 /** Posts per batch of the For you feed. */
 export const FOR_YOU_PAGE = 20;
-const FOR_YOU_POOL = { yours: 600, suggested: 300, older: 100 };
+const FOR_YOU_POOL = { yours: 600, suggested: 300, older: 100, friendLiked: 100 };
 
 export interface ForYouBatch {
   /** The batch in order; `stale` marks posts past "you're all caught up". */
@@ -271,8 +274,8 @@ export interface ForYouBatch {
 /**
  * The For you feed, one batch at a time, ranked (see server/forYou.ts): your
  * channels, the ones you follow or starred and suggestions from other public
- * channels over the last 30 days, then popular older posts and what you've
- * already seen. `seed` stays the same for one visit, so batches follow on from
+ * channels over the last 30 days (and posts people you follow liked), then
+ * popular older posts and what you've already seen. `seed` stays the same for one visit, so batches follow on from
  * each other; `exclude` is every post the visit has shown so far.
  *
  * Signed out (the home page), it's every public channel's posts, ranked the
@@ -289,16 +292,23 @@ export async function loadForYou(viewer: repo.UserRecord | null, opts: { seed: n
     ...(viewer ? repo.followingPosts(viewer.id, null, since, FOR_YOU_POOL.yours).map((r) => ({ r, suggested: false })) : []),
     ...repo.suggestedPosts(me, { before: null, after: since, limit: recent, by: 'reactions' }).map((r) => ({ r, suggested: !!viewer })),
     ...repo.suggestedPosts(me, { before: since, after: null, limit: FOR_YOU_POOL.older, by: 'reactions' }).map((r) => ({ r, suggested: !!viewer })),
+    // Liked by people you follow, however few reactions they have elsewhere.
+    ...(viewer ? repo.friendLikedPosts(viewer.id, since, FOR_YOU_POOL.friendLiked).map((r) => ({ r, suggested: true })) : []),
   ];
-  const candidates = rows.map(({ r, suggested }) => ({
+  const taken = new Set<string>();
+  const unique = rows.filter(({ r }) => !taken.has(r.id) && !!taken.add(r.id));
+  const candidates = unique.map(({ r, suggested }) => ({
     id: r.id,
     channelId: r.channelId,
     publishedAt: r.publishedAt,
     reactions: r.reactions,
     forwards: r.metrics.forwards?.value ?? 0,
+    likes: r.likeCount,
+    saves: r.saveCount,
+    friendLikes: r.friendLikes,
     yours: r.yours,
     suggested,
-    seen: seen.has(r.id),
+    seen: seen.has(r.id) || r.markedByMe,
     row: r,
   }));
   const left = rankForYou(candidates, opts.seed, now.getTime()).filter((x) => !opts.exclude.has(x.item.id));

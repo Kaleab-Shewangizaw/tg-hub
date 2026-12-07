@@ -9,10 +9,14 @@
  *  2. Then "you're all caught up": popular older posts from channels you
  *     don't follow, and what you've already seen, ranked together.
  *
- * Within each, a post's score is freshness × engagement (reactions and
- * forwards against that channel's usual, so small channels can compete) ×
- * a small per-visit jitter, so posts of similar weight swap places between
- * visits. No more than two posts in a row come from the same channel.
+ * Within each, a post's score is freshness × engagement × a small per-visit
+ * jitter, so posts of similar weight swap places between visits. Engagement
+ * is Telegram's reactions and forwards against that channel's usual (so
+ * small channels can compete), and Tally's own: likes, saves (the strongest:
+ * someone wanted to come back to it), and above all likes from people you
+ * follow. Suggestions your follows liked aren't held back like other
+ * suggestions. Posts you liked or saved count as seen. No more than two
+ * posts in a row come from the same channel.
  */
 
 export interface Candidate {
@@ -21,11 +25,16 @@ export interface Candidate {
   publishedAt: string;
   reactions: number;
   forwards: number;
+  /** Likes and saves on Tally. */
+  likes: number;
+  saves: number;
+  /** Likes from people the viewer follows. */
+  friendLikes: number;
   /** In one of the viewer's own channels. */
   yours: boolean;
   /** From a channel the viewer doesn't follow or star. */
   suggested: boolean;
-  /** Seen in the last two weeks. */
+  /** Seen in the last two weeks, or liked or saved. */
   seen: boolean;
 }
 
@@ -64,8 +73,11 @@ export function rankForYou<T extends Candidate>(candidates: T[], seed: number, n
     const u = usual.get(c.channelId)!;
     const ageH = Math.max(0, (now - Date.parse(c.publishedAt)) / HOUR);
     const fresh = 1 / Math.pow(1 + ageH / 12, 0.9);
-    const engagement = 1 + Math.log1p(c.reactions / (1 + u.r / u.n)) + 0.5 * Math.log1p(c.forwards / (1 + u.f / u.n)) + 0.1 * Math.log1p(c.reactions);
-    const who = c.suggested ? 0.7 : c.yours ? 0.8 : 1;
+    const telegram = Math.log1p(c.reactions / (1 + u.r / u.n)) + 0.5 * Math.log1p(c.forwards / (1 + u.f / u.n)) + 0.1 * Math.log1p(c.reactions);
+    // Tally's own, by everyone: one like weighs about as much as a post doing as well as its channel usually does.
+    const tally = 0.8 * Math.log1p(c.likes) + Math.log1p(c.saves);
+    const engagement = 1 + telegram + tally + 0.9 * Math.log1p(c.friendLikes);
+    const who = c.suggested ? (c.friendLikes > 0 ? 0.95 : 0.7) : c.yours ? 0.8 : 1;
     const jitter = 0.85 + 0.3 * noise(seed, c.id);
     return fresh * engagement * who * jitter * (c.seen ? 0.3 : 1);
   };

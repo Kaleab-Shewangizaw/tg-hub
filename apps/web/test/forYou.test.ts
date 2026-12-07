@@ -10,6 +10,9 @@ const post = (o: Partial<Candidate> & { hours: number }): Candidate => ({
   publishedAt: hoursAgo(o.hours),
   reactions: 0,
   forwards: 0,
+  likes: 0,
+  saves: 0,
+  friendLikes: 0,
   yours: false,
   suggested: false,
   seen: false,
@@ -48,6 +51,32 @@ describe('For you ranking', () => {
     // 60 against a usual of about 10 beats 400 against a usual of 400, whatever the visit's shuffle (±15%).
     const small = [post({ id: 'star', hours: 3, channelId: 'small', reactions: 60 }), ...Array.from({ length: 5 }, () => post({ hours: 3, channelId: 'small' }))];
     for (const seed of [1, 2, 3, 4, 5, 6]) expect(rankForYou([...big, ...small], seed, NOW)[0]!.item.id).toBe('star');
+  });
+
+  it('lifts posts liked and saved on Tally, and most of all those liked by people you follow', () => {
+    const base = { hours: 4, reactions: 10 };
+    const list = [
+      post({ ...base, id: 'plain', channelId: 'p' }),
+      post({ ...base, id: 'liked', channelId: 'l', likes: 3 }),
+      post({ ...base, id: 'saved', channelId: 's', saves: 3 }),
+      post({ ...base, id: 'friends', channelId: 'f', likes: 2, friendLikes: 2 }),
+    ];
+    for (const seed of [1, 2, 3, 4, 5, 6]) {
+      const ids = rankForYou(list, seed, NOW).map((r) => r.item.id);
+      expect(ids[0]).toBe('friends');
+      expect(ids.at(-1)).toBe('plain');
+    }
+  });
+
+  it('gives a suggestion people you follow liked nearly the weight of a post you follow', () => {
+    const list = [
+      post({ id: 'followed', hours: 4, channelId: 'a', reactions: 5 }),
+      post({ id: 'friend-pick', hours: 4, channelId: 'b', reactions: 5, suggested: true, likes: 1, friendLikes: 1 }),
+      ...Array.from({ length: 6 }, (_, i) => post({ hours: 4, channelId: `s${i}`, reactions: 5, suggested: true })),
+    ];
+    // The suggestions' place comes 4th; the one a friend liked takes it, ahead of the rest.
+    const ids = rankForYou(list, 3, NOW).map((r) => r.item.id);
+    expect(ids.indexOf('friend-pick')).toBeLessThan(ids.findIndex((id) => id.startsWith('p')));
   });
 
   it('shuffles posts of similar weight between visits, the same way within one', () => {

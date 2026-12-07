@@ -4,11 +4,11 @@ import { Suspense } from 'react';
 import { FeedPost } from '@/components/FollowingFeed';
 import { PanelSkeleton } from '@/components/Skeletons';
 import { currentUser } from '@/server/auth';
-import { loadTrendingPage, TRENDING_MIN_REACTIONS, TRENDING_PAGE } from '@/server/feed';
+import { loadTrendingPage, TRENDING_MIN_REACTIONS, TRENDING_MIN_TALLY, TRENDING_PAGE } from '@/server/feed';
 
 export const metadata: Metadata = {
   title: 'Trending Telegram posts',
-  description: 'The Telegram posts getting the most attention on Tally right now, ranked by reactions, forwards and views.',
+  description: 'The Telegram posts getting the most attention on Tally right now, ranked by likes, saves, reactions, forwards and views.',
   alternates: { canonical: '/trending' },
 };
 
@@ -19,7 +19,7 @@ export default function TrendingPage() {
         <div>
           <h1>Trending</h1>
           <p className="page-head-desc">
-            Posts with more than {TRENDING_MIN_REACTIONS} reactions this week, ranked by how much attention they’re getting.
+            This week’s posts with more than {TRENDING_MIN_REACTIONS} reactions, or {TRENDING_MIN_TALLY} likes and saves on Tally, ranked by how much attention they’re getting.
           </p>
         </div>
       </div>
@@ -36,7 +36,7 @@ async function Trending() {
   if (posts.length === 0) {
     return (
       <p className="panel muted ffeed-empty">
-        Nothing is trending right now. Posts with more than {TRENDING_MIN_REACTIONS} reactions from the last 7 days show up here. <Link href="/explore">Explore channels</Link>
+        Nothing is trending right now. Posts from the last 7 days with more than {TRENDING_MIN_REACTIONS} reactions, or {TRENDING_MIN_TALLY} likes and saves on Tally, show up here. <Link href="/explore">Explore channels</Link>
       </p>
     );
   }
