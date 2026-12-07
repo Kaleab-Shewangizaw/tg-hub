@@ -1,5 +1,7 @@
 import type { Metadata, Viewport } from 'next';
+import { Suspense } from 'react';
 import { Geist, Geist_Mono } from 'next/font/google';
+import { NavHistory } from '@/components/BackButton';
 import './globals.css';
 import '../styles/app.css';
 import '../styles/channel.css';
@@ -36,6 +38,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           Skip to content
         </a>
         {children}
+        <Suspense fallback={null}>
+          <NavHistory />
+        </Suspense>
       </body>
     </html>
   );
